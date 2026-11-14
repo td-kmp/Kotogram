@@ -49,6 +49,7 @@ kotlin {
         implementation(libs.compose.preview)
         implementation(libs.androidx.lifecycle.viewmodel.compose)
         implementation(libs.androidx.lifecycle.runtime.compose)
+        implementation(libs.androidx.navigation3.ui)
         implementation(libs.orbit.core)
         implementation(libs.orbit.viewmodel)
         implementation(libs.orbit.compose)
@@ -65,6 +66,9 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
+            implementation(libs.androidx.navigationevent.compose)
+            implementation(libs.kotlinx.coroutines.swing)
+            implementation(libs.kotlinx.coroutines.test)
             implementation(compose.desktop.currentOs)
         }
     }

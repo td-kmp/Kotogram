@@ -34,8 +34,20 @@ fun CatalogTopBar(
             null
         },
         actions = {
-            LabeledSwitch("Mobile", checked = !laptop, onCheckedChange = { onLaptopChange(!it) })
-            LabeledSwitch("Dark theme", checked = darkTheme, onCheckedChange = onDarkThemeChange)
+            customItem {
+                LabeledSwitch(
+                    label = "Mobile",
+                    checked = !laptop,
+                    onCheckedChange = { onLaptopChange(!it) }
+                )
+            }
+            customItem {
+                LabeledSwitch(
+                    label = "Dark theme",
+                    checked = darkTheme,
+                    onCheckedChange = onDarkThemeChange
+                )
+            }
         },
         style = CatalogTopBarStyle,
     )
