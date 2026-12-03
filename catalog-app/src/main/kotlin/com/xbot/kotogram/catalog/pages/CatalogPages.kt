@@ -16,7 +16,6 @@ val CatalogPages: List<CatalogPage> = [
     TextFieldPage,
     SecureTextFieldPage,
     SearchFieldPage,
-    SearchBarPage,
     CodeFieldPage,
     PhoneNumberFieldPage,
     ListItemPage,

@@ -7,6 +7,7 @@ import com.xbot.kotogram.core.designsystem.component.LocalBottomSheetOverride
 import com.xbot.kotogram.core.designsystem.component.LocalFastScrollerOverride
 import com.xbot.kotogram.core.designsystem.component.LocalGlassButtonOverride
 import com.xbot.kotogram.core.designsystem.component.LocalGlassIconButtonOverride
+import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuiteOverride
 import com.xbot.kotogram.core.designsystem.component.LocalProgressIndicatorOverride
 import com.xbot.kotogram.core.designsystem.component.LocalScrollIndicatorOverride
 import com.xbot.kotogram.core.designsystem.component.LocalSearchFieldOverride
@@ -21,6 +22,7 @@ internal actual fun platformComponentOverrides(): Array<ProvidedValue<*>> = list
     LocalScrollIndicatorOverride provides IosScrollIndicatorOverride,
     LocalSwitchOverride provides IosSwitchOverride,
     LocalTopBarOverride provides AppleTopBarOverride,
+    LocalNavigationSuiteOverride provides SystemTabBarOverride,
     if (hasLiquidGlass) LocalGlassButtonOverride provides IosGlassButtonOverride else null,
     if (hasLiquidGlass) LocalGlassIconButtonOverride provides IosGlassIconButtonOverride else null,
     if (hasLiquidGlass) LocalSearchFieldOverride provides GlassSearchFieldOverride else null,

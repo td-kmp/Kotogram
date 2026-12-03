@@ -6,8 +6,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.ButtonStyle
+import com.xbot.kotogram.core.designsystem.component.ProgressIndicatorStyle
+import com.xbot.kotogram.core.designsystem.component.TopBarStyle
+import com.xbot.kotogram.core.designsystem.component.then
 import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
 import com.xbot.kotogram.core.designsystem.style.ComponentStyle
 import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
@@ -29,10 +32,33 @@ internal fun interface ChatListScreenStyle : ComponentStyle<ChatListScreenStyleS
             tabMutedBadgeColor(theme.colors.outline)
             tabTextStyle(theme.typography.bodyLarge.merge(color = theme.colors.onSurface))
             tabBadgeTextStyle(theme.typography.labelMedium.merge(color = Color.White))
-            connectionIndicatorSize(20.dp)
             connectionIndicatorGap(4.dp)
-            connectionIndicatorColor(
-                if (theme.colors.surface.luminance() < 0.5f) theme.colors.onSurface else theme.colors.onSurfaceVariant,
+            connectionIndicatorStyle(
+                ProgressIndicatorStyle {
+                    size(20.dp)
+                    color(
+                        if (theme.colors.surface.luminance() < 0.5f) {
+                            theme.colors.onSurface
+                        } else {
+                            theme.colors.onSurfaceVariant
+                        },
+                    )
+                },
+            )
+            barStyle(
+                TopBarStyle {
+                    horizontalPadding(16.dp)
+                    laptop { centeredTitle(false) }
+                },
+            )
+            editButtonStyle(
+                ButtonStyle {
+                    minHeight(44.dp)
+                    contentPadding(PaddingValues(horizontal = 14.dp))
+                    containerColor(theme.colors.surfaceContainerHigh)
+                    contentColor(theme.colors.onSurface)
+                    textStyle(theme.typography.bodyLarge)
+                },
             )
         }
 
@@ -41,8 +67,8 @@ internal fun interface ChatListScreenStyle : ComponentStyle<ChatListScreenStyleS
                 previewEmojiSize(16.dp)
                 tabEmojiSize(16.dp)
                 tabBadgePadding(4.dp)
-                connectionIndicatorSize(16.dp)
                 connectionIndicatorGap(6.dp)
+                connectionIndicatorStyle(connectionIndicatorStyle then ProgressIndicatorStyle { size(16.dp) })
             }
         }
     }
@@ -93,13 +119,16 @@ internal class ChatListScreenStyleScope(
     var tabBadgeTextStyle: TextStyle = TextStyle.Default
         private set
 
-    var connectionIndicatorSize: Dp = Dp.Unspecified
-        private set
-
     var connectionIndicatorGap: Dp = Dp.Unspecified
         private set
 
-    var connectionIndicatorColor: Color = Color.Unspecified
+    var connectionIndicatorStyle: ProgressIndicatorStyle = ProgressIndicatorStyle
+        private set
+
+    var barStyle: TopBarStyle = TopBarStyle
+        private set
+
+    var editButtonStyle: ButtonStyle = ButtonStyle
         private set
 
     fun previewEmojiSize(size: Dp) {
@@ -138,15 +167,19 @@ internal class ChatListScreenStyleScope(
         tabBadgeTextStyle = style
     }
 
-    fun connectionIndicatorSize(size: Dp) {
-        connectionIndicatorSize = size
-    }
-
     fun connectionIndicatorGap(gap: Dp) {
         connectionIndicatorGap = gap
     }
 
-    fun connectionIndicatorColor(color: Color) {
-        connectionIndicatorColor = color
+    fun connectionIndicatorStyle(style: ProgressIndicatorStyle) {
+        connectionIndicatorStyle = style
+    }
+
+    fun barStyle(style: TopBarStyle) {
+        barStyle = style
+    }
+
+    fun editButtonStyle(style: ButtonStyle) {
+        editButtonStyle = style
     }
 }

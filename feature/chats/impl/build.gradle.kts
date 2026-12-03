@@ -66,9 +66,6 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
-            implementation(libs.androidx.navigationevent.compose)
-            implementation(libs.kotlinx.coroutines.swing)
-            implementation(libs.kotlinx.coroutines.test)
             implementation(compose.desktop.currentOs)
         }
     }

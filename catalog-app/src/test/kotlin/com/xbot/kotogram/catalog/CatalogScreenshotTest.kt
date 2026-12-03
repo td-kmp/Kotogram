@@ -85,7 +85,7 @@ private const val HOME_TITLE = "Kotogram design system"
 private val FIELD_SCREENS =
     ["text-field", "secure-text-field", "search-field", "code-field", "phone-number-field"]
 private val TOUCH_SCREENS =
-    FIELD_SCREENS + listOf("icon-button", "checkbox", "switch", "top-bar", "search-bar", "chat-list-item", "typography")
+    FIELD_SCREENS + listOf("icon-button", "checkbox", "switch", "top-bar", "chat-list-item", "typography")
 
 private val MOVING_SCREENS: Set<String> = ["transitions"]
 private const val LARGE_FONT_SCALE = 2f

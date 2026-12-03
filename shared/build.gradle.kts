@@ -59,6 +59,8 @@ kotlin {
             implementation(projects.feature.connection.impl)
             implementation(projects.feature.language.data)
             implementation(projects.feature.language.impl)
+            implementation(projects.feature.settings.api)
+            implementation(projects.feature.settings.impl)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)

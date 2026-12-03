@@ -1,4 +1,5 @@
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPosition
@@ -9,11 +10,12 @@ import com.xbot.kotogram.shared.App
 import com.xbot.kotogram.shared.di.closeAccounts
 import com.xbot.kotogram.shared.di.initKoin
 import dev.nucleusframework.application.nucleusApplication
+import dev.nucleusframework.window.macOSLargeCornerRadius
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
 
-private val InitialWindowSize = DpSize(700.dp, 550.dp)
-private val MinimumWindowSize = DpSize(380.dp, 550.dp)
+private val InitialWindowSize = DpSize(1000.dp, 640.dp)
+private val MinimumWindowSize = DpSize(576.dp, 480.dp)
 
 fun main(args: Array<String>) {
     initKoin()
@@ -33,7 +35,7 @@ fun main(args: Array<String>) {
             title = "Kotogram",
             minimumSize = MinimumWindowSize,
         ) {
-            KotogramWindowScaffold { App() }
+            KotogramWindowScaffold(Modifier.macOSLargeCornerRadius()) { App() }
         }
     }
 }

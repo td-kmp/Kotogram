@@ -12,6 +12,7 @@ import com.xbot.kotogram.feature.connection.data.di.connectionDataModule
 import com.xbot.kotogram.feature.language.data.di.languageDataModule
 import com.xbot.kotogram.feature.language.impl.di.languageImplModule
 import com.xbot.kotogram.feature.media.data.di.mediaDataModule
+import com.xbot.kotogram.feature.settings.impl.di.settingsImplModule
 import org.koin.core.context.startKoin
 import org.koin.dsl.KoinConfiguration
 import org.koin.dsl.includes
@@ -26,6 +27,7 @@ fun initKoin(config: KoinConfiguration? = null) {
             authImplModule,
             chatsDataModule,
             chatsImplModule,
+            settingsImplModule,
             connectionDataModule,
             languageDataModule,
             languageImplModule,

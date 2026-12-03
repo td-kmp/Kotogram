@@ -1,8 +1,292 @@
-# Handoff (2026-11-13)
+# Handoff (2026-12-02)
 
 For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). This file is status: replace it when it goes stale.
 
 ## Where things stand
+
+**2026-12-04: `:prototype` is gone**, with its `TEMP KTG-9` hooks (the settings include, `shared`'s iOS dependency and
+`Main.ios.kt`'s branch, `jvm-app`'s window, `android-app`'s debug `PrototypeActivity`, detekt's exclusion); its reference
+material stays in the ignored `prototype/references/`. The desktop window now opens at the canvas's 1000 × 640 with
+Nucleus's `macOSLargeCornerRadius()`, which the prototype's window had (the buttons at AppKit's unified positions).
+
+**2026-12-04: the tabs' icons are Telegram's, static** ([design/navigation.md](design/navigation.md) §7):
+`KotogramIcons.TabChats` and `TabSettings` from Telegram-iOS's `ic_tb_chats.pdf` and `ic_tb_settings.pdf`; animation
+was looked into (it works in UIKit's bar through its private image views) and dropped by the developer as too fiddly.
+Seen on the emulator and the iPhone simulator.
+
+**2026-12-03, night: the navigation tidied, Android's bar blurred**, uncommitted ([design/navigation.md](design/navigation.md)
+§2, §4, §7). One `NavigationSuiteDisplay` in `core:navigation:impl` replaces `shared`'s shell and the prototype's
+copy; features contribute `NavigationSuiteDestination`s (the design system's contract, a composable `item()`) instead
+of the removed `NavigationDestination`/`NavigationChild`/`NavigationBadge`; the chat list takes `onFolderSelect`
+explicitly; Android's bar runs over the scene with the top bar's scroll edge effect mirrored (`ScrollEdgeEffect`,
+now shared). Checked: spotless, detekt, the JVM tests, iOS metadata and `iosArm64`, wasm; the emulator's bar and the
+iPhone simulator. 
+
+**2026-12-03, evening: the navigation is implemented in the modules**, uncommitted
+([design/navigation.md](design/navigation.md)). The developer agreed to the proposal ("Ну давай пробуем реализовать
+нормально"): Navigation 3 in Compose is the truth, the platform's own chrome around it, one wrapper.
+- **In the tree:** `core:navigation` (`TopLevelNavKey`, `NavigationDestination`, `ListDetailPanes`,
+  `navigation(contentKey = …)`; `NavigationState` with a back stack a tab, `DefaultNavigator`, `ListDetailScene`, the
+  phone bar's scene decorator); the design system's `NavigationSuiteScaffold`, `NavigationSuiteBar`,
+  `currentNavigationSuiteType()`, `LocalNavigationSuite` and the iOS override `SystemTabBarOverride` (UIKit's
+  `UITabBarController` as a child of Compose's host controller, not an interop view); `shared`'s account shell
+  (`AccountNavigationSuite.kt`); `ChatListRoute(list)` with the folder, the chats and search destinations with badges
+  and folders; a new `feature:settings:{api,impl}` with an empty settings screen as the second tab; `TopBar` keeping
+  clear of a bar over it and of window buttons the column holds; the desktop's minimum window 576 × 480 and the web
+  page's CSS minimum.
+- **`:prototype`** now runs the same shell over its sample screens (its own navigation and `NativeTabBar` are gone):
+  `KOTOGRAM_PROTOTYPE=taps|sidebar|plain` on iOS, `--ez demo true` on Android, `PROTOTYPE_FRAMES` renders on the JVM.
+- **Checked:** `spotlessApply`, `detekt`, JVM tests (navigator 7, chats 9, `KoinGraphTest`, components 25, catalog
+  71), compilation for the JVM, iOS simulator and `iosArm64` with iOS metadata, wasm, Android `assembleDebug`, and the
+  looks in §6 of the design.
+- **Next:** the developer looks at the screenshots; then the real app on each platform, the iPad in landscape with a
+  folder chosen in the sidebar, the iOS back swipe, a real window on the desktop, and deleting `:prototype` with its
+  `TEMP KTG-9` hooks.
+
+**2026-12-02: the search's morph is removed and the navigation is being designed anew**, uncommitted. After 17 days
+away the developer dropped the morph between the list and the search ("я понял что мы не можем это реализовать
+нормально") and set the direction: a navigation bar on every platform, the platform's own search where it has one, a
+design first, then a prototype, then the port.
+- **Decided by the developer:** iOS and iPadOS get the system's tab view with its embedded search ("полоса поиска
+  встроенная нативно в tab view"); the desktop gets variant B of the design canvas: the navigation as a sidebar with the
+  search field on top and the folders in it, three columns, after macOS's Settings and Music; Android gets a navigation
+  bar and a search button in the top bar that opens a screen. The search stays a node of the navigation graph on every
+  platform, the desktop included. The navigation chrome is to be a Navigation 3 decorator. Tabs to start with: Chats
+  and Settings.
+- **The design canvas** (eight screens drawn by hand, never rendered by the agent):
+  https://claude.ai/artifact/Dkps3Vy71u9cHiGeFh6Ny8
+- **What the libraries give** (read on 2026-12-02): Navigation 3 1.2 has `SceneDecoratorStrategy`
+  (`NavDisplay(sceneDecoratorStrategies = …)`), and Google's recipe `navscenedecorator` (android/nav3-recipes) puts a
+  navigation bar or rail around scenes with it: `NavigationState` with a back stack a top-level route, a `Navigator`,
+  and a decorating `Scene` that keeps the bar in place with `movableContentOf` and `sharedElement`. JetBrains'
+  [Liquid Glass page](https://kotlinlang.org/docs/multiplatform/ios-liquid-glass.html) lists the ways to native bars:
+  a SwiftUI shell or UIKit coordinators that own the navigation with a Compose controller a screen, or navigation kept
+  in Compose with native bars as interop controls (what Calf does with a bare `UITabBar`), which is the one a scene
+  decorator fits. UIKit's embedded search needs `UITabBarController` with `UISearchTab`
+  (`automaticallyActivatesSearch`, iOS 26; in Kotlin/Native 2.4.20's bindings); whether that controller can lie over
+  one Compose scene with empty tabs is unknown and is the prototype's first question.
+- **Removed from the tree on 2026-12-02** (the tree before is `refs/snapshots/ktg-9-before-native-nav`):
+  `ChatSearchTransition.kt`, `SearchBarPlaceholder`, `SearchField`'s `expansion` with the glass field's choreography
+  (`GlassSearchView.setExpansion`), `LocalNavSharedTransitionScope` and `SharedTransitionLayout` in `RootNavigation`,
+  `PreviewNavigationScopes`, `ChatsStand` with `ChatSearchTransitionTest` and `ChatSearchBackTest`, the catalog's
+  SearchBar page and its screenshots, the sample chats the search fell back to (`TEMP KTG-9`), `searchPadding` and
+  three test dependencies of `feature:chats:impl`. `SearchFieldStyle` is the committed one again.
+- **What is there instead:** a search item among the chat list bar's actions on every platform, pushing
+  `ChatSearchRoute` with the platform's transition; `SearchField(onCancel)` in the search's bar (Back on Material, the
+  glass close button on iOS 26). [design/top-bar.md](design/top-bar.md) §2.2.
+- **Checked on 2026-12-02** (the developer allowed builds: "Да давай и присылай скрины"): `spotlessApply` and `detekt`
+  pass (detekt had one finding in the uncommitted list screen, a past-tense lambda parameter, renamed `onLoadMore`;
+  spotless one in `CatalogTopBar.kt` from `a15a732`, two trailing commas); `:android-app:assembleDebug` and the iOS app
+  (`xcodebuild`, Debug, simulator) build; `components` and `feature:chats:impl` compile for `iosArm64` too, `components`'
+  iOS metadata and `shared` for wasm; JVM tests pass: `components` 25, `feature:chats:impl` 9, `shared`'s
+  `KoinGraphTest` on real TDLib. **Not checked:** the real app wasn't started on any platform after the cleanup, so the
+  search item in the bar and the plain push were seen only through the prototype's twin of them; the catalog's three
+  `top-bar` screenshots are stale (the page's example shows a `SearchField` now), and so are the chat list's screenshot
+  test images.
+- **Found:** `prototype/references/` (3.9 GB) was untracked and not ignored; it is in `.gitignore` now.
+
+**2026-12-02, late: the navigation prototype runs on every look** (`:prototype`, temporary; its hooks are marked
+`TEMP KTG-9`: the include in `settings.gradle.kts`, `shared`'s iosMain dependency and `Main.ios.kt`, `android-app`'s
+debug `PrototypeActivity` with its manifest and dependency, detekt's exclusion in the root build).
+- **What it is:** `PrototypeNavigation` keeps the recipe's `NavigationState` and `Navigator` (a back stack a top-level
+  route) and gives `NavDisplay` one `SceneDecoratorStrategy`, `NavigationSuiteSceneDecoratorStrategy`, after the
+  recipe's: it wraps the scenes of top-level entries (entry metadata `topLevel()`, which also gives them a fade between
+  each other), or every scene where the suite is persistent, in a scene that lays the platform's suite out: Material 3's
+  `NavigationBar` under the content on Android, a sidebar beside it on the desktop (the search field on top, the
+  folders, Settings at the bottom: variant B), and on iOS nothing drawn by Compose. One departure from the recipe: a
+  scene that leaves for one without the suite keeps it (`targetHasSuite`, read from the back stack), so the bar goes
+  with its screen instead of vanishing at the push's start. On the desktop the recipe's list-detail scene, with a
+  placeholder, puts the list and the chat side by side. The search is `PrototypeRoute.Search` everywhere: a top-level
+  route where the suite holds the field (iOS, desktop), a pushed screen with its own `SearchField` on Android; the
+  query is one `TextFieldState`, emptied when the search is left.
+- **iOS:** `PrototypeRootController` has two children: the Compose controller and, above it, `NativeTabBar`'s
+  `UITabBarController` in a view that lets touches through (`hitTest` returns nil for the tabs' empty content views).
+  Its tabs are `UITab`s with empty controllers and a `UISearchTab` (`automaticallyActivatesSearch`) whose controller
+  holds a `UISearchController`. The `NavigationSuite` composable draws nothing and keeps UIKit in step: the selection
+  and the query both ways, `setTabBarHidden` when its scene leaves. The bar's height reaches Compose as the Compose
+  controller's `additionalSafeAreaInsets`, from `contentLayoutGuide`, so `WindowInsets.safeDrawing` carries it and no
+  screen knows of the bar.
+- **Seen on 2026-12-02** (screenshots sent to the developer; iPhone Air and iPad Pro 11" simulators on iOS 27.2, the
+  `Resizable_Experimental` emulator, JVM renders): on the iPhone the system's glass tab bar lies over the Compose list
+  with the search as its own button; selecting the search turns the bar into the system's field, the query filters
+  Compose's results, a pushed chat hides the bar. The bar's own controls pressed through their actions
+  (`sendActionsForControlEvents` on the view `hitTest` gives: the search button, the close button, a tab; typing through
+  `insertText`) take Compose along, and the close button returns to the tab the search came from. `hitTest` at the
+  centre and at the top of the screen gives nil, so those touches are Compose's. On the iPad the same code puts the bar
+  at the top; the search field exists there only with the search tab's own navigation bar shown
+  (`KOTOGRAM_PROTOTYPE_NAVBAR=shown`), at the trailing edge. On Android: the search item in the top bar, the search as
+  a pushed screen with the keyboard, the navigation bar leaving with its screen. On the desktop: three columns, the
+  search a node of its own that takes the list's column while the field in the sidebar keeps its focus.
+- **Not seen:** the on-screen keyboard on iOS (it never showed in the headless simulator though the field was first
+  responder), so where the field sits above it and what the results' bottom inset is then; a finger; a device; a back
+  swipe; rotation; iOS 18 to 25 (the same `UITab` API without glass); the iPad's top inset with the search's navigation
+  bar; macOS's native `NSSearchField` (the sidebar is all Compose, and nothing ran in a real window); right-to-left.
+  The tab bar's icons are SF Symbols by name, not `KotogramIcons`.
+- **Run it:** iOS `SIMCTL_CHILD_KOTOGRAM_PROTOTYPE=demo xcrun simctl launch <udid> com.xbot.kotogram` (`demo` navigates
+  from Compose, `taps` presses the bar's controls; a dump of UIKit's state is written to the app's
+  `tmp/prototype-dump-N.txt` before each step); Android `adb shell am start -n com.xbot.kotogram/.PrototypeActivity --ez
+  demo true`; the desktop's renders `PROTOTYPE_FRAMES=<dir> ./gradlew :prototype:jvmTest`. Checked with it: the
+  prototype compiles for the JVM, Android, the iOS simulator and `iosArm64` with its iOS metadata; its one JVM test
+  passes.
+- **Next:** the developer looks at the screenshots. Then what decides the port's shape: the keyboard and a real finger
+  on a device or in the Simulator's window, a back swipe, and AppKit's search field in the desktop's sidebar. Then the
+  port: `NavigationState` and the decorator into `core:navigation`, the suite as a design system component with its
+  iOS and desktop looks as overrides, `MainViewController` returning the root controller, `topLevel()` and the panes in
+  the features' entries, and the prototype with its hooks deleted.
+
+**2026-12-03: the blur under the desktop's sidebar works**, uncommitted ([macos-sidebar.md](research/macos-sidebar.md)
+§4). The developer wants the window to show a blur of the desktop under the sidebar ("я хочу чтоб окно просвечивало с
+блюром фон рабочего стола"); had it failed, a navigation drawer as in Material's navigation suite, designed in HTML
+first. `:appkit`'s `MacVisualEffect` (an `NSVisualEffectView`: behind-window, the sidebar material, always active)
+lies under the prototype's column through Nucleus's `NativeView`, in place of `windowGlassRegion`. Over a striped
+window the screen shows the stripes blurred under the column, the same pixels as a plain AppKit window. The night
+before's flat colours came from window captures, which never show what is behind a window. macOS 27's own sidebar
+is flat either way. Open: always active or following the window, the light appearance, Windows and Linux, the
+canvas's `macOS-B`.
+**Decided the same day:** no blur ("давай не прозрачный"), not Material's drawer ("не материал, а именно вид
+macOS"), all Compose ("все будет на компоузе"): the macOS 27 column, opaque, the same on macOS, Windows and Linux.
+The canvas (https://claude.ai/artifact/Dkps3Vy71u9cHiGeFh6Ny8) keeps one desktop artboard, `Desktop`; the others
+were deleted. `MacVisualEffect` is gone and the prototype's column is opaque, drawn by Compose on every desktop.
+Next: the prototype's column to the canvas's numbers ([top-bar.md](design/top-bar.md) §2.6), the list's bar no
+longer inset by the window's buttons, `KotogramWindowScaffold` with `macOSLargeCornerRadius()`, then the port.
+
+**2026-12-02, night: the desktop's sidebar is decided**, uncommitted (research:
+[macos-sidebar.md](research/macos-sidebar.md); the design: [top-bar.md](design/top-bar.md) §2.6).
+- **Decided by the developer:** the side navigation follows macOS 27 (a plain full-height column; macOS 26 floated
+  it as an island), Compose draws all of it, the search field included, the window's buttons come into it through
+  Nucleus's invisible toolbar ("Нуклеус тулбар мне нравится"), and under it the window's material should show.
+- **In the tree:** the prototype's desktop hook (`jvm-app`'s `Main.kt` and `build.gradle.kts`, `TEMP KTG-9`):
+  `KOTOGRAM_PROTOTYPE=window` opens the prototype in `KotogramWindowScaffold(Modifier.macOSLargeCornerRadius())`.
+  On a Mac the prototype's sidebar is a column over `windowGlassRegion(Sidebar)` under the band, the prototype's
+  root paints nothing where a sidebar stands at the start, and `:prototype` depends on Nucleus's
+  `decorated-window-tao`. AppKit's `NSSearchField` was tried as an override of `SearchField` and deleted the same
+  evening: Compose lost the focus within a frame of gaining it (the cause wasn't found), and the decision made it
+  moot.
+- **Seen in the window** (macOS 27.2.1): the buttons at AppKit's positions, AppKit's pane with its hairline under
+  the column. Not seen since the native field went: Compose's field in the column (`:jvm-app:classes` compiles).
+- **Open:** the pane's colour against AppKit's own window (§5.6 of the design); the list's bar keeping clear of
+  buttons that are no longer over it; whether a field in the suite keeps its focus when the suite moves between
+  scenes (the native one didn't; Compose's was only seen in renders); `KotogramWindowScaffold` without the
+  modifier; presses in the band with the toolbar there; spotless and detekt not run after this evening.
+- **Next:** the developer's word on the material, then as before: the keyboard and a finger on iOS, a back swipe,
+  the port.
+
+**2026-11-14, night: the search rebuilt on Compose's own pieces** (its morph was removed on 2026-12-02, above), uncommitted, at the developer's word that the code
+had no structure and made its own entities where Compose had them ("лишние сущности где можно было переиспользовать
+готовое от compose"). The tree before it is the commit `refs/snapshots/ktg-9-before-refactor` (no branch):
+`git diff refs/snapshots/ktg-9-before-refactor` shows only this work.
+- **The morph is Compose's `sharedBounds`** (two pairs: the bars, centred in their bounds with the list's rows
+  following them, and the placeholder with the field; `ChatSearchElement`), which only animate when both
+  halves are composed, so a chat pushed from either screen gets the platform's push without flags; the search's
+  backdrop fades by its entry's metadata with Telegram's 0.2 s in and 0.3 s out. Gone: `SearchBar` and its three looks, `SearchBarTransition`,
+  `SearchBarLink`, `SearchBarMotion`, `SearchBarPart`, the capsule and pill layouts, `rememberListMorphsIntoSearch`,
+  `rememberSearchMorphsIntoList`, `TopBar`'s `headerModifier`, and on iOS `GlassSearchBarOverride`,
+  `GlassSearchBarView`, `SearchKeyboardProxy` and `CALayerExt` with `prepareNavigation`'s frames. Design:
+  [design/top-bar.md](design/top-bar.md) §2.2.
+- **The search's field is the design system's `SearchField`** (the country picker's) with `onCancel` and
+  `expansion: () -> Float`; `SearchBarPlaceholder` is a `Row` drawn with `SearchFieldStyle`'s geometry, padded by its
+  caller. The field opens from the placeholder's look by `expansion`, which the search's screen takes from its entry's
+  transition on Telegram's spring: Material crossfades the loupe into Back and slides the loupe and hint from the
+  middle; on iOS 26 the UIKit glass rides the shared bounds (a shared element's content is placed at the animated
+  bounds, which an earlier note here denied), narrows by the close button, which comes from +84 at a scale of 0.001,
+  and goes at once when it starts to close, where the placeholder takes over and slides its hint from the field's
+  place to the middle (2026-11-15: a glass kept through the close runs ahead of the placeholder, see the design's
+  §2.2). The lifecycle hooks of the glass field are gone. `GlassSearchView` reaches
+  its UIKit actions through a weak reference.
+- **Smaller, in the same pass:** the search's `TextFieldState` is the ViewModel's (`SavedStateHandle.saveable`); the
+  search has its own `ChatSearchScreenStyle`; `ChatListScreenContent` is split into `ChatListTopBar`, `ChatList` and
+  `EmptyChatList` with narrow parameters and the samples are in `ChatListSamples.kt`; the connection indicator's
+  style lives in the screen's style; rows and tabs remember their emoji content; `TopBar`'s edge effect fades through
+  `AnimatedVisibility`; `LocalNavSharedTransitionScope` is static.
+- **Tests:** `ChatSearchStepTest` (the old choreography) is replaced by `ChatSearchTransitionTest` (the title row
+  leaves upwards when the search opens and stays put when a chat is pushed); `ChatSearchBackTest` is kept;
+  `TopBarWindowBandTest` lost its `headerModifier` tag; the screenshot test and the previews get the navigation scopes
+  from `PreviewNavigationScopes`.
+- **The prototype is deleted** (the developer's word, back to test by hand): the `:prototype` module, its include, its
+  hooks in `shared` (`Main.ios.kt`, the iosMain dependency), `android-app` (debug `PrototypeActivity`, three debug
+  dependencies) and `jvm-app` (`Main.kt`), the two iOS stands and detekt's exclusion for them. `ChatsStand` is a
+  fixture in `feature:chats:impl`'s `jvmTest` now, without its filming script. Kept: `prototype/references/` (3.9 GB,
+  ignored by git: the developer's Telegram recording, its frames, the runs, the scripts, the Telegram-iOS clone).
+- **Checked on 2026-11-15, four times slower, on release builds** (at the developer's word: the Android emulator with
+  R8 and a `speed-profile` compile, the iOS simulator's Release build; the slowing and the recording hooks are gone
+  again). Fixed on the way: the folders ran into the field (the bars are centred in their bounds now, the list's rows
+  follow by `BarPlaceholderSize` and the results stay put, [design/top-bar.md](design/top-bar.md) §2.2); the caret and
+  the keyboard stayed while the search closed (the focus clears as its transition turns to close); the UIKit field's
+  first frame put the hint at the edge (CMP runs `update` before it frames the view, so the width comes from
+  Compose). The developer's rule for this: no workarounds for the platform's own limits, close is enough, clean code
+  first. Seen and left: the field's content changes a frame or two before its bounds start (Compose starts bounds
+  animations late); the first open on the simulator stalls ~230 ms, later ones don't; the emulator renders slowly in
+  general (scrolling the list: 69 ms a frame at the median), so it says nothing of smoothness. Still different from
+  the developer's earlier build: the keyboard rises after the morph; there it rose at the press (their call). CMP 1.12's parallel rendering is on by default
+  (`ComposeContainerConfiguration.parallelRendering`).
+- **Not checked:** `spotlessCheck`, `detekt`, the catalog's `search-bar` screenshots (stale: the page shows the
+  placeholder and `SearchField` now). The search still shows sample chats while it has none (`TEMP KTG-9` in
+  `ChatSearchScreenContent`), to be removed before the commit.
+
+**Where the session of 2026-11-14 (afternoon, second Mac) stopped:**
+- **The top bar and the search are in the app, uncommitted** ([design/top-bar.md](design/top-bar.md), §4 for what is
+  done and what is left). `core:designsystem:components` has `TopBar` with a `content` slot, actions as items, a
+  folding element and the desktop band; `SearchBarPlaceholder` and `SearchBar` with three looks (Material's pill,
+  Apple's capsule by Compose, UIKit's glass on iOS 26); `SearchBarTransition` and the modifiers that move a screen's
+  parts with the field. `feature:chats` has `ChatListScreen` on `Scaffold`, `ChatSearchRoute` with its screen,
+  `ChatSearchViewModel` and `ChatSearchRepository` (recently found chats; a query through `searchChats` and
+  `searchChatsOnServer`). `RootNavigation` wraps `NavDisplay` in `SharedTransitionLayout`. `SearchScaffold` is deleted.
+- **Changed on the way**, with the reasons in the design's §2.2: the field is no shared element any more (it lagged a
+  frame behind its screen's transition; it now travels from the placeholder's frame on that transition, as the UIKit
+  bar always did), and no flag says which transition is the search's (each entry reads it from the back stack).
+- **Fixed in the evening, after the developer saw neither glass nor Telegram's keyboard** (§2.2, §3):
+  - The UIKit field had no glass, in the prototype and in the port: its views were sized through `layer.frame`, which
+    leaves a `UIVisualEffectView`'s own parts at zero size. They are sized with `setFrame` now, and the field is a
+    glass capsule with its rim (`port-g1`, read by pixels). The earlier claims of real glass had been made from
+    positions alone.
+  - The keyboard came a quarter of a second after the bar. It rises at the press now (`SearchKeyboardProxy`: a field
+    focused before the navigation, which the bar adopts), as Telegram's, and so leads the bar, by 3 to 7 frames on the
+    way in and 7 to 8 on the way back in a debug build on the simulator; Telegram's lead is none. A press its entry
+    would drop (the screen not resumed) leaves the keyboard alone.
+  - `GlassSearchBarView` was never freed: its actions held it, and so did the callbacks its composable gave it. Both
+    cycles are cut and every bar is freed after its screen (measured with cleaners; the probes are removed).
+    `GlassSearchView`, the country picker's field, hands its actions to UIKit the same way and wasn't looked at.
+- **Checked on 2026-11-14:** `spotlessCheck` and `detekt` pass (the prototype is left out of detekt). The Android app,
+  the desktop app, the web target and the iOS framework compile (`:android-app:compileDebugKotlin`,
+  `:jvm-app:compileKotlin`, `:shared:compileKotlinWasmJs`, `compileKotlinIosSimulatorArm64`, `compileKotlinIosArm64`,
+  the common and iOS metadata of `components` and `feature:chats:impl`). JVM tests pass: `components` (25, with the new
+  `TopBarWindowBandTest`), `feature:chats:impl` (10, with `ChatSearchStepTest` and `ChatSearchBackTest`),
+  `feature:chats:data` (8), `shared`'s `KoinGraphTest` on real TDLib, `:prototype` (4). The catalog's screenshots
+  verify but `network-image`, as on every run here; the TopBar page's three were recorded again for a new example and
+  the SearchBar page's three are new.
+- **Seen running**, both with `ChatsStand` (the real screens with sample chats, no account): on the iPhone Air
+  simulator (debug) the search opens and closes as the prototype's did, filmed and put beside the Telegram recording
+  (`prototype/references/compare/telegram-vs-port-k4.mp4` is the last); typing and the close button were run by a
+  script inside the app, never by hand;
+  on the Android emulator (debug) Material's pill, title row and folders move together, a chat opens from the search
+  and back returns to it.
+- **Not checked:** the real app with an account on any platform, so the search's results from TDLib have never been
+  seen; a release build and a device (in a debug build the entry's composition costs the transition its first 30 ms on
+  the way in and 80 ms on the way back, where Nav3 composes the list anew); the desktop window (the band is held by a
+  test with a band of its own making); a back gesture on iOS; right-to-left; the web beyond compiling.
+- **Next:** the developer looks at the transition on the real list. Then, for the keyboard and the way back (§5,
+  questions 5 and 6): measure a release build first; the search as Nav3's `OverlayScene` over a list that stays
+  composed takes the 80 ms out of the way back; only a UIKit field that is already there at the press puts the
+  keyboard and the bar in one frame. Then what §4 lists as left.
+
+**Where the session of 2026-11-13 (evening, second Mac) stopped:**
+- The day's six commits are reviewed in [review-ktg-9.md](review-ktg-9.md); none of its findings is fixed.
+- The replacement for `SearchScaffold` is [design/top-bar.md](design/top-bar.md), with the developer's decisions of
+  that evening: M3's `Scaffold` as glue, `TopBar` with a `content` slot (no `search`, no `accessory`), the blur as the
+  bar's background, nested scroll, and the search as a route of its own with the field as a shared element; after
+  midnight: on iOS the plain placeholder turns into Liquid Glass with a separate glass close button that moves with the
+  field, on Material the field is one pill as the country picker's. Six questions are open there (§5).
+- `:prototype` builds it (§3). It ran on the iPhone Air simulator (debug) and in JVM tests; its Android and desktop
+  hooks compile and haven't been started. `./gradlew :prototype:jvmTest` passes.
+- The search transition's reference is a screen recording of Telegram on an iPhone Air (2026-11-14, the developer's;
+  `tg-real/real.mp4` in that session's scratchpad, not in the repository) beside Telegram's sources. On iOS 26 the bar
+  is UIKit and animates itself with Core Animation (`TelegramSearchBar` in the prototype's iosMain), started on the
+  frame Compose starts its transition; Compose moves the title row, the folders, the list and the search's
+  background. On Material the field is one pill. What was tried and dropped is in §2.2. Not in the app yet; next is
+  §4, from step 1.
+- Temporary, marked `TEMP KTG-9`: the `:prototype` module and its include in `settings.gradle.kts`, its hooks in
+  `shared` (`Main.ios.kt`, iosMain dependency), `android-app` (debug `PrototypeActivity`) and `jvm-app` (`Main.kt`),
+  and the two stands `shared/src/iosMain/kotlin/SearchStand.kt` and `TelegramSearchStand.kt`. All of it is uncommitted.
 
 **Where the session of 2026-11-13 (afternoon, first Mac) stopped:**
 - **Online and the network** are committed: `online` follows the app's foreground on every platform (a minimized

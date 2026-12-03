@@ -33,5 +33,6 @@ kotlin {
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
         api(projects.core.navigation.api)
+        api(libs.tdlib.client)
     }
 }

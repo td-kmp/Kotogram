@@ -92,4 +92,6 @@ object KotogramIcons {
     val Shield: ImageVector by lazy(::shieldIcon)
     val Plus: ImageVector by lazy(::plusIcon)
     val Message: ImageVector by lazy(::messageIcon)
+    val TabChats: ImageVector by lazy(::tabChatsIcon)
+    val TabSettings: ImageVector by lazy(::tabSettingsIcon)
 }

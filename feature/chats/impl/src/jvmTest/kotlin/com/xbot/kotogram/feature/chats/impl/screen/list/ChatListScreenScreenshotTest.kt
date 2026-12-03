@@ -1,5 +1,7 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
@@ -11,6 +13,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnailType
+import com.xbot.kotogram.core.designsystem.component.ProvidePlatformComponents
 import com.xbot.kotogram.core.designsystem.media.LocalUiMediaScope
 import com.xbot.kotogram.core.designsystem.media.UiMediaScope
 import com.xbot.kotogram.core.designsystem.media.UiMediaScope.KeyboardKind
@@ -20,6 +23,8 @@ import com.xbot.kotogram.core.designsystem.media.UiMediaScope.WindowPosture
 import com.xbot.kotogram.core.designsystem.style.LocalMediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
 import com.xbot.kotogram.feature.chats.domain.model.ChatFolderTab
+import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreenContent
+import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreenState
 import io.xbot.tdlib.api.ChatFolderIcon
 import io.xbot.tdlib.api.ChatFolderInfo
 import io.xbot.tdlib.api.ChatFolderName
@@ -36,10 +41,22 @@ import kotlin.test.Test
 
 class ChatListScreenScreenshotTest {
     @Test
-    fun iphoneAirDark() = render("iphone-air_dark", Phone, laptop = false, scale = 3)
+    fun iphoneAirDark() = render("iphone-air_dark", Phone, laptop = false, scale = 3) {
+        ChatListScreenContent(state = sampleState(), onAction = {
+        }, onFolderSelect = {}, onSearchClick = {}, onChatClick = {})
+    }
 
     @Test
-    fun laptopDark() = render("laptop_dark", Laptop, laptop = true, scale = 2)
+    fun laptopDark() = render("laptop_dark", Laptop, laptop = true, scale = 2) {
+        ChatListScreenContent(state = sampleState(), onAction = {
+        }, onFolderSelect = {}, onSearchClick = {}, onChatClick = {})
+    }
+
+    @Test
+    fun searchIphoneAirDark() = render("search_iphone-air_dark", Phone, laptop = false, scale = 3) { Search() }
+
+    @Test
+    fun searchLaptopDark() = render("search_laptop_dark", Laptop, laptop = true, scale = 2) { Search() }
 
     @OptIn(ExperimentalTestApi::class)
     private fun render(
@@ -47,6 +64,7 @@ class ChatListScreenScreenshotTest {
         media: UiMediaScope,
         laptop: Boolean,
         scale: Int,
+        content: @Composable () -> Unit,
     ) = runDesktopComposeUiTest(
         width = (media.windowWidth.value * scale).toInt(),
         height = (media.windowHeight.value * scale).toInt(),
@@ -58,7 +76,7 @@ class ChatListScreenScreenshotTest {
                         LocalUiMediaScope provides media,
                         LocalMediaQueryInfo provides MediaQueryInfo(isLaptop = laptop, isTv = false, isAuto = false),
                     ) {
-                        ChatListScreenContent(state = sampleState(), onAction = {}, onChatClick = {})
+                        ProvidePlatformComponents(content)
                     }
                 }
             }
@@ -70,6 +88,17 @@ class ChatListScreenScreenshotTest {
         file.parentFile.mkdirs()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
     }
+}
+
+@Composable
+private fun Search() {
+    ChatSearchScreenContent(
+        state = ChatSearchScreenState(rows = sampleState().rows.take(RECENT_ROWS)),
+        query = rememberTextFieldState(),
+        showsField = true,
+        onClose = {},
+        onChatClick = {},
+    )
 }
 
 private fun sampleState(): ChatListScreenState {
@@ -148,3 +177,4 @@ private const val LAPTOP_WIDTH = 380
 private const val LAPTOP_HEIGHT = 640
 private const val PHOTO_SIDE = 120
 private const val IMAGE_WAIT_MILLIS = 1500L
+private const val RECENT_ROWS = 3

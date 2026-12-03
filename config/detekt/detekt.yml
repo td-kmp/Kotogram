@@ -117,7 +117,10 @@ Compose:
       - LocalLocalization
       - LocalMediaQueryInfo
       - LocalMenuOverride
+      - LocalNavigationSuite
+      - LocalNavigationSuiteOverride
       - LocalNavigator
+      - LocalNavSharedTransitionScope
       - LocalProgressIndicatorOverride
       - LocalGlassButtonOverride
       - LocalScrollIndicatorOverride

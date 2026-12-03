@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -12,7 +13,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import com.xbot.kotogram.core.designsystem.component.ArchivedChat
 import com.xbot.kotogram.core.designsystem.component.ArchivedChats
 import com.xbot.kotogram.core.designsystem.component.Avatar
-import com.xbot.kotogram.core.designsystem.component.AvatarBadge
 import com.xbot.kotogram.core.designsystem.component.AvatarIcon
 import com.xbot.kotogram.core.designsystem.component.Badges
 import com.xbot.kotogram.core.designsystem.component.ChatAvatar
@@ -22,63 +22,19 @@ import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
 import com.xbot.kotogram.core.designsystem.component.Date
 import com.xbot.kotogram.core.designsystem.component.Draft
 import com.xbot.kotogram.core.designsystem.component.FolderTag
-import com.xbot.kotogram.core.designsystem.component.ForumTopic
 import com.xbot.kotogram.core.designsystem.component.Message
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnail
 import com.xbot.kotogram.core.designsystem.component.NetworkImage
 import com.xbot.kotogram.core.designsystem.component.OpenAppButton
 import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
-import com.xbot.kotogram.core.designsystem.component.StoryRing
 import com.xbot.kotogram.core.designsystem.component.Title
-import com.xbot.kotogram.core.designsystem.component.TitleMark
-import com.xbot.kotogram.core.designsystem.component.TopicIcon
 import com.xbot.kotogram.core.designsystem.component.Typing
 import com.xbot.kotogram.core.resources.Res
-import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.chatlist_archivedchats
 import com.xbot.kotogram.core.resources.chatlist_draft
 import com.xbot.kotogram.core.resources.chatlist_monoforum_holder
 import com.xbot.kotogram.core.resources.chatlist_openminiapp
-import com.xbot.kotogram.core.resources.chatlist_you
-import com.xbot.kotogram.core.resources.gallery_pagecontroller_live
-import com.xbot.kotogram.core.resources.mark_fake
-import com.xbot.kotogram.core.resources.mark_scam
-import com.xbot.kotogram.core.resources.messagetimer_shortdays
-import com.xbot.kotogram.core.resources.messagetimer_shorthours
-import com.xbot.kotogram.core.resources.messagetimer_shortminutes
-import com.xbot.kotogram.core.resources.messagetimer_shortmonths
-import com.xbot.kotogram.core.resources.messagetimer_shortseconds
-import com.xbot.kotogram.core.resources.messagetimer_shortweeks
-import com.xbot.kotogram.core.resources.peer_activity_chat_choosingsticker
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_choosingsticker1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_playinggame1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_recordingaudio1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_recordingvideo1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_sendingfile1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_sendingphoto1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_sendingvideo1
-import com.xbot.kotogram.core.resources.peer_activity_chat_multi_typingtext1
-import com.xbot.kotogram.core.resources.peer_activity_chat_playinggame
-import com.xbot.kotogram.core.resources.peer_activity_chat_recordingaudio
-import com.xbot.kotogram.core.resources.peer_activity_chat_recordingvideo
-import com.xbot.kotogram.core.resources.peer_activity_chat_sendingfile
-import com.xbot.kotogram.core.resources.peer_activity_chat_sendingphoto
-import com.xbot.kotogram.core.resources.peer_activity_chat_sendingvideo
-import com.xbot.kotogram.core.resources.peer_activity_chat_typingtext
-import com.xbot.kotogram.core.resources.peer_activity_user_choosingsticker
-import com.xbot.kotogram.core.resources.peer_activity_user_playinggame
-import com.xbot.kotogram.core.resources.peer_activity_user_recordingaudio
-import com.xbot.kotogram.core.resources.peer_activity_user_recordingvideo
-import com.xbot.kotogram.core.resources.peer_activity_user_sendingfile
-import com.xbot.kotogram.core.resources.peer_activity_user_sendingphoto
-import com.xbot.kotogram.core.resources.peer_activity_user_sendingvideo
-import com.xbot.kotogram.core.resources.peer_activity_user_typingtext
-import com.xbot.kotogram.core.resources.peer_deleteduser
-import com.xbot.kotogram.core.resources.peer_repliesnotifications
-import com.xbot.kotogram.core.resources.peer_savedmessages
-import com.xbot.kotogram.core.resources.relative
 import com.xbot.kotogram.core.resources.relativeDateString
-import com.xbot.kotogram.core.resources.rememberDateFormats
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.feature.chats.domain.model.ArchiveSummary
 import com.xbot.kotogram.feature.chats.impl.component.CustomEmoji
@@ -91,7 +47,6 @@ import com.xbot.kotogram.feature.chats.impl.extensions.toMark
 import com.xbot.kotogram.feature.chats.impl.extensions.toRing
 import com.xbot.kotogram.feature.chats.impl.extensions.toTopic
 import io.xbot.tdlib.api.Sticker
-import org.jetbrains.compose.resources.StringResource as ComposeStringResource
 
 @Composable
 context(style: ChatListScreenStyleScope)
@@ -103,8 +58,10 @@ internal fun ChatRow(
     modifier: Modifier = Modifier,
 ) {
     val emojiSize = with(LocalDensity.current) { style.previewEmojiSize.toSp() }
-    val inlineContent = customEmojiContent(customEmoji, row.customEmojiIds, emojiSize)
-    val tags = row.tags.map { FolderTag(it.title, it.colorId) }
+    val inlineContent = remember(customEmoji, row.customEmojiIds, emojiSize) {
+        customEmojiContent(customEmoji, row.customEmojiIds, emojiSize)
+    }
+    val tags = remember(row.tags) { row.tags.map { FolderTag(it.title, it.colorId) } }
     ChatListItem(
         avatar = {
             ChatAvatar(

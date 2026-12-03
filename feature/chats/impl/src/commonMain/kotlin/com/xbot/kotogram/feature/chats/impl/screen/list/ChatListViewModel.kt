@@ -31,6 +31,7 @@ internal class ChatListViewModel(
     OrbitContainerHost<ChatListScreenState, ChatListScreenState, Nothing> {
 
     private val selected = MutableStateFlow<ChatList>(ChatListMain)
+    private val requestedTopics = HashSet<Long>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val container = orbitContainer<ChatListScreenState, Nothing>(ChatListScreenState()) {
@@ -73,7 +74,7 @@ internal class ChatListViewModel(
         when (action) {
             OnEndReached -> onEndReached()
             is OnFolderSelect -> onFolderSelect(action.chatList)
-            OnSearchClick, OnEditClick, OnNewStoryClick, OnComposeClick -> Unit
+            OnEditClick, OnNewStoryClick, OnComposeClick -> Unit
         }
     }
 
@@ -85,14 +86,13 @@ internal class ChatListViewModel(
         }
     }
 
-    private val requestedTopics = HashSet<Long>()
-
     private suspend fun loadForumTopics(rows: List<ChatListRow>) {
-        rows.filter {
-            it.avatar.shape == RoundedRect && it.topics.isEmpty() &&
-                requestedTopics.add(it.chatId)
+        for (row in rows) {
+            val isForum = row.avatar.shape == RoundedRect
+            if (isForum && row.topics.isEmpty() && requestedTopics.add(row.chatId)) {
+                repository.loadForumTopics(row.chatId)
+            }
         }
-            .forEach { repository.loadForumTopics(it.chatId) }
     }
 
     private fun onFolderSelect(chatList: ChatList) = intent {

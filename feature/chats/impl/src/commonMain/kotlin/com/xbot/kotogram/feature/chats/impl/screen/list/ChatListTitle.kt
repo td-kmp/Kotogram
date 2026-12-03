@@ -8,7 +8,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.xbot.kotogram.core.designsystem.component.ProgressIndicator
-import com.xbot.kotogram.core.designsystem.component.ProgressIndicatorStyle
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.extensions.title
 import com.xbot.kotogram.core.resources.peerlist_title_chats
@@ -27,14 +26,7 @@ internal fun ChatListTitle(
         horizontalArrangement = Arrangement.spacedBy(style.connectionIndicatorGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (status != null) {
-            ProgressIndicator(
-                style = ProgressIndicatorStyle {
-                    size(style.connectionIndicatorSize)
-                    color(style.connectionIndicatorColor)
-                },
-            )
-        }
+        if (status != null) ProgressIndicator(style = style.connectionIndicatorStyle)
         Text(
             text = if (status != null) stringResource(status) else stringResource(Res.string.peerlist_title_chats),
             maxLines = 1,

@@ -23,4 +23,6 @@ interface ChatRepository {
     suspend fun loadForumTopics(chatId: Long): Either<ChatError, Unit>
 
     fun chat(chatId: Long): Flow<Chat?>
+
+    fun chats(chatIds: List<Long>): Flow<List<ChatListEntry>>
 }

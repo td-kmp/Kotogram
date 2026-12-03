@@ -17,17 +17,16 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
@@ -39,17 +38,22 @@ import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.StyleResolver
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.designsystem.theme.currentPlatform
+import com.xbot.kotogram.core.resources.Res
+import com.xbot.kotogram.core.resources.chatlistapps_clear
+import com.xbot.kotogram.core.resources.navigation_back
+import com.xbot.kotogram.core.resources.stringResource
 
 @Composable
 fun SearchField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
+    onCancel: (() -> Unit)? = null,
     style: SearchFieldStyle = SearchFieldStyle,
 ) {
     val fieldStyle = rememberStyle(::SearchFieldStyleScope, SearchFieldStyle.Adaptive then style)
     with(LocalSearchFieldOverride.current) {
-        SearchFieldOverrideScope(state, placeholder, modifier, fieldStyle).SearchField()
+        SearchFieldOverrideScope(state, placeholder, onCancel, modifier, fieldStyle).SearchField()
     }
 }
 
@@ -61,6 +65,7 @@ internal interface SearchFieldOverride {
 internal class SearchFieldOverrideScope(
     val state: TextFieldState,
     val placeholder: String,
+    val onCancel: (() -> Unit)?,
     val modifier: Modifier,
     val style: SearchFieldStyleScope,
 )
@@ -73,15 +78,27 @@ internal object DefaultSearchFieldOverride : SearchFieldOverride {
             state = state,
             modifier = modifier.shadow(style.shadowElevation, style.shape, clip = false),
             placeholder = { Text(placeholder, maxLines = 1) },
-            leadingIcon = { Icon(KotogramIcons.Search, contentDescription = null, tint = style.iconColor) },
+            leadingIcon = {
+                val cancel = onCancel
+                if (cancel == null) {
+                    Icon(KotogramIcons.Search, contentDescription = null, tint = style.iconColor)
+                } else {
+                    Icon(
+                        imageVector = KotogramIcons.Back,
+                        contentDescription = stringResource(Res.string.navigation_back),
+                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = cancel),
+                        tint = style.iconColor,
+                    )
+                }
+            },
             trailingIcon = if (state.text.isEmpty()) {
                 null
             } else {
                 {
                     Icon(
                         imageVector = KotogramIcons.Clear,
-                        contentDescription = null,
-                        modifier = Modifier.clickable(role = Role.Button) { state.clearText() },
+                        contentDescription = stringResource(Res.string.chatlistapps_clear),
+                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { state.clearText() },
                         tint = style.iconColor,
                     )
                 }

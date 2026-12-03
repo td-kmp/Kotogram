@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.SearchFieldOverride
@@ -31,8 +33,12 @@ internal object GlassSearchFieldOverride : SearchFieldOverride {
         val dark = KotogramTheme.colors.surface.isDark()
         OverlayView(
             factory = { searchView.root },
-            modifier = modifier.height(style.height),
+            modifier = modifier
+                .height(style.height)
+                .onFocusChanged { searchView.setFocused(it.isFocused) }
+                .focusTarget(),
             update = { view ->
+                searchView.onCancel = onCancel
                 searchView.update(text, placeholder, font, textColor, placeholderColor, iconColor, tintColor)
                 view.overrideUserInterfaceStyle = interfaceStyle(dark)
             },

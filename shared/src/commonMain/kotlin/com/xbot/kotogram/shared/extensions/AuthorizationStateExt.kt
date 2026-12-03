@@ -8,7 +8,7 @@ import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateReady
 
 internal fun AuthorizationState?.toRoute(): NavKey? = when {
-    this == AuthorizationStateReady -> ChatListRoute
+    this == AuthorizationStateReady -> ChatListRoute()
     isLoginStep -> AuthRoute
     else -> null
 }

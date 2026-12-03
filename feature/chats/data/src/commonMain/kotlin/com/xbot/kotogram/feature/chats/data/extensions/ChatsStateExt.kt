@@ -2,13 +2,11 @@ package com.xbot.kotogram.feature.chats.data.extensions
 
 import com.xbot.kotogram.feature.chats.data.store.ChatsState
 import com.xbot.kotogram.feature.chats.data.store.ForumTopicsState
-import com.xbot.kotogram.feature.chats.data.store.NotificationScope
 import com.xbot.kotogram.feature.chats.data.store.reduce.ChatsReducer
 import com.xbot.kotogram.feature.chats.domain.model.ArchiveSummary
 import com.xbot.kotogram.feature.chats.domain.model.ChatFolderTab
 import com.xbot.kotogram.feature.chats.domain.model.ChatListEntry
 import com.xbot.kotogram.feature.chats.domain.model.ChatTyping
-import com.xbot.kotogram.feature.chats.domain.model.ForumTopicEntry
 import com.xbot.kotogram.feature.chats.domain.model.SpecialChat
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatFolderInfo
@@ -16,16 +14,10 @@ import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListFolder
 import io.xbot.tdlib.api.ChatListMain
-import io.xbot.tdlib.api.ChatTypeBasicGroup
 import io.xbot.tdlib.api.ChatTypePrivate
 import io.xbot.tdlib.api.ChatTypeSecret
 import io.xbot.tdlib.api.ChatTypeSupergroup
 import io.xbot.tdlib.api.ForumTopics
-import io.xbot.tdlib.api.MessageChatAddMembers
-import io.xbot.tdlib.api.MessageChatDeleteMember
-import io.xbot.tdlib.api.MessageContent
-import io.xbot.tdlib.api.MessageGiftedPremium
-import io.xbot.tdlib.api.MessageInviteVideoChatParticipants
 import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.Update
@@ -35,8 +27,8 @@ internal fun ChatsState.reduce(update: Update): ChatsState = ChatsReducer.reduce
 
 internal fun ChatsState.hasSameEntriesAs(
     other: ChatsState,
-    list: ChatList,
-): Boolean = chatLists[list] === other.chatLists[list] &&
+    list: ChatList?,
+): Boolean = (list == null || chatLists[list] === other.chatLists[list]) &&
     chats === other.chats &&
     users === other.users &&
     supergroups === other.supergroups &&
@@ -84,9 +76,9 @@ internal fun ChatsState.archiveSummary(): ArchiveSummary? {
     )
 }
 
-private fun ChatsState.entry(
+internal fun ChatsState.entry(
     chat: Chat,
-    list: ChatList,
+    list: ChatList?,
 ): ChatListEntry {
     val sender = chat.lastMessage?.senderId
     val type = chat.type
@@ -98,7 +90,7 @@ private fun ChatsState.entry(
     val supergroup = (type as? ChatTypeSupergroup)?.let { supergroups[it.supergroupId] }
     return ChatListEntry(
         chat = chat,
-        position = chat.positions.firstOrNull { it.list == list },
+        position = list?.let { chat.positions.firstOrNull { position -> position.list == it } },
         senderUser = (sender as? MessageSenderUser)?.let { users[it.userId] },
         senderChat = (sender as? MessageSenderChat)?.let { chats[it.chatId] },
         user = userId?.let { users[it] },

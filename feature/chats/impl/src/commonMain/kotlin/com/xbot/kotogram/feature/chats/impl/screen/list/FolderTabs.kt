@@ -3,10 +3,10 @@ package com.xbot.kotogram.feature.chats.impl.screen.list
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,10 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xbot.kotogram.core.resources.Res
@@ -66,7 +68,7 @@ internal fun FolderTabs(
 
 @Composable
 context(style: ChatListScreenStyleScope)
-private fun RowScope.Tab(
+private fun Tab(
     tab: ChatFolderTab,
     isSelected: Boolean,
     customEmoji: Map<Long, Sticker>,
@@ -79,23 +81,21 @@ private fun RowScope.Tab(
             .background(if (isSelected) style.selectedTabColor else Color.Transparent, CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = TabContentPadding),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val name = tab.folder?.name?.text
         val emojiSize = with(LocalDensity.current) { style.tabEmojiSize.toSp() }
+        val title = remember(name) { name?.toPreviewString() }
+        val inlineContent = remember(name, customEmoji, emojiSize) {
+            name?.let { customEmojiContent(customEmoji, it.customEmojiIds().toSet(), emojiSize) }.orEmpty()
+        }
         Text(
-            text =
-                name?.toPreviewString()
-                    ?: androidx.compose.ui.text.AnnotatedString(
-                        stringResource(Res.string.chatlist_filter_all),
-                    ),
+            text = title ?: AnnotatedString(stringResource(Res.string.chatlist_filter_all)),
             style = style.tabTextStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            inlineContent = name?.let {
-                customEmojiContent(customEmoji, it.customEmojiIds().toSet(), emojiSize)
-            }.orEmpty(),
+            inlineContent = inlineContent,
         )
         if (tab.unreadCount > 0) {
             Spacer(Modifier.width(TabBadgeGap))

@@ -79,6 +79,11 @@ padding of 8, the title inset of 20 after the controls' inset.
 only when `window.toolbar != nil`, as AppKit does for a window with a toolbar. Ours has none: the first light starts
 at 13 instead of 19. A fix belongs in the fork (a parameter that asks for the toolbar inset); not done.
 
+2026-12-02: no fork change is needed. Nucleus's `Modifier.macOSLargeCornerRadius()` on the scaffold installs an
+invisible `NSToolbar`, and the lights then stand at AppKit's 19 (centres 26, 49, 72 at 26 down), measured in the
+prototype's window on macOS 27.2.1 ([macos-sidebar.md](macos-sidebar.md)). `KotogramWindowScaffold` doesn't pass it
+yet.
+
 ## 5. Building the fork on this Mac
 
 - Rust: `brew install rustup` (keg-only), then `PATH=/opt/homebrew/opt/rustup/bin:$PATH`; the toolchain and both

@@ -17,16 +17,17 @@ import dev.nucleusframework.window.tao.LocalTaoWindow
 
 @Composable
 internal actual fun platformComponentOverrides(): Array<ProvidedValue<*>> {
-    if (!currentPlatform.isApple || LocalTaoWindow.current == null) return []
+    if (!currentPlatform.isApple) return []
+    val native = LocalTaoWindow.current != null
     return listOfNotNull(
-        LocalProgressIndicatorOverride provides MacSpinnerOverride,
-        LocalMenuOverride provides MacPopUpMenuOverride,
-        LocalSwitchOverride provides MacSwitchOverride,
-        LocalCheckboxOverride provides MacCheckboxOverride,
-        LocalScrollIndicatorOverride provides MacScrollIndicatorOverride,
         LocalTopBarOverride provides AppleTopBarOverride,
-        if (hasGlassButtons) LocalGlassButtonOverride provides MacGlassButtonOverride else null,
-        if (hasGlassButtons) LocalGlassIconButtonOverride provides MacGlassIconButtonOverride else null,
+        if (native) LocalProgressIndicatorOverride provides MacSpinnerOverride else null,
+        if (native) LocalMenuOverride provides MacPopUpMenuOverride else null,
+        if (native) LocalSwitchOverride provides MacSwitchOverride else null,
+        if (native) LocalCheckboxOverride provides MacCheckboxOverride else null,
+        if (native) LocalScrollIndicatorOverride provides MacScrollIndicatorOverride else null,
+        if (native && hasGlassButtons) LocalGlassButtonOverride provides MacGlassButtonOverride else null,
+        if (native && hasGlassButtons) LocalGlassIconButtonOverride provides MacGlassIconButtonOverride else null,
     ).toTypedArray()
 }
 

@@ -7,6 +7,7 @@ import com.xbot.kotogram.core.account.extensions.isNotFound
 import com.xbot.kotogram.core.account.extensions.sendCatching
 import com.xbot.kotogram.feature.chats.data.extensions.archiveSummary
 import com.xbot.kotogram.feature.chats.data.extensions.chatListEntries
+import com.xbot.kotogram.feature.chats.data.extensions.entry
 import com.xbot.kotogram.feature.chats.data.extensions.folderTabs
 import com.xbot.kotogram.feature.chats.data.extensions.hasSameEntriesAs
 import com.xbot.kotogram.feature.chats.data.extensions.toChatError
@@ -88,6 +89,10 @@ internal class DefaultChatRepository(
                 .distinctUntilChanged { old, new -> old === new },
         )
     }
+
+    override fun chats(chatIds: List<Long>): Flow<List<ChatListEntry>> = store.state
+        .distinctUntilChanged { old, new -> old.hasSameEntriesAs(new, list = null) }
+        .map { state -> chatIds.mapNotNull { id -> state.chats[id]?.let { state.entry(it, list = null) } } }
 
     private companion object {
         const val PAGE_SIZE = 30

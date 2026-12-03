@@ -5,6 +5,7 @@ import androidx.compose.runtime.compositionLocalOf
 interface Navigator {
     val backStack: List<NavKey>
     val currentDestination: NavKey?
+    val currentTopLevel: TopLevelNavKey?
 
     fun navigate(key: NavKey)
 
