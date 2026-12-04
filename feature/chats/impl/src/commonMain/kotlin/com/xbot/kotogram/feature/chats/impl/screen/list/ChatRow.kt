@@ -13,6 +13,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import com.xbot.kotogram.core.designsystem.component.ArchivedChat
 import com.xbot.kotogram.core.designsystem.component.ArchivedChats
 import com.xbot.kotogram.core.designsystem.component.Avatar
+import com.xbot.kotogram.core.designsystem.component.AvatarBadge
 import com.xbot.kotogram.core.designsystem.component.AvatarIcon
 import com.xbot.kotogram.core.designsystem.component.Badges
 import com.xbot.kotogram.core.designsystem.component.ChatAvatar
@@ -22,30 +23,41 @@ import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
 import com.xbot.kotogram.core.designsystem.component.Date
 import com.xbot.kotogram.core.designsystem.component.Draft
 import com.xbot.kotogram.core.designsystem.component.FolderTag
+import com.xbot.kotogram.core.designsystem.component.ForumTopic
 import com.xbot.kotogram.core.designsystem.component.Message
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnail
 import com.xbot.kotogram.core.designsystem.component.NetworkImage
 import com.xbot.kotogram.core.designsystem.component.OpenAppButton
 import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
+import com.xbot.kotogram.core.designsystem.component.StoryRing
 import com.xbot.kotogram.core.designsystem.component.Title
+import com.xbot.kotogram.core.designsystem.component.TitleMark
+import com.xbot.kotogram.core.designsystem.component.TopicIcon
 import com.xbot.kotogram.core.designsystem.component.Typing
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chatlist_archivedchats
 import com.xbot.kotogram.core.resources.chatlist_draft
 import com.xbot.kotogram.core.resources.chatlist_monoforum_holder
 import com.xbot.kotogram.core.resources.chatlist_openminiapp
+import com.xbot.kotogram.core.resources.chatlist_you
+import com.xbot.kotogram.core.resources.gallery_pagecontroller_live
+import com.xbot.kotogram.core.resources.mark_fake
+import com.xbot.kotogram.core.resources.mark_scam
+import com.xbot.kotogram.core.resources.peer_deleteduser
+import com.xbot.kotogram.core.resources.peer_repliesnotifications
+import com.xbot.kotogram.core.resources.peer_savedmessages
 import com.xbot.kotogram.core.resources.relativeDateString
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.feature.chats.domain.model.ArchiveSummary
 import com.xbot.kotogram.feature.chats.impl.component.CustomEmoji
 import com.xbot.kotogram.feature.chats.impl.component.customEmojiContent
 import com.xbot.kotogram.feature.chats.impl.component.toPreviewString
+import com.xbot.kotogram.feature.chats.impl.extensions.action
+import com.xbot.kotogram.feature.chats.impl.extensions.chatText
+import com.xbot.kotogram.feature.chats.impl.extensions.multiText
 import com.xbot.kotogram.feature.chats.impl.extensions.resolved
-import com.xbot.kotogram.feature.chats.impl.extensions.text
-import com.xbot.kotogram.feature.chats.impl.extensions.toBadge
-import com.xbot.kotogram.feature.chats.impl.extensions.toMark
-import com.xbot.kotogram.feature.chats.impl.extensions.toRing
-import com.xbot.kotogram.feature.chats.impl.extensions.toTopic
+import com.xbot.kotogram.feature.chats.impl.extensions.shortTimerString
+import com.xbot.kotogram.feature.chats.impl.extensions.userText
 import io.xbot.tdlib.api.Sticker
 
 @Composable
@@ -65,8 +77,18 @@ internal fun ChatRow(
     ChatListItem(
         avatar = {
             ChatAvatar(
-                stories = row.stories?.toRing(),
-                badge = row.avatarBadge?.toBadge(),
+                stories = when (val stories = row.stories) {
+                    is StoriesModel.Stories -> StoryRing.Stories(stories.total, stories.unseen, stories.closeFriends)
+                    StoriesModel.Live -> StoryRing.Live(stringResource(Res.string.gallery_pagecontroller_live))
+                    null -> null
+                },
+                badge = when (val badge = row.avatarBadge) {
+                    AvatarBadgeModel.Online -> AvatarBadge.Online
+                    AvatarBadgeModel.VoiceChat -> AvatarBadge.VoiceChat
+                    is AvatarBadgeModel.AutoDelete -> AvatarBadge.AutoDelete(badge.seconds.shortTimerString())
+                    AvatarBadgeModel.Subscription -> AvatarBadge.Subscription
+                    null -> null
+                },
                 shape = row.avatar.shape,
             ) { blur ->
                 val icon = row.avatar.icon
@@ -87,8 +109,19 @@ internal fun ChatRow(
         },
         title = {
             Title(
-                text = row.title.text(),
-                mark = row.mark?.toMark(),
+                text = when (val title = row.title) {
+                    is RowTitle.Name -> title.text
+                    RowTitle.SavedMessages -> stringResource(Res.string.peer_savedmessages)
+                    RowTitle.Replies -> stringResource(Res.string.peer_repliesnotifications)
+                    RowTitle.DeletedAccount -> stringResource(Res.string.peer_deleteduser)
+                },
+                mark = when (row.mark) {
+                    TitleMarkModel.Verified -> TitleMark.Verified
+                    TitleMarkModel.Premium -> TitleMark.Premium
+                    TitleMarkModel.Scam -> TitleMark.Warning(stringResource(Res.string.mark_scam))
+                    TitleMarkModel.Fake -> TitleMark.Warning(stringResource(Res.string.mark_fake))
+                    null -> null
+                },
                 muted = row.isMuted,
                 secret = row.isSecret,
                 label = if (row.isDirectMessages) stringResource(Res.string.chatlist_monoforum_holder) else null,
@@ -145,7 +178,15 @@ private fun ChatListItemScope.RowText(
 ) {
     val activity = row.typing
     when {
-        typing && activity != null -> Typing(activity.text(), activity.action)
+        typing && activity != null -> {
+            val first = activity.names.firstOrNull().orEmpty()
+            val text = when {
+                activity.inPrivateChat -> stringResource(activity.kind.userText())
+                activity.names.size > 1 -> stringResource(activity.kind.multiText(), first, activity.names.size - 1)
+                else -> stringResource(activity.kind.chatText(), first)
+            }
+            Typing(text, activity.kind.action())
+        }
 
         row.preview is ChatPreview.Draft -> Draft(
             label = draftLabel(),
@@ -162,10 +203,30 @@ private fun ChatListItemScope.RowText(
 
         else -> Message(
             text = previewText(row.preview),
-            author = row.author?.text(),
+            author = when (val author = row.author) {
+                is AuthorName.Name -> author.text
+                AuthorName.You -> stringResource(Res.string.chatlist_you)
+                null -> null
+            },
             icon = (row.preview as? ChatPreview.Message)?.icon,
             thumbnails = previewThumbnails(row.preview),
-            topics = row.topics.map { it.toTopic(customEmoji) },
+            topics = row.topics.map { topic ->
+                ForumTopic(
+                    title = topic.title,
+                    icon = when (val icon = topic.icon) {
+                        TopicIconModel.General -> TopicIcon.General
+
+                        is TopicIconModel.Bubble -> TopicIcon.Bubble(icon.color)
+
+                        is TopicIconModel.Emoji -> TopicIcon.Emoji {
+                            CustomEmoji(customEmoji[icon.customEmojiId], "", Modifier.fillMaxSize(), loops = 0)
+                        }
+
+                        null -> null
+                    },
+                    unread = topic.unread,
+                )
+            },
             tags = tags,
             inlineContent = inlineContent,
         )

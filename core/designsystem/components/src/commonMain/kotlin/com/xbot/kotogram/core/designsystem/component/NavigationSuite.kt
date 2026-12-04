@@ -133,6 +133,7 @@ fun NavigationSuiteScaffold(
     items: List<NavigationSuiteItem>,
     selected: Any?,
     onSelect: (Any) -> Unit,
+    onSelectChild: (Any) -> Unit,
     modifier: Modifier = Modifier,
     search: NavigationSuiteSearch? = null,
     atRoot: Boolean = true,
@@ -147,6 +148,7 @@ fun NavigationSuiteScaffold(
             items = items,
             selected = selected,
             onSelect = onSelect,
+            onSelectChild = onSelectChild,
             search = search,
             atRoot = atRoot,
             visible = visible,
@@ -243,6 +245,7 @@ internal class NavigationSuiteOverrideScope(
     val items: List<NavigationSuiteItem>,
     val selected: Any?,
     val onSelect: (Any) -> Unit,
+    val onSelectChild: (Any) -> Unit,
     val search: NavigationSuiteSearch?,
     val atRoot: Boolean,
     val visible: Boolean,
@@ -263,8 +266,17 @@ internal object DefaultNavigationSuiteOverride : NavigationSuiteOverride {
         }
         Row(modifier.fillMaxSize()) {
             when (type) {
-                NavigationSuiteType.Rail -> NavigationSuiteRail(items, selected, onSelect)
-                NavigationSuiteType.Sidebar -> NavigationSuiteSidebar(items, selected, onSelect, search, style)
+                NavigationSuiteType.Rail -> NavigationSuiteRail(items, selected, onSelect, onSelectChild)
+
+                NavigationSuiteType.Sidebar -> NavigationSuiteSidebar(
+                    items,
+                    selected,
+                    onSelect,
+                    onSelectChild,
+                    search,
+                    style,
+                )
+
                 NavigationSuiteType.Bar, NavigationSuiteType.TabBar -> Unit
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -285,18 +297,34 @@ private fun NavigationSuiteRail(
     items: List<NavigationSuiteItem>,
     selected: Any?,
     onSelect: (Any) -> Unit,
+    onSelectChild: (Any) -> Unit,
 ) {
     WideNavigationRail {
-        items.flatMap { it.children.ifEmpty { listOf(it) } }.forEach { item ->
-            WideNavigationRailItem(
-                selected = item.isSelected(selected),
-                onClick = { onSelect(item.key) },
-                icon = { BadgedIcon(item) },
-                label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                railExpanded = false,
-            )
+        items.forEach { item ->
+            if (item.children.isEmpty()) {
+                RailItem(item, item.isSelected(selected), onClick = { onSelect(item.key) })
+            } else {
+                item.children.forEach { child ->
+                    RailItem(child, child.isSelected(selected), onClick = { onSelectChild(child.key) })
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun RailItem(
+    item: NavigationSuiteItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    WideNavigationRailItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { BadgedIcon(item) },
+        label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        railExpanded = false,
+    )
 }
 
 @Composable
@@ -323,6 +351,7 @@ private fun NavigationSuiteSidebar(
     items: List<NavigationSuiteItem>,
     selected: Any?,
     onSelect: (Any) -> Unit,
+    onSelectChild: (Any) -> Unit,
     search: NavigationSuiteSearch?,
     style: NavigationSuiteStyleScope,
 ) {
@@ -354,7 +383,9 @@ private fun NavigationSuiteSidebar(
                         modifier = Modifier.padding(start = HeaderInset, top = HeaderTop, bottom = HeaderBottom),
                         style = style.headerTextStyle,
                     )
-                    section.children.forEach { item -> SidebarRow(item, item.isSelected(selected), onSelect, style) }
+                    section.children.forEach { child ->
+                        SidebarRow(child, child.isSelected(selected), style, onClick = { onSelectChild(child.key) })
+                    }
                 }
             }
             Column(
@@ -362,7 +393,7 @@ private fun NavigationSuiteSidebar(
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
                 items.filter { it.children.isEmpty() }.forEach { item ->
-                    SidebarRow(item, item.isSelected(selected), onSelect, style)
+                    SidebarRow(item, item.isSelected(selected), style, onClick = { onSelect(item.key) })
                 }
             }
         }
@@ -374,8 +405,8 @@ private fun NavigationSuiteSidebar(
 private fun SidebarRow(
     item: NavigationSuiteItem,
     selected: Boolean,
-    onSelect: (Any) -> Unit,
     style: NavigationSuiteStyleScope,
+    onClick: () -> Unit,
 ) {
     Row(
         Modifier
@@ -383,7 +414,7 @@ private fun SidebarRow(
             .height(RowHeight)
             .clip(RowShape)
             .background(if (selected) style.selectedRowColor else Color.Transparent)
-            .clickable(role = Role.Tab) { onSelect(item.key) }
+            .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = RowPadding),
         horizontalArrangement = Arrangement.spacedBy(RowPadding),
         verticalAlignment = Alignment.CenterVertically,

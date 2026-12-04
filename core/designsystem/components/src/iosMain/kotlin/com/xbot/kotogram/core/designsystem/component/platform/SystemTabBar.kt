@@ -47,6 +47,7 @@ internal class SystemTabBar {
     val view: UIView = PassthroughView()
     val isPad = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
     var onSelect: ((Any) -> Unit)? = null
+    var onSelectChild: ((Any) -> Unit)? = null
     var onQueryChange: ((String) -> Unit)? = null
     var onLayoutChange: (() -> Unit)? = null
 
@@ -198,13 +199,13 @@ internal class SystemTabBar {
     }
 
     fun didSelect(tab: UITab) {
-        val key = when (tab) {
-            searchTab -> searchKey
-
-            else -> childTabs.entries.firstOrNull { it.value == tab }?.key
-                ?: itemTabs.entries.firstOrNull { it.value == tab }?.key
-        } ?: return
-        onSelect?.invoke(key)
+        val child = childTabs.entries.firstOrNull { it.value == tab }?.key
+        val item = itemTabs.entries.firstOrNull { it.value == tab }?.key
+        when {
+            tab == searchTab -> searchKey?.let { onSelect?.invoke(it) }
+            child != null -> onSelectChild?.invoke(child)
+            item != null -> onSelect?.invoke(item)
+        }
     }
 
     fun didChangeQuery(text: String) {

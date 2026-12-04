@@ -1,5 +1,3 @@
-@file:Suppress("TooManyFunctions")
-
 package com.xbot.kotogram.feature.chats.impl.extensions
 
 import com.xbot.kotogram.core.designsystem.component.AvatarIcon
@@ -78,30 +76,57 @@ import io.xbot.tdlib.api.UserTypeRegular
 import io.xbot.tdlib.api.VerificationStatus
 import kotlin.time.Clock
 
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 internal fun ChatListEntry.toRow(): ChatListRow {
     val message = chat.lastMessage
     val draft = chat.draftMessage?.toPreview()
     val verification = user?.verificationStatus ?: supergroup?.verificationStatus
-    val unread = chat.unreadCount > 0 || chat.isMarkedAsUnread
-    val preview = draft ?: message?.let { preview(it) } ?: secretChatPreview() ?: ChatPreview.Empty
+    val savedMessages = special == SavedMessages
+    val deleted = user?.type is UserTypeDeleted
+    val preview = draft ?: message?.let { messagePreview(it) } ?: secretChatPreview() ?: ChatPreview.Empty
+    val settings = chat.notificationSettings
+    val muteFor = if (settings.useDefaultMuteFor) scopeSettings?.muteFor ?: 0 else settings.muteFor
+    val scamOrFake = verification?.isScam == true || verification?.isFake == true
     return ChatListRow(
         chatId = chat.id,
-        title = title(),
-        avatar = avatar(),
-        stories = stories(),
+        title = when {
+            savedMessages -> RowTitle.SavedMessages
+            special == Replies -> RowTitle.Replies
+            deleted -> RowTitle.DeletedAccount
+            else -> RowTitle.Name(chat.title)
+        },
+        avatar = AvatarModel(
+            photo = chat.photo?.small,
+            thumbnail = chat.photo?.minithumbnail?.data,
+            letters = chat.letters(),
+            colorIndex = chat.accentColorId,
+            icon = when {
+                savedMessages -> AvatarIcon.SavedMessages
+                special == Replies -> AvatarIcon.Replies
+                deleted -> AvatarIcon.Deleted
+                else -> null
+            },
+            shape = if (supergroup?.isForum == true) AvatarShape.RoundedRect else AvatarShape.Circle,
+        ),
+        stories = if (savedMessages) null else stories(),
         avatarBadge = avatarBadge(),
-        mark = mark(verification),
-        emojiStatusId = emojiStatusId(verification),
+        mark = when {
+            savedMessages -> null
+            verification?.isVerified == true -> TitleMarkModel.Verified
+            verification?.isScam == true -> TitleMarkModel.Scam
+            verification?.isFake == true -> TitleMarkModel.Fake
+            chat.emojiStatus == null && user?.isPremium == true -> TitleMarkModel.Premium
+            else -> null
+        },
+        emojiStatusId = (chat.emojiStatus?.type as? EmojiStatusTypeCustomEmoji)?.customEmojiId
+            ?.takeIf { !savedMessages && !scamOrFake },
         botVerificationEmojiId = verification?.botVerificationIconCustomEmojiId?.takeIf { it != 0L },
         isSecret = chat.type is ChatTypeSecret,
         isDirectMessages = supergroup?.isDirectMessagesGroup == true,
-        isMuted = isMuted(),
+        isMuted = muteFor > 0,
         isPinned = position?.isPinned == true,
         date = message?.date ?: chat.draftMessage?.date ?: 0,
-        status = message?.takeIf { draft == null }?.status(
-            chat.lastReadOutboxMessageId,
-            special == SavedMessages,
-        ),
+        status = if (draft == null) message?.status(chat.lastReadOutboxMessageId, savedMessages) else null,
         unreadCount = chat.unreadCount,
         hasUnreadMention = chat.unreadMentionCount > 0,
         hasUnreadReaction = chat.unreadReactionCount > 0,
@@ -112,37 +137,9 @@ internal fun ChatListEntry.toRow(): ChatListRow {
         typing = typing(),
         topics = if (draft == null) topics.map { it.toModel() } else [],
         tags = tags.map { TagModel(it.name.text.text, it.colorId) },
-        hasOpenAppButton = (user?.type as? UserTypeBot)?.hasMainWebApp == true && !unread,
-    )
-}
-
-private fun ChatListEntry.emojiStatusId(verification: VerificationStatus?): Long? =
-    (chat.emojiStatus?.type as? EmojiStatusTypeCustomEmoji)?.customEmojiId
-        ?.takeIf {
-            special != SavedMessages && verification?.isScam != true && verification?.isFake != true
-        }
-
-private fun ChatListEntry.title(): RowTitle = when {
-    special == SavedMessages -> RowTitle.SavedMessages
-    special == Replies -> RowTitle.Replies
-    user?.type is UserTypeDeleted -> RowTitle.DeletedAccount
-    else -> RowTitle.Name(chat.title)
-}
-
-private fun ChatListEntry.avatar(): AvatarModel {
-    val icon = when {
-        special == SavedMessages -> AvatarIcon.SavedMessages
-        special == Replies -> AvatarIcon.Replies
-        user?.type is UserTypeDeleted -> AvatarIcon.Deleted
-        else -> null
-    }
-    return AvatarModel(
-        photo = chat.photo?.small,
-        thumbnail = chat.photo?.minithumbnail?.data,
-        letters = chat.letters(),
-        colorIndex = chat.accentColorId,
-        icon = icon,
-        shape = if (supergroup?.isForum == true) AvatarShape.RoundedRect else AvatarShape.Circle,
+        hasOpenAppButton = (user?.type as? UserTypeBot)?.hasMainWebApp == true &&
+            chat.unreadCount == 0 &&
+            !chat.isMarkedAsUnread,
     )
 }
 
@@ -150,8 +147,6 @@ private fun ChatListEntry.stories(): StoriesModel? {
     val active = stories?.takeIf { it.stories.isNotEmpty() }
     val unseen = active?.stories?.filter { it.storyId > active.maxReadStoryId }.orEmpty()
     return when {
-        special == SavedMessages -> null
-
         active != null && active.stories.any { it.isLive } -> StoriesModel.Live
 
         active != null -> StoriesModel.Stories(active.stories.size, unseen.size, unseen.any { it.isForCloseFriends })
@@ -185,36 +180,12 @@ private fun ChatListEntry.avatarBadge(): AvatarBadgeModel? {
     }
 }
 
-private fun ChatListEntry.mark(verification: VerificationStatus?): TitleMarkModel? {
-    if (special == SavedMessages) return null
-    return when {
-        verification?.isVerified == true -> TitleMarkModel.Verified
-        verification?.isScam == true -> TitleMarkModel.Scam
-        verification?.isFake == true -> TitleMarkModel.Fake
-        chat.emojiStatus != null -> null
-        user?.isPremium == true -> TitleMarkModel.Premium
-        else -> null
-    }
-}
-
-private fun ChatListEntry.isMuted(): Boolean {
-    val settings = chat.notificationSettings
-    val muteFor = if (settings.useDefaultMuteFor) scopeSettings?.muteFor ?: 0 else settings.muteFor
-    return muteFor > 0
-}
-
-private val ChatListEntry.isGroup: Boolean
-    get() = chat.type is ChatTypeBasicGroup || (chat.type as? ChatTypeSupergroup)?.isChannel == false
-
-private val ChatListEntry.isChannel: Boolean
-    get() = (chat.type as? ChatTypeSupergroup)?.isChannel == true
-
 private fun ChatListEntry.author(): AuthorName? {
-    val message = chat.lastMessage
+    val message = chat.lastMessage ?: return null
+    val group = chat.type is ChatTypeBasicGroup || (chat.type as? ChatTypeSupergroup)?.isChannel == false
     return when {
-        message == null -> null
         special == SavedMessages -> forwardAuthor()?.let(AuthorName::Name)
-        !isGroup || senderChat?.id == chat.id -> null
+        !group || senderChat?.id == chat.id -> null
         message.isOutgoing -> AuthorName.You
         else -> (senderUser?.fullName() ?: senderChat?.title)?.let(AuthorName::Name)
     }
@@ -228,37 +199,19 @@ private fun ChatListEntry.forwardAuthor(): String? = when (val origin = chat.las
     else -> null
 }
 
-private fun ChatListEntry.preview(message: Message): ChatPreview {
-    val you: StringResource = StringResource.Text(Res.string.chatlist_you)
-    val sender: Any = when {
-        message.isOutgoing -> you
-        else -> senderUser?.fullName() ?: senderChat?.title ?: chat.title
-    }
-    val preview = message.toPreview(
-        PreviewContext(
-            sender = sender,
-            isOutgoing = message.isOutgoing,
-            isChannel = isChannel,
-            isPrivate = chat.type is ChatTypePrivate || chat.type is ChatTypeSecret,
-            showMedia = chat.type !is ChatTypeSecret,
-            users = mentionedUsers,
-            myUserId = myUserId,
-            you = you,
+private fun ChatListEntry.messagePreview(message: Message): ChatPreview.Message = message.toPreview(
+    PreviewContext(
+        sender = if (message.isOutgoing) You else StringResource.String(
+            senderUser?.fullName() ?: senderChat?.title ?: chat.title,
         ),
-    )
-    val hiddenCode = special == ServiceNotifications || special == VerificationCodes
-    val content = preview.content
-    return if (hiddenCode && content is PreviewText.Formatted && message.content is MessageText) {
-        ChatPreview.Message(
-            PreviewText.Formatted(content.text, hiddenCode = true),
-            preview.icon,
-            preview.thumbnails,
-            preview.hideAuthor,
-        )
-    } else {
-        preview
-    }
-}
+        isChannel = (chat.type as? ChatTypeSupergroup)?.isChannel == true,
+        isPrivate = chat.type is ChatTypePrivate || chat.type is ChatTypeSecret,
+        showMedia = chat.type !is ChatTypeSecret,
+        hidesCode = special == ServiceNotifications || special == VerificationCodes,
+        users = mentionedUsers,
+        myUserId = myUserId,
+    ),
+)
 
 private fun ChatListEntry.secretChatPreview(): ChatPreview? {
     val secret = secretChat ?: return null
@@ -274,40 +227,15 @@ private fun ChatListEntry.secretChatPreview(): ChatPreview? {
 
         SecretChatStateClosed -> StringResource.Text(Res.string.chatlist_secretchat_terminated)
     }
-    return ChatPreview.Message(PreviewText.Resource(text), null, [], hideAuthor = true)
+    return ChatPreview.Message(PreviewText.Resource(text), hideAuthor = true)
 }
 
 private fun ChatListEntry.typing(): TypingModel? {
-    val actors = typing.filter { it.user?.id != myUserId }.mapNotNull { typing -> typing.kind()?.let { typing to it } }
-    if (actors.isEmpty()) return null
-    val private = chat.type is ChatTypePrivate || chat.type is ChatTypeSecret
-    val kinds = actors.map { it.second }.distinct()
-    val kind = kinds.singleOrNull() ?: TypingKind.Text
+    val others = typing.filter { it.user?.id != myUserId && it.kind() != null }
+    if (others.isEmpty()) return null
     return TypingModel(
-        names = actors.map { (typing, _) -> typing.user?.firstName?.ifEmpty { null } ?: typing.chat?.title.orEmpty() },
-        action = kind.action(),
-        kind = kind,
-        inPrivateChat = private && actors.size == 1,
+        names = others.map { it.user?.firstName?.ifEmpty { null } ?: it.chat?.title.orEmpty() },
+        kind = others.mapNotNull { it.kind() }.distinct().singleOrNull() ?: TypingKind.Text,
+        inPrivateChat = others.size == 1 && (chat.type is ChatTypePrivate || chat.type is ChatTypeSecret),
     )
 }
-
-internal fun ChatListEntry.hasSameInputsAs(other: ChatListEntry) = hasSamePeersAs(other) && hasSameActivityAs(other)
-
-private fun ChatListEntry.hasSamePeersAs(other: ChatListEntry) = chat === other.chat &&
-    position === other.position &&
-    senderUser === other.senderUser &&
-    senderChat === other.senderChat &&
-    user === other.user &&
-    supergroup === other.supergroup &&
-    secretChat === other.secretChat &&
-    special == other.special &&
-    myUserId == other.myUserId
-
-private fun ChatListEntry.hasSameActivityAs(other: ChatListEntry) = stories === other.stories &&
-    scopeSettings === other.scopeSettings &&
-    tags.hasSameItemsAs(other.tags) &&
-    mentionedUsers.hasSameItemsAs(other.mentionedUsers) &&
-    typing.hasSameItemsAs(other.typing) { it.action } &&
-    typing.hasSameItemsAs(other.typing) { it.user } &&
-    topics.hasSameItemsAs(other.topics) { it.info } &&
-    topics.hasEqualItemsAs(other.topics) { it.isUnread }

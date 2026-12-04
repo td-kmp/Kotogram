@@ -4,6 +4,30 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-04, later: the chat list's mapping made plain, a folder choice fixed** (the developer: "Маппинги в ui модели
+должны быть тупыми и прямыми / И без лишних выкрутасов"):
+- **Pinned first:** `ChatListRowMappingTest` compares 39 TDLib-built entries with
+  `feature/chats/impl/src/jvmTest/resources/chat-list-rows.txt`. Re-record it with `RECORD_CHAT_ROWS=1` only when a
+  change in the rows is meant.
+- **`toRow()` is one constructor call** with each field in place.
+- **Deleted:** the single-use composable mappers (`AuthorNameExt`, `AvatarBadgeModelExt`, `RowTitleExt`, `StoriesModelExt`,
+  `TitleMarkModelExt`, `TopicModelExt`, `TypingModelExt`) and `ChatFolderTabExt`. Their `when`s now sit where they are used,
+  in `ChatRow` and `ChatsDestination`.
+- **Previews:** `PreviewContext` is typed (`StringResource`, no `Any`). The service notifications' code is marked when the
+  preview is built, instead of re-wrapping the preview afterwards. A message's caption comes first, then one label per
+  content type. `TypingModel` lost its derived `action`.
+- **Verified:** the rows are unchanged and the list's screenshots are identical to the pixel before and after.
+- **Bug fixed:** choosing "All chats" in the sidebar, the rail or the iPad's sidebar while another folder was open did
+  nothing. Its key equals the chats tab's (`ChatListRoute()` == `ChatListRoute(ChatListMain)`), and the shell took it
+  for the tab. The suite now reports a tab and a child separately (`onSelect` → `selectTab`, `onSelectChild` →
+  `navigate`), as M3's items each carry their own `onClick` [U: not clicked through on a device or the desktop].
+- **Left for the developer**, non-standard but behaviour they rely on:
+  - `AccountManager` closes an account's Koin scope after a fixed `SCOPE_CLOSE_DELAY`.
+  - The search screen mirrors the suite's hosted field into its view model's `TextFieldState`.
+  - One content key for every folder plus `LaunchedEffect(list)` keep the list screen across folders.
+  - CLAUDE.md's `<Receiver>Ext.kt` rule is the opposite of Kotlin's conventions, which put a client's extensions next
+    to that client.
+
 **2026-12-04: `:prototype` is gone**, with its `TEMP KTG-9` hooks (the settings include, `shared`'s iOS dependency and
 `Main.ios.kt`'s branch, `jvm-app`'s window, `android-app`'s debug `PrototypeActivity`, detekt's exclusion); its reference
 material stays in the ignored `prototype/references/`. The desktop window now opens at the canvas's 1000 × 640 with

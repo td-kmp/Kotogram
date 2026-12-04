@@ -89,6 +89,7 @@ import com.xbot.kotogram.core.resources.chatlist_service_voicechatstarted_channe
 import com.xbot.kotogram.core.resources.chatlist_service_voicechatstartedyou
 import com.xbot.kotogram.core.resources.chatlist_story
 import com.xbot.kotogram.core.resources.chatlist_unsupportedmessage
+import com.xbot.kotogram.core.resources.chatlist_you
 import com.xbot.kotogram.core.resources.chatservice_channelcreated
 import com.xbot.kotogram.core.resources.inputattach_audio
 import com.xbot.kotogram.core.resources.inputattach_popover_file
@@ -159,6 +160,7 @@ import io.xbot.tdlib.api.MessagePoll
 import io.xbot.tdlib.api.MessagePremiumGiftCode
 import io.xbot.tdlib.api.MessageReplyToStory
 import io.xbot.tdlib.api.MessageScreenshotTaken
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.MessageSticker
 import io.xbot.tdlib.api.MessageStory
 import io.xbot.tdlib.api.MessageSuggestProfilePhoto
@@ -181,122 +183,133 @@ import io.xbot.tdlib.api.Photo
 import io.xbot.tdlib.api.User
 
 internal class PreviewContext(
-    val sender: Any,
-    val isOutgoing: Boolean,
+    val sender: StringResource,
     val isChannel: Boolean,
     val isPrivate: Boolean,
     val showMedia: Boolean,
+    val hidesCode: Boolean,
     val users: List<User>,
     val myUserId: Long,
-    val you: StringResource,
 )
 
+internal val You: StringResource = StringResource.Text(Res.string.chatlist_you)
+
 internal fun Message.toPreview(context: PreviewContext): ChatPreview.Message {
-    val content = content
     val service = content.serviceText(context, this)
     if (service != null) {
         return ChatPreview.Message(
-            PreviewText.Resource(service),
-            content.icon(this),
-            [],
-            content.keepsAuthor().not(),
+            content = PreviewText.Resource(service),
+            icon = content.icon(this),
+            hideAuthor = content !is MessageForumTopicCreated && content !is MessageForumTopicEdited,
         )
     }
-    val thumbnails = if (context.showMedia && selfDestructType == null) content.thumbnails() else []
     return ChatPreview.Message(
-        content.text(this),
-        content.icon(this),
-        thumbnails,
-        hideAuthor =
-            content is MessageCall && context.isPrivate,
+        content = content.text(this, context.hidesCode),
+        icon = content.icon(this),
+        thumbnails = if (context.showMedia && selfDestructType == null) content.thumbnails() else [],
+        hideAuthor = content is MessageCall && context.isPrivate,
     )
 }
 
-private fun MessageContent.keepsAuthor(): Boolean = this is MessageForumTopicCreated || this is MessageForumTopicEdited
-
-@Suppress("CyclomaticComplexMethod")
-private fun MessageContent.text(message: Message): PreviewText = when (this) {
-    is MessageText -> PreviewText.Formatted(text)
-
-    is MessagePhoto -> caption.orLabel(StringResource.Plural(Res.plurals.chat_list_photo1, 1, 1))
-
-    is MessageVideo -> caption.orLabel(StringResource.Text(Res.string.chat_list_video))
-
-    is MessageAnimation -> caption.orLabel(StringResource.Text(Res.string.chat_list_gif))
-
-    is MessageVoiceNote -> caption.orLabel(StringResource.Text(Res.string.chat_list_voice))
-
-    is MessageVideoNote -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_instantvideo))
-
-    is MessageAudio -> if (caption.text.isNotEmpty()) PreviewText.Formatted(caption) else audioTitle()
-
-    is MessageDocument -> when {
-        caption.text.isNotEmpty() -> PreviewText.Formatted(caption)
-        document.fileName.isNotEmpty() -> PreviewText.Plain(document.fileName)
-        else -> PreviewText.Resource(StringResource.Text(Res.string.inputattach_popover_file))
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+private fun MessageContent.text(
+    message: Message,
+    hidesCode: Boolean,
+): PreviewText {
+    val caption = when (this) {
+        is MessagePhoto -> caption
+        is MessageVideo -> caption
+        is MessageAnimation -> caption
+        is MessageVoiceNote -> caption
+        is MessageAudio -> caption
+        is MessageDocument -> caption
+        is MessagePaidMedia -> caption
+        else -> null
     }
+    if (caption != null && caption.text.isNotEmpty()) return PreviewText.Formatted(caption)
+    return when (this) {
+        is MessageText -> PreviewText.Formatted(text, hiddenCode = hidesCode)
 
-    is MessageSticker -> if (sticker.emoji.isNotEmpty()) {
-        PreviewText.Resource(StringResource.Text(Res.string.chat_list_sticker, sticker.emoji))
-    } else {
-        PreviewText.Resource(StringResource.Text(Res.string.newpoll_attachsticker))
-    }
+        is MessagePhoto -> PreviewText.Resource(StringResource.Plural(Res.plurals.chat_list_photo1, 1, 1))
 
-    is MessagePaidMedia -> caption.orLabel(paidMediaLabel())
+        is MessageVideo -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_video))
 
-    is MessageLocation, is MessageVenue -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_map))
+        is MessageAnimation -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_gif))
 
-    is MessageLiveLocation -> PreviewText.Resource(StringResource.Text(Res.string.chat_livelocation))
+        is MessageVoiceNote -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_voice))
 
-    is MessageContact -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_contact))
+        is MessageVideoNote -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_instantvideo))
 
-    is MessageAnimatedEmoji -> PreviewText.Plain(emoji)
+        is MessageAudio -> when {
+            audio.title.isNotEmpty() && audio.performer.isNotEmpty() ->
+                PreviewText.Plain("${audio.title} — ${audio.performer}")
 
-    is MessageDice -> PreviewText.Plain(emoji)
+            audio.title.isNotEmpty() -> PreviewText.Plain(audio.title)
 
-    is MessageGame -> PreviewText.Plain(game.title)
+            audio.performer.isNotEmpty() -> PreviewText.Plain(audio.performer)
 
-    is MessagePoll -> PreviewText.Formatted(poll.question)
+            audio.fileName.isNotEmpty() -> PreviewText.Plain(audio.fileName)
 
-    is MessageChecklist -> PreviewText.Formatted(list.title)
+            else -> PreviewText.Resource(StringResource.Text(Res.string.inputattach_audio))
+        }
 
-    is MessageInvoice -> PreviewText.Plain(productInfo.title)
+        is MessageDocument -> if (document.fileName.isNotEmpty()) {
+            PreviewText.Plain(document.fileName)
+        } else {
+            PreviewText.Resource(StringResource.Text(Res.string.inputattach_popover_file))
+        }
 
-    is MessageStory -> PreviewText.Resource(StringResource.Text(Res.string.chatlist_story))
+        is MessageSticker -> if (sticker.emoji.isNotEmpty()) {
+            PreviewText.Resource(StringResource.Text(Res.string.chat_list_sticker, sticker.emoji))
+        } else {
+            PreviewText.Resource(StringResource.Text(Res.string.newpoll_attachsticker))
+        }
 
-    is MessageGiveaway, is MessageGiveawayCreated, is MessageGiveawayCompleted, is MessageGiveawayWinners ->
-        PreviewText.Resource(StringResource.Text(Res.string.chatlist_giveaway))
+        is MessagePaidMedia -> {
+            val videos = media.count { it is PaidMediaVideo || (it is PaidMediaPreview && it.duration > 0) }
+            if (videos == media.size && videos > 0) {
+                PreviewText.Resource(StringResource.Plural(Res.plurals.chat_list_video1, videos, videos))
+            } else {
+                PreviewText.Resource(
+                    StringResource.Plural(Res.plurals.chat_list_photo1, media.size.coerceAtLeast(1), media.size),
+                )
+            }
+        }
 
-    is MessageExpiredPhoto, is MessageExpiredVoiceNote ->
-        PreviewText.Resource(StringResource.Text(Res.string.chatlist_service_destructingphoto))
+        is MessageLocation, is MessageVenue -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_map))
 
-    is MessageExpiredVideo, is MessageExpiredVideoNote ->
-        PreviewText.Resource(StringResource.Text(Res.string.chatlist_service_destructingvideo))
+        is MessageLiveLocation -> PreviewText.Resource(StringResource.Text(Res.string.chat_livelocation))
 
-    is MessageCall -> PreviewText.Resource(callText(message.isOutgoing))
+        is MessageContact -> PreviewText.Resource(StringResource.Text(Res.string.chat_list_contact))
 
-    is MessageUnsupported -> PreviewText.Resource(StringResource.Text(Res.string.chatlist_unsupportedmessage))
+        is MessageAnimatedEmoji -> PreviewText.Plain(emoji)
 
-    else -> PreviewText.Resource(StringResource.Text(Res.string.peerinfo_action_message))
-}
+        is MessageDice -> PreviewText.Plain(emoji)
 
-private fun FormattedText.orLabel(label: StringResource): PreviewText =
-    if (text.isNotEmpty()) PreviewText.Formatted(this) else PreviewText.Resource(label)
+        is MessageGame -> PreviewText.Plain(game.title)
 
-private fun MessageAudio.audioTitle(): PreviewText = when {
-    audio.title.isNotEmpty() && audio.performer.isNotEmpty() -> PreviewText.Plain("${audio.title} — ${audio.performer}")
-    audio.title.isNotEmpty() -> PreviewText.Plain(audio.title)
-    audio.performer.isNotEmpty() -> PreviewText.Plain(audio.performer)
-    audio.fileName.isNotEmpty() -> PreviewText.Plain(audio.fileName)
-    else -> PreviewText.Resource(StringResource.Text(Res.string.inputattach_audio))
-}
+        is MessagePoll -> PreviewText.Formatted(poll.question)
 
-private fun MessagePaidMedia.paidMediaLabel(): StringResource {
-    val videos = media.count { it is PaidMediaVideo || (it is PaidMediaPreview && it.duration > 0) }
-    return if (videos == media.size && videos > 0) {
-        StringResource.Plural(Res.plurals.chat_list_video1, videos, videos)
-    } else {
-        StringResource.Plural(Res.plurals.chat_list_photo1, media.size.coerceAtLeast(1), media.size)
+        is MessageChecklist -> PreviewText.Formatted(list.title)
+
+        is MessageInvoice -> PreviewText.Plain(productInfo.title)
+
+        is MessageStory -> PreviewText.Resource(StringResource.Text(Res.string.chatlist_story))
+
+        is MessageGiveaway, is MessageGiveawayCreated, is MessageGiveawayCompleted, is MessageGiveawayWinners ->
+            PreviewText.Resource(StringResource.Text(Res.string.chatlist_giveaway))
+
+        is MessageExpiredPhoto, is MessageExpiredVoiceNote ->
+            PreviewText.Resource(StringResource.Text(Res.string.chatlist_service_destructingphoto))
+
+        is MessageExpiredVideo, is MessageExpiredVideoNote ->
+            PreviewText.Resource(StringResource.Text(Res.string.chatlist_service_destructingvideo))
+
+        is MessageCall -> PreviewText.Resource(callText(message.isOutgoing))
+
+        is MessageUnsupported -> PreviewText.Resource(StringResource.Text(Res.string.chatlist_unsupportedmessage))
+
+        else -> PreviewText.Resource(StringResource.Text(Res.string.peerinfo_action_message))
     }
 }
 
@@ -333,113 +346,134 @@ private fun MessageContent.serviceText(
     val sender = context.sender
     val you = message.isOutgoing
     return when (this) {
-        is MessageBasicGroupChatCreate -> text(Res.string.chat_service_group_created1, sender, title)
+        is MessageBasicGroupChatCreate -> StringResource.Text(Res.string.chat_service_group_created1, sender, title)
 
         is MessageSupergroupChatCreate -> if (context.isChannel) {
-            text(Res.string.chatservice_channelcreated)
+            StringResource.Text(Res.string.chatservice_channelcreated)
         } else {
-            text(Res.string.chat_service_group_created1, sender, title)
+            StringResource.Text(Res.string.chat_service_group_created1, sender, title)
         }
 
         is MessageChatChangeTitle -> if (context.isChannel) {
-            text(Res.string.chat_service_channel_updatedtitle, title)
+            StringResource.Text(Res.string.chat_service_channel_updatedtitle, title)
         } else {
-            text(Res.string.chat_service_group_updatedtitle1, sender, title)
+            StringResource.Text(Res.string.chat_service_group_updatedtitle1, sender, title)
         }
 
         is MessageChatChangePhoto -> if (context.isChannel) {
-            text(Res.string.chat_service_channel_updatedphoto)
+            StringResource.Text(Res.string.chat_service_channel_updatedphoto)
         } else {
-            text(Res.string.chat_service_group_updatedphoto, sender)
+            StringResource.Text(Res.string.chat_service_group_updatedphoto, sender)
         }
 
         is MessageChatDeletePhoto -> if (context.isChannel) {
-            text(Res.string.chat_service_channel_removedphoto)
+            StringResource.Text(Res.string.chat_service_channel_removedphoto)
         } else {
-            text(Res.string.chat_service_group_removedphoto, sender)
+            StringResource.Text(Res.string.chat_service_group_removedphoto, sender)
         }
 
         is MessageChatAddMembers -> {
             val self = memberUserIds.singleOrNull() == message.senderUserId()
             if (self) {
-                text(Res.string.chat_service_group_addedself, sender)
+                StringResource.Text(Res.string.chat_service_group_addedself, sender)
             } else {
-                text(Res.string.chat_service_group_addedmembers1, sender, context.names(memberUserIds))
+                StringResource.Text(Res.string.chat_service_group_addedmembers1, sender, context.names(memberUserIds))
             }
         }
 
-        is MessageChatJoinByLink -> text(Res.string.chat_service_group_joinedbylink, sender)
+        is MessageChatJoinByLink -> StringResource.Text(Res.string.chat_service_group_joinedbylink, sender)
 
-        is MessageChatJoinByRequest -> text(Res.string.chat_service_group_addedself, sender)
+        is MessageChatJoinByRequest -> StringResource.Text(Res.string.chat_service_group_addedself, sender)
 
         is MessageChatDeleteMember -> if (userId == message.senderUserId()) {
-            text(Res.string.chat_service_group_removedself, sender)
+            StringResource.Text(Res.string.chat_service_group_removedself, sender)
         } else {
-            text(Res.string.chat_service_group_removedmembers1, sender, context.names([userId]))
+            StringResource.Text(Res.string.chat_service_group_removedmembers1, sender, context.names([userId]))
         }
 
-        is MessageChatUpgradeTo, is MessageChatUpgradeFrom -> text(Res.string.chat_service_group_migratedtosupergroup)
+        is MessageChatUpgradeTo, is MessageChatUpgradeFrom -> StringResource.Text(
+            Res.string.chat_service_group_migratedtosupergroup,
+        )
 
-        is MessagePinMessage -> text(Res.string.chat_service_group_updatedpinnedmessage1, sender, ELLIPSIS)
+        is MessagePinMessage -> StringResource.Text(
+            Res.string.chat_service_group_updatedpinnedmessage1,
+            sender,
+            ELLIPSIS,
+        )
 
-        is MessageScreenshotTaken -> text(Res.string.chat_service_group_tookscreenshot, sender)
+        is MessageScreenshotTaken -> StringResource.Text(Res.string.chat_service_group_tookscreenshot, sender)
 
         is MessageChatSetTheme -> when {
-            theme == null && you -> text(Res.string.chat_service_disabledtheme_you)
-            theme == null -> text(Res.string.chat_service_disabledtheme, sender)
-            you -> text(Res.string.chat_service_updatetheme_you, THEME_EMOJI)
-            else -> text(Res.string.chat_service_updatetheme, sender, THEME_EMOJI)
+            theme == null && you -> StringResource.Text(Res.string.chat_service_disabledtheme_you)
+            theme == null -> StringResource.Text(Res.string.chat_service_disabledtheme, sender)
+            you -> StringResource.Text(Res.string.chat_service_updatetheme_you, THEME_EMOJI)
+            else -> StringResource.Text(Res.string.chat_service_updatetheme, sender, THEME_EMOJI)
         }
 
         is MessageChatSetMessageAutoDeleteTime -> autoDeleteText(context, sender, you)
 
-        is MessageForumTopicCreated -> text(Res.string.chat_service_group_topiccreated, sender, name)
+        is MessageForumTopicCreated -> StringResource.Text(Res.string.chat_service_group_topiccreated, sender, name)
 
         is MessageForumTopicEdited -> if (you) {
-            text(Res.string.chat_service_group_topicedited_you_title, name)
+            StringResource.Text(Res.string.chat_service_group_topicedited_you_title, name)
         } else {
-            text(Res.string.chat_service_group_topicedited_title, sender, name)
+            StringResource.Text(Res.string.chat_service_group_topicedited_title, sender, name)
         }
 
         is MessageForumTopicIsClosedToggled -> when {
-            isClosed && you -> text(Res.string.chat_service_group_topicedited_you_paused)
-            isClosed -> text(Res.string.chat_service_group_topicedited_paused, sender)
-            you -> text(Res.string.chat_service_group_topicedited_you_resumed)
-            else -> text(Res.string.chat_service_group_topicedited_resumed, sender)
+            isClosed && you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_paused)
+            isClosed -> StringResource.Text(Res.string.chat_service_group_topicedited_paused, sender)
+            you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_resumed)
+            else -> StringResource.Text(Res.string.chat_service_group_topicedited_resumed, sender)
         }
 
         is MessageForumTopicIsHiddenToggled -> when {
-            isHidden && you -> text(Res.string.chat_service_group_topicedited_you_hided)
-            isHidden -> text(Res.string.chat_service_group_topicedited_hided, sender)
-            you -> text(Res.string.chat_service_group_topicedited_you_unhided)
-            else -> text(Res.string.chat_service_group_topicedited_unhided, sender)
+            isHidden && you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_hided)
+            isHidden -> StringResource.Text(Res.string.chat_service_group_topicedited_hided, sender)
+            you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_unhided)
+            else -> StringResource.Text(Res.string.chat_service_group_topicedited_unhided, sender)
         }
 
         is MessageVideoChatStarted -> when {
-            context.isChannel -> text(Res.string.chatlist_service_voicechatstarted_channel)
-            you -> text(Res.string.chatlist_service_voicechatstartedyou)
-            else -> text(Res.string.chatlist_service_voicechatstarted, sender)
+            context.isChannel -> StringResource.Text(Res.string.chatlist_service_voicechatstarted_channel)
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatstartedyou)
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatstarted, sender)
         }
 
         is MessageVideoChatEnded -> when {
-            context.isChannel -> text(Res.string.chatlist_service_voicechatfinished_channel, duration.callDuration())
-            you -> text(Res.string.chat_service_voicechatfinishedyou, duration.callDuration())
-            else -> text(Res.string.chat_service_voicechatfinished, sender, duration.callDuration())
+            context.isChannel -> StringResource.Text(
+                Res.string.chatlist_service_voicechatfinished_channel,
+                duration.callDuration(),
+            )
+
+            you -> StringResource.Text(Res.string.chat_service_voicechatfinishedyou, duration.callDuration())
+
+            else -> StringResource.Text(Res.string.chat_service_voicechatfinished, sender, duration.callDuration())
         }
 
         is MessageVideoChatScheduled -> when {
-            context.isChannel -> text(Res.string.chatlist_service_voicechatscheduled_channel, DateArgument(startDate))
-            you -> text(Res.string.chatlist_service_voicechatscheduledyou, "", DateArgument(startDate))
-            else -> text(Res.string.chatlist_service_voicechatscheduled, sender, DateArgument(startDate))
+            context.isChannel -> StringResource.Text(
+                Res.string.chatlist_service_voicechatscheduled_channel,
+                DateArgument(startDate),
+            )
+
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatscheduledyou, "", DateArgument(startDate))
+
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatscheduled, sender, DateArgument(startDate))
         }
 
         is MessageInviteVideoChatParticipants -> when {
-            you -> text(Res.string.chatlist_service_voicechatinvitationbyyou, context.names(userIds))
-            context.myUserId in userIds -> text(Res.string.chatlist_service_voicechatinvitationforyou, sender)
-            else -> text(Res.string.chatlist_service_voicechatinvitation, sender, context.names(userIds))
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatinvitationbyyou, context.names(userIds))
+
+            context.myUserId in userIds -> StringResource.Text(
+                Res.string.chatlist_service_voicechatinvitationforyou,
+                sender,
+            )
+
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatinvitation, sender, context.names(userIds))
         }
 
-        is MessageGroupCall -> text(
+        is MessageGroupCall -> StringResource.Text(
             when {
                 wasMissed -> Res.string.chat_service_missedgroupcall
                 message.isOutgoing -> Res.string.chat_service_outgoinggroupcall
@@ -447,30 +481,30 @@ private fun MessageContent.serviceText(
             },
         )
 
-        is MessageContactRegistered -> text(Res.string.chat_service_peerjoinedtelegram, sender)
+        is MessageContactRegistered -> StringResource.Text(Res.string.chat_service_peerjoinedtelegram, sender)
 
         is MessageCustomServiceAction -> StringResource.String(text)
 
-        is MessagePaymentSuccessful -> text(Res.string.chat_list_service_paymentsent, "$totalAmount $currency")
+        is MessagePaymentSuccessful -> StringResource.Text(
+            Res.string.chat_list_service_paymentsent,
+            "$totalAmount $currency",
+        )
 
         is MessageGift,
         is MessageUpgradedGift,
         is MessageGiftedPremium,
         is MessageGiftedStars,
         is MessagePremiumGiftCode,
-        -> text(Res.string.chat_service_stargift_from, sender)
+        -> StringResource.Text(Res.string.chat_service_stargift_from, sender)
 
-        is MessageSuggestProfilePhoto -> text(Res.string.chat_service_suggestedphoto, sender)
+        is MessageSuggestProfilePhoto -> StringResource.Text(Res.string.chat_service_suggestedphoto, sender)
 
-        is MessageBotWriteAccessAllowed -> text(Res.string.chat_service_botwriteallowed)
+        is MessageBotWriteAccessAllowed -> StringResource.Text(Res.string.chat_service_botwriteallowed)
 
-        is MessageStory -> if (viaMention) {
-            if (you) text(
-                Res.string.chat_service_storymentioned_you,
-                sender,
-            ) else text(Res.string.chat_service_storymentioned, sender)
-        } else {
-            null
+        is MessageStory -> when {
+            !viaMention -> null
+            you -> StringResource.Text(Res.string.chat_service_storymentioned_you, sender)
+            else -> StringResource.Text(Res.string.chat_service_storymentioned, sender)
         }
 
         else -> null
@@ -479,23 +513,28 @@ private fun MessageContent.serviceText(
 
 private fun MessageChatSetMessageAutoDeleteTime.autoDeleteText(
     context: PreviewContext,
-    sender: Any,
+    sender: StringResource,
     you: Boolean,
 ): StringResource {
     val time = messageAutoDeleteTime.timerResource()
-    return when {
-        context.isChannel && time == null -> text(Res.string.chat_service_channel_disabledtimer)
-        context.isChannel -> text(Res.string.chat_service_channel_settimer, time!!)
-        !context.isPrivate && time == null -> text(Res.string.chat_service_group_disabledtimer)
-        !context.isPrivate -> text(Res.string.chat_service_group_settimer, time!!)
-        time == null && you -> text(Res.string.chat_service_secretchat_disabledtimer_self1)
-        time == null -> text(Res.string.chat_service_secretchat_disabledtimer1, sender)
-        you -> text(Res.string.chat_service_secretchat_settimer_self1, time)
-        else -> text(Res.string.chat_service_secretchat_settimer1, sender, time)
+    return if (time == null) {
+        when {
+            context.isChannel -> StringResource.Text(Res.string.chat_service_channel_disabledtimer)
+            !context.isPrivate -> StringResource.Text(Res.string.chat_service_group_disabledtimer)
+            you -> StringResource.Text(Res.string.chat_service_secretchat_disabledtimer_self1)
+            else -> StringResource.Text(Res.string.chat_service_secretchat_disabledtimer1, sender)
+        }
+    } else {
+        when {
+            context.isChannel -> StringResource.Text(Res.string.chat_service_channel_settimer, time)
+            !context.isPrivate -> StringResource.Text(Res.string.chat_service_group_settimer, time)
+            you -> StringResource.Text(Res.string.chat_service_secretchat_settimer_self1, time)
+            else -> StringResource.Text(Res.string.chat_service_secretchat_settimer1, sender, time)
+        }
     }
 }
 
-internal fun Int.timerResource(): StringResource? = when {
+private fun Int.timerResource(): StringResource? = when {
     this <= 0 -> null
 
     this % SECONDS_IN_MONTH == 0 -> StringResource.Plural(
@@ -522,20 +561,16 @@ internal fun Int.timerResource(): StringResource? = when {
     else -> StringResource.Plural(Res.plurals.timer_seconds, this, this)
 }
 
-private fun text(
-    resource: org.jetbrains.compose.resources.StringResource,
-    vararg args: Any,
-): StringResource = StringResource.Text(resource, *args)
+private fun Message.senderUserId(): Long = (senderId as? MessageSenderUser)?.userId ?: 0L
 
-private fun Message.senderUserId(): Long = (senderId as? io.xbot.tdlib.api.MessageSenderUser)?.userId ?: 0L
-
-private fun PreviewContext.names(ids: List<Long>): Any {
-    val names = ids.map { id -> if (id == myUserId) you else users.firstOrNull { it.id == id }?.fullName().orEmpty() }
-    return names.singleOrNull() ?: NameList(names)
-}
+private fun PreviewContext.names(ids: List<Long>): NameList = NameList(
+    ids.map { id ->
+        if (id == myUserId) You else StringResource.String(users.firstOrNull { it.id == id }?.fullName().orEmpty())
+    },
+)
 
 internal class NameList(
-    val names: List<Any>,
+    val names: List<StringResource>,
 )
 
 internal class DateArgument(
@@ -566,13 +601,13 @@ private fun MessageContent.icon(message: Message): MessageIcon? = when {
         else -> MessageIcon.IncomingCall
     }
 
-    this is MessageGift || this is MessageUpgradedGift -> MessageIcon.Gift
-
-    this is MessageGiftedPremium || this is MessageGiftedStars -> MessageIcon.Gift
+    this is MessageGift || this is MessageUpgradedGift || this is MessageGiftedPremium || this is MessageGiftedStars ->
+        MessageIcon.Gift
 
     else -> null
 }
 
+@Suppress("CyclomaticComplexMethod")
 private fun MessageContent.thumbnails(): List<ThumbnailModel> = when (this) {
     is MessagePhoto -> listOfNotNull(
         photo.preview()?.let {
@@ -580,51 +615,45 @@ private fun MessageContent.thumbnails(): List<ThumbnailModel> = when (this) {
         },
     )
 
-    is MessageVideo -> thumbnail(
-        video.thumbnail?.file ?: video.minithumbnail?.data,
-        MessageThumbnailType.Video,
-        hasSpoiler,
+    is MessageVideo -> listOfNotNull(
+        (video.thumbnail?.file ?: video.minithumbnail?.data)?.let {
+            ThumbnailModel(it, MessageThumbnailType.Video, hasSpoiler)
+        },
     )
 
-    is MessageAnimation -> thumbnail(
-        animation.thumbnail?.file ?: animation.minithumbnail?.data,
-        MessageThumbnailType.Video,
-        hasSpoiler,
+    is MessageAnimation -> listOfNotNull(
+        (animation.thumbnail?.file ?: animation.minithumbnail?.data)
+            ?.let { ThumbnailModel(it, MessageThumbnailType.Video, hasSpoiler) },
     )
 
-    is MessageVideoNote -> thumbnail(
-        videoNote.thumbnail?.file ?: videoNote.minithumbnail?.data,
-        MessageThumbnailType.RoundVideo,
-        spoiler = false,
+    is MessageVideoNote -> listOfNotNull(
+        (videoNote.thumbnail?.file ?: videoNote.minithumbnail?.data)
+            ?.let { ThumbnailModel(it, MessageThumbnailType.RoundVideo, spoiler = false) },
     )
 
-    is MessageDocument -> thumbnail(
-        document.thumbnail?.file ?: document.minithumbnail?.data,
-        MessageThumbnailType.Photo,
-        spoiler = false,
+    is MessageDocument -> listOfNotNull(
+        (document.thumbnail?.file ?: document.minithumbnail?.data)
+            ?.let { ThumbnailModel(it, MessageThumbnailType.Photo, spoiler = false) },
     )
 
-    is MessagePaidMedia -> media.take(MAX_THUMBNAILS).mapNotNull { it.thumbnail() }
+    is MessagePaidMedia -> media.take(MAX_THUMBNAILS).mapNotNull { media ->
+        when (media) {
+            is PaidMediaPhoto -> media.photo.preview()?.let { ThumbnailModel(it, MessageThumbnailType.Photo, false) }
 
-    else -> []
-}
+            is PaidMediaVideo -> media.video.thumbnail?.file?.let {
+                ThumbnailModel(it, MessageThumbnailType.Video, false)
+            }
 
-private fun thumbnail(
-    image: Any?,
-    type: MessageThumbnailType,
-    spoiler: Boolean,
-): List<ThumbnailModel> = listOfNotNull(image?.let { ThumbnailModel(it, type, spoiler) })
+            is PaidMediaPreview -> media.minithumbnail?.data?.let {
+                val type = if (media.duration > 0) MessageThumbnailType.Video else MessageThumbnailType.Photo
+                ThumbnailModel(it, type, true)
+            }
 
-private fun PaidMedia.thumbnail(): ThumbnailModel? = when (this) {
-    is PaidMediaPhoto -> photo.preview()?.let { ThumbnailModel(it, MessageThumbnailType.Photo, false) }
-
-    is PaidMediaVideo -> video.thumbnail?.file?.let { ThumbnailModel(it, MessageThumbnailType.Video, false) }
-
-    is PaidMediaPreview -> minithumbnail?.data?.let {
-        ThumbnailModel(it, if (duration > 0) MessageThumbnailType.Video else MessageThumbnailType.Photo, true)
+            else -> null
+        }
     }
 
-    else -> null
+    else -> []
 }
 
 private fun Photo.preview(): Any? = sizes.minByOrNull { it.width }?.photo ?: minithumbnail?.data

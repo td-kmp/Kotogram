@@ -82,6 +82,10 @@ images, as the glass buttons do.
   the list's entry keeps one content key for every folder (`navigation(contentKey = …)`, adapted from Koin's DSL), so
   the screen stays and passes the new folder to its view model's `OnFolderSelect`. A rotation of the iPad and a restored
   process keep the folder with the stack.
+- **A tab and a child are chosen differently:** the tab returns as it was left (`selectTab`), and a child replaces the
+  tab's root (`navigate`). The suite reports them through `onSelect` and `onSelectChild`, as Material 3 gives each item
+  its own `onClick`. One callback with a key check can't tell them apart: the main folder's key equals the tab's. Until
+  2026-12-04 it couldn't, and "All chats" did nothing while another folder was open.
 - **A feature contributes its tab** to the account's Koin scope as a `NavigationSuiteDestination` (the design system's
   contract: a key, whether it is the search, and a composable `item()` that builds its `NavigationSuiteItem`), as it
   contributes screens with `navigation<Route>`; `shared` takes them with `getAll` and orders them by an explicit list.

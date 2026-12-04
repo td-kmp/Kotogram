@@ -75,15 +75,18 @@ internal object SystemTabBarOverride : NavigationSuiteOverride {
             }
         }
         val currentOnSelect by rememberUpdatedState(onSelect)
+        val currentOnSelectChild by rememberUpdatedState(onSelectChild)
         val currentSearch by rememberUpdatedState(search)
         DisposableEffect(bar) {
             bar.onSelect = { currentOnSelect(it) }
+            bar.onSelectChild = { currentOnSelectChild(it) }
             bar.onQueryChange = { text ->
                 val query = currentSearch?.query
                 if (query != null && query.text.toString() != text) query.edit { replace(0, length, text) }
             }
             onDispose {
                 bar.onSelect = null
+                bar.onSelectChild = null
                 bar.onQueryChange = null
             }
         }

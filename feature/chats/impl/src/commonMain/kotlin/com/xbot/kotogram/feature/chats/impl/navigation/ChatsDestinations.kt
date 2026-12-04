@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xbot.kotogram.core.designsystem.component.NavigationSuiteBadge
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteItem
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
@@ -15,9 +16,6 @@ import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.chats.domain.repository.ChatRepository
-import com.xbot.kotogram.feature.chats.impl.extensions.toSuiteBadge
-import com.xbot.kotogram.feature.chats.impl.extensions.toSuiteItem
-import io.xbot.tdlib.api.ChatListMain
 
 internal class ChatsDestination(
     private val repository: ChatRepository,
@@ -27,15 +25,23 @@ internal class ChatsDestination(
     @Composable
     override fun item(): NavigationSuiteItem {
         val tabs by remember { repository.folderTabs() }.collectAsStateWithLifecycle(emptyList())
-        val folders = tabs.map { it.toSuiteItem() }
+        val allChats = stringResource(Res.string.chatlist_filter_allchats)
+        val folders = tabs.map { tab ->
+            NavigationSuiteItem(
+                key = ChatListRoute(tab.chatList),
+                label = tab.folder?.name?.text?.text ?: allChats,
+                icon = if (tab.folder == null) KotogramIcons.Message else KotogramIcons.Folder,
+                badge = if (tab.unreadCount >
+                    0
+                ) NavigationSuiteBadge(tab.unreadCount.toString(), !tab.hasUnmutedUnread) else null,
+            )
+        }
         return NavigationSuiteItem(
             key = key,
             label = stringResource(Res.string.peerlist_title_chats),
             icon = KotogramIcons.TabChats,
-            badge = tabs.firstOrNull { it.chatList == ChatListMain }?.toSuiteBadge(),
-            children = folders.ifEmpty {
-                [NavigationSuiteItem(key, stringResource(Res.string.chatlist_filter_allchats), KotogramIcons.Message)]
-            },
+            badge = folders.firstOrNull { it.key == key }?.badge,
+            children = folders.ifEmpty { [NavigationSuiteItem(key, allChats, KotogramIcons.Message)] },
         )
     }
 }

@@ -13,9 +13,9 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,12 +58,13 @@ fun NavigationSuiteDisplay(
             if (navigator.currentTopLevel == null) {
                 Scenes(entries, navigator, suite = null, placeholder = placeholder)
             } else {
-                val suite = rememberSuite(type, state, navigator, destinations)
+                val suite = rememberSuite(type, state, destinations)
                 NavigationSuiteScaffold(
                     type = type,
                     items = suite.items,
                     selected = navigator.currentTopLevel,
-                    onSelect = suite::select,
+                    onSelect = { key -> navigator.selectTab(key as TopLevelNavKey) },
+                    onSelectChild = { key -> navigator.navigate(key as NavKey) },
                     search = suite.search,
                     atRoot = state.currentStack.size == 1,
                     visible = visible,
@@ -75,47 +76,18 @@ fun NavigationSuiteDisplay(
     }
 }
 
-@Stable
+@Immutable
 private class Suite(
-    val type: NavigationSuiteType,
     val items: List<NavigationSuiteItem>,
     val search: NavigationSuiteSearch?,
-    private val tabs: List<Any>,
-    private val navigator: DefaultNavigator,
-) {
-    fun select(key: Any) {
-        if (key in tabs) navigator.selectTab(key as TopLevelNavKey) else navigator.navigate(key as NavKey)
-    }
-
-    fun hasBar(scene: Scene<*>): Boolean =
-        type == NavigationSuiteType.Bar && scene.entries.any { entry -> isItem(entry.topLevelKey?.let { it::class }) }
-
-    fun barShown(atRoot: Boolean): Boolean =
-        type == NavigationSuiteType.Bar && atRoot && isItem(navigator.currentTopLevel?.let { it::class })
-
-    fun isTabSwitch(
-        from: Scene<*>,
-        to: Scene<*>,
-    ): Boolean {
-        val fromTab = from.tab()
-        val toTab = to.tab()
-        return fromTab != toTab && inSuite(fromTab) && inSuite(toTab)
-    }
-
-    private fun isItem(tab: KClass<*>?): Boolean = tab != null && items.any { it.key::class == tab }
-
-    private fun inSuite(tab: KClass<*>?): Boolean = isItem(tab) ||
-        (
-            type != NavigationSuiteType.Bar && type != NavigationSuiteType.Rail && tab != null &&
-                search?.key?.let { it::class } == tab
-            )
-}
+    val barTabs: Set<KClass<*>>,
+    val suiteTabs: Set<KClass<*>>,
+)
 
 @Composable
 private fun rememberSuite(
     type: NavigationSuiteType,
     state: NavigationState,
-    navigator: DefaultNavigator,
     destinations: List<NavigationSuiteDestination>,
 ): Suite {
     val items = destinations.filterNot { it.isSearch }.map { key(it.key) { it.item() } }
@@ -128,8 +100,15 @@ private fun rememberSuite(
     LaunchedEffect(searching) {
         if (!searching) query.clearText()
     }
-    return remember(type, items, search, destinations, navigator) {
-        Suite(type, items, search, destinations.map { it.key }, navigator)
+    return remember(type, items, search) {
+        val itemTabs = items.map { it.key::class }.toSet()
+        val searchInSuite = type == NavigationSuiteType.Sidebar || type == NavigationSuiteType.TabBar
+        Suite(
+            items = items,
+            search = search,
+            barTabs = if (type == NavigationSuiteType.Bar) itemTabs else emptySet(),
+            suiteTabs = if (searchInSuite && search != null) itemTabs + search.key::class else itemTabs,
+        )
     }
 }
 
@@ -142,15 +121,30 @@ private fun SharedTransitionScope.Scenes(
 ) {
     val sharedTransitionScope = this
     val atRoot = navigator.currentDestination is TopLevelNavKey
+    val barTabs = suite?.barTabs.orEmpty()
+    val suiteTabs = suite?.suiteTabs.orEmpty()
+    val tabSwitch = { from: Scene<NavKey>, to: Scene<NavKey> ->
+        val fromTab = from.tab()
+        val toTab = to.tab()
+        fromTab != toTab && fromTab in suiteTabs && toTab in suiteTabs
+    }
     BoxWithConstraints {
         val listDetail = rememberListDetailSceneStrategy<NavKey>(ListPaneWidth, placeholder)
         val bar = rememberNavigationBarSceneDecoratorStrategy<NavKey>(
             sharedTransitionScope = sharedTransitionScope,
-            hasBar = { scene -> suite?.hasBar(scene) == true },
-            targetHasBar = { suite?.barShown(atRoot) == true },
+            hasBar = { scene ->
+                scene.entries.any { entry -> entry.topLevelKey?.let { it::class in barTabs } == true }
+            },
+            targetHasBar = { atRoot && navigator.currentTopLevel?.let { it::class in barTabs } == true },
             layout = { barSlot, content -> NavigationSuiteBarLayout(bar = barSlot, content = content) },
         ) {
-            if (suite != null) NavigationSuiteBar(suite.items, navigator.currentTopLevel, suite::select)
+            if (suite != null) {
+                NavigationSuiteBar(
+                    items = suite.items,
+                    selected = navigator.currentTopLevel,
+                    onSelect = { key -> navigator.selectTab(key as TopLevelNavKey) },
+                )
+            }
         }
         val sceneState = rememberSceneState(
             entries = entries,
@@ -168,13 +162,13 @@ private fun SharedTransitionScope.Scenes(
             // Hack: Surface makes its content fill it, and a transition clips a screen by making it smaller.
             modifier = Modifier.wrapContentSize(Alignment.TopStart),
             transitionSpec = {
-                if (suite?.isTabSwitch(initialState, targetState) == true) TabTransition else transitions.push(this)
+                if (tabSwitch(initialState, targetState)) TabTransition else transitions.push(this)
             },
             popTransitionSpec = {
-                if (suite?.isTabSwitch(initialState, targetState) == true) TabTransition else transitions.pop(this)
+                if (tabSwitch(initialState, targetState)) TabTransition else transitions.pop(this)
             },
             predictivePopTransitionSpec = { edge ->
-                if (suite?.isTabSwitch(initialState, targetState) == true) {
+                if (tabSwitch(initialState, targetState)) {
                     TabTransition
                 } else {
                     transitions.predictivePop(this, edge)
