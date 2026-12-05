@@ -1,28 +1,12 @@
 package com.xbot.kotogram.core.telegram.account
 
-import com.xbot.kotogram.core.telegram.AppCoroutineScope
-import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
-import com.xbot.kotogram.core.telegram.di.telegramImplModule
-import io.xbot.tdlib.TdLib
-import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.LogOut
 import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.OptionValueBoolean
 import io.xbot.tdlib.api.SetOption
 import io.xbot.tdlib.api.SetTdlibParameters
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import org.koin.core.Koin
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -30,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 class SharedAccountContextTest {
     private val root = Files.createTempDirectory("kotogram-accounts").toString()
@@ -179,82 +162,8 @@ class SharedAccountContextTest {
     private fun runtime(
         options: Map<String, OptionValue> = emptyMap(),
         before: AccountManagerModifier.() -> Unit = {},
-        test: suspend Runtime.() -> Unit,
-    ) = runTest {
-        withContext(Dispatchers.Default) {
-            withTimeout(20.seconds) {
-                val app = koinApplication {
-                    modules(
-                        telegramImplModule,
-                        module {
-                            single<TdLib> { tdLib }
-                            single(TelegramDataDirectory) { root }
-                            single { testArguments }
-                            scope(AccountScope) {
-                                scoped<TdlibOptions> { TestOptions(options) }
-                            }
-                        },
-                    )
-                }
-                val runtime = Runtime(app.koin)
-                runtime.accountManager.transaction(before)
-                runtime.context.start()
-                try {
-                    runtime.test()
-                } finally {
-                    runtime.context.closeAll()
-                    app.koin.get<CoroutineScope>(AppCoroutineScope).cancel()
-                    app.close()
-                }
-            }
-        }
-    }
-
-    private inner class Runtime(
-        koin: Koin,
-    ) {
-        val context = koin.get<SharedAccountContext>()
-        val accountManager = koin.get<AccountManager>()
-
-        suspend fun awaitAuth(): UnauthorizedAccount {
-            val auth = checkNotNull(context.active.first { it.currentAuth != null }.currentAuth)
-            auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
-            return auth
-        }
-
-        suspend fun signIn(
-            userId: Long,
-            isPremium: Boolean = false,
-        ): Account {
-            if (context.active.value.currentAuth == null) context.beginNewAuth()
-            val auth = awaitAuth()
-            tdLib.authorize(clientOf(auth.id), userId, isPremium)
-            return context.active.first { active -> active.accounts.any { it.userId == userId } }
-                .accounts.first { it.userId == userId }
-        }
-
-        fun clientOf(id: AccountRecordId): Int = checkNotNull(tdLib.clientOf("${directoryOf(id)}/db"))
-
-        suspend fun awaitCondition(condition: () -> Boolean) {
-            while (!condition()) delay(10)
-        }
-    }
+        test: suspend TelegramTestRuntime.() -> Unit,
+    ) = runTelegram(tdLib, root, options, before = before, test = test)
 
     private fun directoryOf(id: AccountRecordId) = "$root/account-${id.value}"
-
-    private class TestOptions(
-        options: Map<String, OptionValue>,
-    ) : TdlibOptions {
-        override val options = flowOf(options)
-    }
 }
-
-private val testArguments = InitializationArguments(
-    apiId = 1,
-    apiHash = "test",
-    useTestDc = true,
-    systemLanguageCode = "en",
-    deviceModel = "kotogram test",
-    systemVersion = "jvm",
-    applicationVersion = "test",
-)

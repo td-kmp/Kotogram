@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeViewport
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.Text
+import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.shared.App
 import com.xbot.kotogram.shared.di.initKoin
 import kotlinx.browser.document
@@ -16,7 +17,7 @@ import kotlin.js.ExperimentalWasmJsInterop
 fun main() {
     whenTheOnlyTab(
         onAcquired = {
-            initKoin()
+            initKoin(ApplicationBindings(windowFocus()))
             ComposeViewport(document.body!!) { App() }
         },
         onBusy = {

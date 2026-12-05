@@ -37,7 +37,6 @@ kotlin {
     dependencies {
         implementation(projects.feature.chats.domain)
         implementation(projects.feature.media.domain)
-        implementation(projects.feature.connection.domain)
         implementation(projects.core.telegram.api)
         implementation(projects.feature.chats.api)
         implementation(projects.core.navigation.api)
@@ -67,6 +66,7 @@ kotlin {
     sourceSets {
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
             implementation(libs.compose.ui.test)
             implementation(compose.desktop.currentOs)
         }

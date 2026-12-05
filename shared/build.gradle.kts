@@ -46,6 +46,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         commonMain.dependencies {
+            api(projects.core.telegram.api)
             implementation(projects.core.telegram.impl)
             implementation(projects.core.designsystem.components)
             implementation(projects.feature.media.data)
@@ -57,8 +58,6 @@ kotlin {
             implementation(projects.feature.chats.api)
             implementation(projects.feature.chats.data)
             implementation(projects.feature.chats.impl)
-            implementation(projects.feature.connection.data)
-            implementation(projects.feature.connection.impl)
             implementation(projects.feature.language.data)
             implementation(projects.feature.language.impl)
             implementation(projects.feature.settings.api)

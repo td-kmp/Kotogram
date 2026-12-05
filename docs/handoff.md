@@ -4,7 +4,7 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
-**2026-12-05, evening: `core:telegram`, stage 1 (accounts)**, uncommitted on `feature/KTG-9-chat-list`:
+**2026-12-05, evening: `core:telegram`, stage 1 (accounts)**, committed on `feature/KTG-9-chat-list` after the upgrade:
 - **Upgrade:** Kotlin 2.5.0, tdlib-kmp `1.8.71-1.0.0-alpha04` (TDLib 1.8.71), serialization 1.13. A `Workaround:` puts
   IntelliJ's coroutines fork on NNA's parser classpath.
 - **Built from scratch after iOS:**
@@ -16,7 +16,47 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - `TelegramError`.
 - **Research and design:** [research/core-telegram/01-accounts.md](research/core-telegram/01-accounts.md).
 - **Removed:** `core:account`. The old feature `data` modules run on the new runtime until their areas move.
-- **Next:** stage 2, sign-in, researched the same way first.
+- **Fixed in stage 2:**
+  - the sign-in's `UnauthorizedAccountScope` is independent: `linkTo` doubled root definitions in `getAll`;
+  - a log out's token is stored before its record goes (`FutureLoginTokens.awaitClosed`), as iOS does; under load
+    the token was lost.
+
+**2026-12-05, night: `core:telegram`, stage 2 (connection and presence)**, committed without web proxies
+([research/core-telegram/02-connection.md](research/core-telegram/02-connection.md)):
+- **The developer's decisions:**
+  - a feature is `api` plus `impl` only;
+  - connection, language and media go into `core:telegram` whole;
+  - the app shell feeds the foreground;
+  - `core:resources` builds UI strings over `core:telegram:api`;
+  - online as iOS: the primary, plus the sign-in for its connection;
+  - 30 s idle on the desktop;
+  - proxies in this stage, kept in `app.preferences_pb`;
+  - web proxies on Android and iOS;
+  - switching by hand;
+  - iOS's names.
+- **Built:**
+  - `ApplicationBindings` (iOS's `TelegramApplicationBindings`), fed by each shell:
+    - Android: `ProcessLifecycleOwner` resumed;
+    - iOS: `UIApplication` notifications;
+    - desktop: the window active plus 30 s idle;
+    - web: the window's focus.
+  - `SharedWakeupManager` and `AccountPresenceManager`: TDLib's `online`.
+  - `NetworkTypeManager` over each platform's monitor (`core:platform:*` on the desktop), and `ManagedNetworkType`,
+    which sends the type before the first request, on every change, and at the front if the instance isn't ready.
+  - `NetworkRepository.networkState`.
+  - Proxies:
+    - `ProxySettings` (iOS's) with TDLib's `Proxy`;
+    - `ProxyRepository`, with pings as `ProxyServersStatuses`;
+    - `ManagedProxySettings`, which keeps only the active proxy in each instance.
+  - The chat list delays a state after ready by 0.3 s, as iOS's `ChatListController` does.
+  - `feature:connection` is gone.
+- **Checked:**
+  - 31 JVM tests in `core:telegram:impl`, green under full CPU load;
+  - spotless, detekt, `KoinGraphTest` on real TDLib, iOS, wasm, Android and the desktop compile.
+  - Not run on a device.
+- **Next:**
+  - web proxies (the carrier, §10): researched, waiting for the developer;
+  - then stage 3, localization.
 
 **2026-12-05: chat folders and badges in the navigation**, research only:
 - **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.

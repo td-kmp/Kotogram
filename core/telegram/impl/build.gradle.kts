@@ -77,6 +77,11 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.koin.android)
         }
+        jvmMain.dependencies {
+            implementation(projects.core.platform.linux)
+            implementation(projects.core.platform.macos)
+            implementation(projects.core.platform.windows)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

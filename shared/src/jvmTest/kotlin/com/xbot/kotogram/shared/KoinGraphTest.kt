@@ -6,6 +6,7 @@ import androidx.navigation3.runtime.entryProvider
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.resources.BundledLocalization
 import com.xbot.kotogram.core.resources.LocalizationSource
+import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
@@ -22,6 +23,7 @@ import io.xbot.tdlib.api.GetOption
 import io.xbot.tdlib.api.OptionValueString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -48,6 +50,7 @@ class KoinGraphTest {
         withContext(Dispatchers.Default) {
             withTimeout(45.seconds) {
                 initKoin(
+                    ApplicationBindings(flowOf(true)),
                     koinConfiguration {
                         modules(
                             module {
