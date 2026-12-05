@@ -5,8 +5,8 @@ import com.xbot.kotogram.core.designsystem.component.AvatarShape
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.network.NetworkRepository
 import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
+import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
 import com.xbot.kotogram.feature.chats.impl.extensions.delayedAfterReady
-import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListMain

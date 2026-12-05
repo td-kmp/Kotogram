@@ -12,6 +12,7 @@ import io.xbot.tdlib.api.AuthorizationStateLoggingOut
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.AuthorizationStateWaitTdlibParameters
+import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListMain
 import io.xbot.tdlib.api.Close
@@ -20,12 +21,17 @@ import io.xbot.tdlib.api.Countries
 import io.xbot.tdlib.api.CountryInfo
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.DisableProxy
+import io.xbot.tdlib.api.DownloadFile
+import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
+import io.xbot.tdlib.api.FoundFileDownloads
 import io.xbot.tdlib.api.GetChatHistory
 import io.xbot.tdlib.api.GetCountries
+import io.xbot.tdlib.api.GetFile
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetForumTopicHistory
 import io.xbot.tdlib.api.GetForumTopics
@@ -55,6 +61,7 @@ import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.PhoneNumberInfo
 import io.xbot.tdlib.api.PingProxy
 import io.xbot.tdlib.api.RemoveProxy
+import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.Seconds
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SetTdlibParameters
@@ -64,6 +71,7 @@ import io.xbot.tdlib.api.TdObject
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.UpdateConnectionState
+import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateOption
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -107,6 +115,10 @@ internal class FakeTdLib : TdLib {
     @Volatile
     var historyPageLimit = 100
 
+    val files = ConcurrentHashMap<Int, File>()
+
+    private val pendingDownloads = HashMap<Int, MutableList<PendingDownload>>()
+
     private val lastLocalMessageId = AtomicLong(LOCAL_MESSAGE_IDS)
 
     fun clientOf(databaseDirectory: String): Int? = databases.entries.firstOrNull { it.value == databaseDirectory }?.key
@@ -130,7 +142,13 @@ internal class FakeTdLib : TdLib {
     fun sendUpdate(
         clientId: Int,
         update: Update,
-    ) = update(clientId, update)
+    ) {
+        if (update is UpdateFile) files[update.file.id] = update.file
+        update(clientId, update)
+        if (update is UpdateFile && update.file.local.isDownloadingCompleted) {
+            finishDownloads(update.file.id, update.file)
+        }
+    }
 
     fun requestsOf(clientId: Int): List<TdFunction<*>> =
         synchronized(requests) { requests.filter { it.first == clientId }.map { it.second } }
@@ -150,8 +168,17 @@ internal class FakeTdLib : TdLib {
         if (states.putIfAbsent(clientId, AuthorizationStateWaitTdlibParameters) == null) {
             update(clientId, UpdateAuthorizationState(AuthorizationStateWaitTdlibParameters))
         }
-        answer(clientId, extra, resultOf(clientId, function))
+        if (function is DownloadFile && function.synchronous &&
+            files[function.fileId]?.local?.isDownloadingCompleted == false
+        ) {
+            synchronized(pendingDownloads) {
+                pendingDownloads.getOrPut(function.fileId) { mutableListOf() } += PendingDownload(clientId, extra)
+            }
+        } else {
+            answer(clientId, extra, resultOf(clientId, function))
+        }
         when (function) {
+            is CancelDownloadFile -> finishDownloads(function.fileId, file = null)
             is SetTdlibParameters -> open(clientId, function.databaseDirectory)
             is LogOut -> logOut(clientId)
             is Destroy -> close(clientId, destroy = true)
@@ -187,6 +214,14 @@ internal class FakeTdLib : TdLib {
             offset = function.offset,
             limit = function.limit,
         )
+
+        is DownloadFile -> files[function.fileId]?.let {
+            if (it.local.isDownloadingCompleted) it else it.copy(local = it.local.copy(isDownloadingActive = true))
+        }
+
+        is GetFile -> files[function.fileId] ?: NOT_FOUND
+
+        is SearchFileDownloads -> FoundFileDownloads(totalCounts = DownloadedFileCounts(), files = [], nextOffset = "")
 
         is SendMessage -> Message(
             id = lastLocalMessageId.incrementAndGet(),
@@ -350,6 +385,15 @@ internal class FakeTdLib : TdLib {
         emit(update, clientId, extra = null)
     }
 
+    // Adapted from TDLib's FileManager::on_user_file_download_finished: a synchronous download answers when it ends.
+    private fun finishDownloads(
+        fileId: Int,
+        file: File?,
+    ) {
+        val waiting = synchronized(pendingDownloads) { pendingDownloads.remove(fileId) }.orEmpty()
+        for ((clientId, extra) in waiting) answer(clientId, extra, file ?: DOWNLOAD_FAILED)
+    }
+
     private fun answer(
         clientId: Int,
         extra: Long,
@@ -376,12 +420,18 @@ internal class FakeTdLib : TdLib {
         const val UNREACHABLE = "unreachable.example"
         const val PING = 0.05
         private val NOT_FOUND = Error(404, "Not Found")
+        private val DOWNLOAD_FAILED = Error(400, "File download has failed or was canceled")
         private const val LOCAL_MESSAGE_IDS = 1L shl 40
     }
 
     data class Pack(
         val info: LanguagePackInfo,
         val strings: List<LanguagePackString>,
+    )
+
+    private data class PendingDownload(
+        val clientId: Int,
+        val extra: Long,
     )
 
     data class Session(

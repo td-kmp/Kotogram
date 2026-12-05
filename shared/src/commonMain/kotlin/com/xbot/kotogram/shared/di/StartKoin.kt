@@ -2,13 +2,13 @@ package com.xbot.kotogram.shared.di
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.koin.KermitKoinLogger
+import com.xbot.kotogram.core.media.di.mediaModule
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.di.telegramImplModule
 import com.xbot.kotogram.feature.auth.data.di.authDataModule
 import com.xbot.kotogram.feature.auth.impl.di.authImplModule
 import com.xbot.kotogram.feature.chats.impl.di.chatsImplModule
-import com.xbot.kotogram.feature.media.data.di.mediaDataModule
 import com.xbot.kotogram.feature.settings.impl.di.settingsImplModule
 import org.koin.core.context.startKoin
 import org.koin.dsl.KoinConfiguration
@@ -29,7 +29,7 @@ fun initKoin(
             authImplModule,
             chatsImplModule,
             settingsImplModule,
-            mediaDataModule,
+            mediaModule,
         )
         includes(config)
     }.koin

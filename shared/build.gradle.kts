@@ -55,7 +55,7 @@ kotlin {
             api(projects.core.telegram.api)
             implementation(projects.core.telegram.impl)
             implementation(projects.core.designsystem.components)
-            implementation(projects.feature.media.data)
+            implementation(projects.core.media)
             implementation(projects.core.navigation.impl)
             implementation(projects.core.resources)
             implementation(projects.feature.auth.api)

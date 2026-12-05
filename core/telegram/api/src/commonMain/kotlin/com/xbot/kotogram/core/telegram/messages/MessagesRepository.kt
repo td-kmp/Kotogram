@@ -22,6 +22,14 @@ interface MessagesRepository {
         content: InputMessageContent,
     ): Either<TelegramError, Message>
 
+    suspend fun sendMessageAlbum(
+        chatId: Long,
+        topicId: MessageTopic?,
+        replyTo: InputMessageReplyTo?,
+        options: MessageSendOptions?,
+        contents: List<InputMessageContent>,
+    ): Either<TelegramError, List<Message>>
+
     suspend fun resendMessages(
         chatId: Long,
         messageIds: List<Long>,

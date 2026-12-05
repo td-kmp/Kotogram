@@ -16,6 +16,7 @@ import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.ResendMessages
 import io.xbot.tdlib.api.SendChatAction
 import io.xbot.tdlib.api.SendMessage
+import io.xbot.tdlib.api.SendMessageAlbum
 import io.xbot.tdlib.api.SetChatDraftMessage
 import io.xbot.tdlib.api.ViewMessages
 import io.xbot.tdlib.client.TdClient
@@ -42,6 +43,22 @@ internal class DefaultMessagesRepository(
             inputMessageContent = content,
         ),
     )
+
+    override suspend fun sendMessageAlbum(
+        chatId: Long,
+        topicId: MessageTopic?,
+        replyTo: InputMessageReplyTo?,
+        options: MessageSendOptions?,
+        contents: List<InputMessageContent>,
+    ): Either<TelegramError, List<Message>> = client.request(
+        SendMessageAlbum(
+            chatId = chatId,
+            topicId = topicId,
+            replyTo = replyTo,
+            options = options,
+            inputMessageContents = contents,
+        ),
+    ).map { it.messages.orEmpty() }
 
     override suspend fun resendMessages(
         chatId: Long,

@@ -79,6 +79,18 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
+**2026-12-06: `core:telegram`, stage 6 (files)**, uncommitted
+([research/core-telegram/06-files.md](research/core-telegram/06-files.md)):
+- **The developer's decisions:** Coil in a module of its own (`core:media`), as iOS's `PhotoResources`; iOS's
+  `MediaResourceStatus`; media sending with progress, TDLib's download manager, storage and progressive photos all in;
+  Telegram X's priorities; a file's current state asked from TDLib when followed, as iOS, not kept.
+- **New:** `FileRepository` (status with progress, from `getFile` and then `updateFile` as iOS's `MediaBox`; downloads
+  as TDLib's synchronous `downloadFile`, cancelled when the last one waiting leaves; uploads; storage),
+  `DownloadsRepository` over TDLib's download manager (`FileDownloads` follows it), `core:media` (fetcher, keyer, size by
+  the view, thumbnails, the account's `ImageLoader` in Koin).
+- **Not yet:** the photo's step through its smallest size (comes with the message bubble).
+- **Next:** stage 7, background work: WorkManager for downloads and sending, iOS's background tasks.
+
 **2026-12-06: `core:telegram`, stage 5 (messages)**, committed
 ([research/core-telegram/05-messages.md](research/core-telegram/05-messages.md)):
 - **The developer's decisions:** iOS's history window around an anchor; TDLib's `sendMessage` as it is; text now,

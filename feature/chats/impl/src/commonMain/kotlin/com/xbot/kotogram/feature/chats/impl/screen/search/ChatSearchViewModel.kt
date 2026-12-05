@@ -9,9 +9,9 @@ import androidx.lifecycle.viewmodel.compose.saveable
 import arrow.core.getOrElse
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
+import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRowMapper
-import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
