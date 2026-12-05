@@ -18,6 +18,9 @@ internal fun File.status(isPaused: Boolean): MediaResourceStatus = when {
     else -> MediaResourceStatus.Remote(progress = fraction(local.downloadedSize))
 }
 
+internal val File.uploadProgress: Float
+    get() = if (remote.isUploadingCompleted) 1f else fraction(remote.uploadedSize)
+
 private fun File.fraction(bytes: Long): Float {
     val total = if (size > 0) size else expectedSize
     return if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f

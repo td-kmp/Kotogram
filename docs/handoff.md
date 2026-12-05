@@ -79,7 +79,21 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: `core:telegram`, stage 6 (files)**, uncommitted
+**2026-12-06: `core:telegram`, stage 7 (background work)**, uncommitted
+([research/core-telegram/07-background.md](research/core-telegram/07-background.md)):
+- **The developer's decisions** (§11): parity between the platforms by Apple's and Google's rules. Media being sent and
+  downloads get a system task from the moment they start: a continued processing task on iOS 26, a UIDT job on Android
+  14+, WorkManager's foreground worker below 14. Messages get `beginBackgroundTask` on iOS and expedited work on
+  Android. The person's cancel deletes the uploads and pauses the downloads. The notification permission isn't asked
+  yet.
+- **Also read:** the official Android client (§3). It keeps only video and stories being sent, with `dataSync`
+  foreground services.
+- **New:** `SharedWakeupManager` and `BackgroundWork` in `core:telegram:api`; `AccountTasks`, `pendingMediaUploads`
+  and the network kick in `impl`; `shared/background` on Android and iOS.
+- **Not yet:** a check on the Samsung (Android 16) and an iPhone with iOS 26; deleting uploads after a Task Manager
+  stop.
+
+**2026-12-06: `core:telegram`, stage 6 (files)**, committed (`31498d5`)
 ([research/core-telegram/06-files.md](research/core-telegram/06-files.md)):
 - **The developer's decisions:** Coil in a module of its own (`core:media`), as iOS's `PhotoResources`; iOS's
   `MediaResourceStatus`; media sending with progress, TDLib's download manager, storage and progressive photos all in;

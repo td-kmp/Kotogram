@@ -9,6 +9,8 @@ import com.xbot.kotogram.core.telegram.account.TdlibOptions
 import com.xbot.kotogram.core.telegram.network.AccountPresenceManager
 import com.xbot.kotogram.core.telegram.network.DefaultNetworkRepository
 import com.xbot.kotogram.core.telegram.network.DefaultProxyRepository
+import com.xbot.kotogram.core.telegram.network.DefaultSharedWakeupManager
+import com.xbot.kotogram.core.telegram.network.ManagedAccountTasks
 import com.xbot.kotogram.core.telegram.network.ManagedNetworkType
 import com.xbot.kotogram.core.telegram.network.ManagedProxySettings
 import com.xbot.kotogram.core.telegram.network.ManagedWebProxyCarriers
@@ -22,7 +24,9 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 internal val networkModule = module {
-    single { SharedWakeupManager(appScope = get(AppCoroutineScope), bindings = get(), accountManager = get()) }
+    single {
+        DefaultSharedWakeupManager(appScope = get(AppCoroutineScope), bindings = get(), accountManager = get())
+    } bind SharedWakeupManager::class
     single { NetworkTypeManager(appScope = get(AppCoroutineScope), monitor = platformNetworkTypes()) }
     single(createdAtStart = true) {
         DefaultProxyRepository(
@@ -39,6 +43,7 @@ internal val networkModule = module {
             bind<ManagedOperation>()
         }
         scopedOf(::ManagedNetworkType) { bind<ManagedOperation>() }
+        scopedOf(::ManagedAccountTasks) { bind<ManagedOperation>() }
         scopedOf(::ManagedProxySettings) { bind<ManagedOperation>() }
         scopedOf(::ManagedWebProxyCarriers) { bind<ManagedOperation>() }
         scopedOf(::AccountPresenceManager) { bind<TdlibOptions>() }

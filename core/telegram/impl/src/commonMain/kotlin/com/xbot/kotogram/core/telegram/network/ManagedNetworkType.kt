@@ -8,12 +8,13 @@ import io.xbot.tdlib.api.ConnectionStateReady
 import io.xbot.tdlib.api.NetworkType
 import io.xbot.tdlib.api.SetNetworkType
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
-// Adapted from Telegram X's TdlibManager: setNetworkType for every instance, and again at the front if it isn't ready.
+// Adapted from Telegram X's TdlibManager: setNetworkType for every instance, again at the front or in background time.
 internal class ManagedNetworkType(
     private val networkTypeManager: NetworkTypeManager,
-    private val wakeupManager: SharedWakeupManager,
+    private val wakeupManager: DefaultSharedWakeupManager,
     private val networkRepository: DefaultNetworkRepository,
 ) : ManagedOperation {
     override fun start(instance: TdlibInstance) {
@@ -21,7 +22,7 @@ internal class ManagedNetworkType(
             networkTypeManager.networkType.collect { send(instance, it) }
         }
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            wakeupManager.enteredForeground.collect {
+            merge(wakeupManager.enteredForeground, wakeupManager.backgroundTimeStarted).collect {
                 val type = networkTypeManager.networkType.replayCache.lastOrNull()
                 if (type != null && networkRepository.networkState.value != ConnectionStateReady) send(instance, type)
             }

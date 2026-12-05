@@ -48,7 +48,7 @@ class ManagedNetworkTypeTest {
         val sentToAccount = types(account, NetworkTypeWiFi)
         val sentToAuth = types(auth, NetworkTypeWiFi)
 
-        val wakeupManager = koin.get<SharedWakeupManager>()
+        val wakeupManager = koin.get<DefaultSharedWakeupManager>()
         foreground.value = false
         awaitCondition { !wakeupManager.inForeground.value }
         foreground.value = true

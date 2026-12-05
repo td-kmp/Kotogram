@@ -10008,4 +10008,14 @@
     <string name="unsupported_title">Login unavailable</string>
     <string name="unsupported_subtitle">This account needs a step only the official Telegram apps support.</string>
     <string name="chat_history_placeholder">Messages will appear here</string>
+    <plurals name="background_sending_media">
+        <item quantity="one">Sending %d media</item>
+        <item quantity="other">Sending %d media</item>
+    </plurals>
+    <plurals name="background_downloading_files">
+        <item quantity="one">Downloading %d file</item>
+        <item quantity="other">Downloading %d files</item>
+    </plurals>
+    <string name="background_sending_messages">Sending messages…</string>
+    <string name="background_transfers_channel">Uploads and downloads</string>
 </resources>

@@ -2,7 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
+import com.xbot.kotogram.core.telegram.network.DefaultSharedWakeupManager
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetForumTopic
@@ -36,7 +36,7 @@ internal class DefaultMessageHistoryRepository(
     private val client: TdClient,
     private val store: AccountStore,
     private val opened: OpenedChats,
-    private val wakeupManager: SharedWakeupManager,
+    private val wakeupManager: DefaultSharedWakeupManager,
 ) : MessageHistoryRepository {
     override fun messageHistory(
         chatId: Long,

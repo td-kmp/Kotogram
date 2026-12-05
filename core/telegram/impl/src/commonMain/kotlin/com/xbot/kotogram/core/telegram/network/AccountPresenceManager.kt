@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 // Adapted from TelegramCore's AccountPresenceManager: TDLib repeats the status itself while online.
 internal class AccountPresenceManager(
     instance: TdlibInstance,
-    wakeupManager: SharedWakeupManager,
+    wakeupManager: DefaultSharedWakeupManager,
 ) : TdlibOptions {
     override val options: Flow<Map<String, OptionValue>> =
         wakeupManager.shouldBeOnline(instance.id).map { mapOf(ONLINE to OptionValueBoolean(it)) }

@@ -43,6 +43,8 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.androidx.webkit)
+            implementation(libs.androidx.work.runtime)
+            implementation(libs.koin.android)
         }
         jvmMain.dependencies {
             implementation(libs.nucleus.composewebview)

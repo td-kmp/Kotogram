@@ -47,7 +47,7 @@ class ManagedWebProxyCarriersTest {
     @Test
     fun aCarrierWaitsForTheForeground() = runTelegram(tdLib, root, webProxyCarrierHost = FakeHost()) {
         val client = clientOf(awaitAuth().id)
-        val wakeupManager = koin.get<SharedWakeupManager>()
+        val wakeupManager = koin.get<DefaultSharedWakeupManager>()
         foreground.value = false
         awaitCondition { !wakeupManager.inForeground.value }
 

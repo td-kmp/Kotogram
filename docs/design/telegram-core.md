@@ -15,7 +15,8 @@ Stages:
 3. Localization and countries: done ([03-localization.md](../research/core-telegram/03-localization.md)).
 4. The account's store, the chat list, folders, forums and topics: done ([04-chat-list.md](../research/core-telegram/04-chat-list.md)).
 5. Messages, history and sending: done ([05-messages.md](../research/core-telegram/05-messages.md)).
-6. Files, progress, downloads, storage; the image pipeline in `core:media`: built ([06-files.md](../research/core-telegram/06-files.md)).
+6. Files, progress, downloads, storage; the image pipeline in `core:media`: done ([06-files.md](../research/core-telegram/06-files.md)).
+7. Background work for sending and downloads, the same on Android and iOS: built, not yet checked on a device ([07-background.md](../research/core-telegram/07-background.md)).
 
 Decided on 2026-12-05, after how Telegram for iOS splits it:
 

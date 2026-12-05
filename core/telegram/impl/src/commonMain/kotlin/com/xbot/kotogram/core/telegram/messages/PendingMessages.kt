@@ -2,9 +2,13 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.uploadProgress
+import com.xbot.kotogram.core.telegram.extensions.uploadedFile
+import com.xbot.kotogram.core.telegram.store.MessageKey
 import io.xbot.tdlib.api.MessageSendingStatePending
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDeleteMessages
+import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateMessageSendFailed
 import io.xbot.tdlib.api.UpdateMessageSendSucceeded
 import io.xbot.tdlib.api.UpdateNewMessage
@@ -17,12 +21,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-// Adapted from TelegramCore's PendingMessageManager.pendingMessageCount; TDLib announces every send, a resumed one too.
+// Adapted from TelegramCore's PendingMessageManager: pendingMessageCount and pendingMediaUploads, from TDLib's updates.
 internal class PendingMessages : ManagedOperation {
     val pendingMessageCount: StateFlow<Map<Long, Int>>
         field = MutableStateFlow<Map<Long, Int>>(emptyMap())
 
+    val pendingMediaUploads: StateFlow<Map<MessageKey, Float>>
+        field = MutableStateFlow<Map<MessageKey, Float>>(emptyMap())
+
     private var pending: PersistentMap<Long, PersistentSet<Long>> = persistentMapOf()
+    private var uploads: PersistentMap<MessageKey, PendingUpload> = persistentMapOf()
 
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -31,6 +39,11 @@ internal class PendingMessages : ManagedOperation {
                 if (next !== pending) {
                     pending = next
                     pendingMessageCount.value = next.mapValues { it.value.size }
+                }
+                val nextUploads = uploads.applyingUploads(update)
+                if (nextUploads !== uploads) {
+                    uploads = nextUploads
+                    pendingMediaUploads.value = nextUploads.mapValues { it.value.progress }
                 }
             }
         }
@@ -48,6 +61,39 @@ internal class PendingMessages : ManagedOperation {
         is UpdateMessageSendFailed -> removing(update.message.chatId, [update.oldMessageId])
 
         is UpdateDeleteMessages -> removing(update.chatId, update.messageIds)
+
+        else -> this
+    }
+
+    private fun PersistentMap<MessageKey, PendingUpload>.applyingUploads(update: Update) = when (update) {
+        is UpdateNewMessage -> {
+            val file = update.message.content.uploadedFile()
+            if (update.message.sendingState is MessageSendingStatePending && file != null) {
+                putting(
+                    MessageKey(update.message.chatId, update.message.id),
+                    PendingUpload(file.id, file.uploadProgress),
+                )
+            } else {
+                this
+            }
+        }
+
+        is UpdateFile -> entries.fold(this) { uploads, entry ->
+            val progress = update.file.uploadProgress
+            if (entry.value.fileId == update.file.id && entry.value.progress != progress) {
+                uploads.putting(entry.key, entry.value.copy(progress = progress))
+            } else {
+                uploads
+            }
+        }
+
+        is UpdateMessageSendSucceeded -> removing(MessageKey(update.message.chatId, update.oldMessageId))
+
+        is UpdateMessageSendFailed -> removing(MessageKey(update.message.chatId, update.oldMessageId))
+
+        is UpdateDeleteMessages -> update.messageIds.fold(this) { uploads, id ->
+            uploads.removing(MessageKey(update.chatId, id))
+        }
 
         else -> this
     }

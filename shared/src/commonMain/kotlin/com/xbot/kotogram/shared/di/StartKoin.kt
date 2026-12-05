@@ -30,6 +30,7 @@ fun initKoin(
             chatsImplModule,
             settingsImplModule,
             mediaModule,
+            platformBackgroundModule,
         )
         includes(config)
     }.koin

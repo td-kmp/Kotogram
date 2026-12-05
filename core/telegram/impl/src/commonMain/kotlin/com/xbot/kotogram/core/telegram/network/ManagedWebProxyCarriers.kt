@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 // Adapted from Telegram for iOS's WebProxyTransport: TDLib frames the streams and asks the app only for the page.
 internal class ManagedWebProxyCarriers(
     private val bindings: ApplicationBindings,
-    private val wakeupManager: SharedWakeupManager,
+    private val wakeupManager: DefaultSharedWakeupManager,
 ) : ManagedOperation {
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
