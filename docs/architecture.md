@@ -13,6 +13,12 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 
 ## 0. Decisions (TL;DR)
 
+> **2026-12-05: `core:telegram` replaces `core:account` and, area by area, every feature's `domain` and `data`**
+> ([design/telegram-core.md](design/telegram-core.md)). Stage 1, the accounts, is done
+> ([research/core-telegram/01-accounts.md](research/core-telegram/01-accounts.md)). Where this file still names
+> `core:account`, `AccountManager` or `AccountUpdates`, read `core:telegram`, `SharedAccountContext` and
+> `ManagedOperation`; the sections are rewritten as their areas move.
+
 1. **A feature has four modules**: `api` (navigation keys and `navigateTo…` extensions), `domain` (its repository
    interfaces and types), `data` and `impl` (screens, ViewModels, navigation). A feature owns its entity. Another feature
    may use its `api` and `domain`, never its `data` or `impl`.
@@ -46,7 +52,8 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 :shared                      ASSEMBLY POINT: initKoin, root App composable with the account scopes, iOS framework
 ios-app/                     Xcode project, thin Swift host (not a Gradle module)
 
-:core:account                AccountManager, AccountSession, extension points for features, platform storage, web worker; no UI
+:core:telegram:api           what features see: repositories' interfaces, AccountScope, UnauthorizedAccountScope, TelegramError
+:core:telegram:impl          the only module with TdClient: account records, TDLib instances, SharedAccountContext, managed operations, platform storage, web worker; no UI
 :core:navigation:api         NavKey, Navigator, LocalNavigator, navigation helpers
 :core:navigation:impl        rememberNavigator, NavigationState, deep links
 :core:designsystem:theme     KotogramTheme and every token, media queries, styles, transitions, previews, desktop window
@@ -70,7 +77,8 @@ Its source sets split on where TDLib runs: `nonWebMain` (in the process) and `we
 
 | Module | May depend on | Must not contain |
 |---|---|---|
-| `core:account` | `tdlib-client`, Koin, DataStore | Compose, anything feature-specific |
+| `core:telegram:api` | `tdlib-client` (the DTOs), Arrow, coroutines, Koin | Compose, `io.xbot.tdlib.client.*` |
+| `core:telegram:impl` | `core:telegram:api`, `tdlib-client`, Koin, DataStore | Compose, anything feature-specific |
 | `feature:x:api` | `core:navigation:api`, serialization | screens, ViewModels, logic |
 | `feature:x:domain` | `tdlib-client` (the DTOs), other features' `domain`, coroutines, Arrow | `core:account`, Compose, `io.xbot.tdlib.client.*` |
 | `feature:x:data` | its `domain`, `core:account`, Koin, `core:platform:*` in its platform source sets | Compose, ViewModels |

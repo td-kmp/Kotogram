@@ -1,8 +1,8 @@
 package com.xbot.kotogram.feature.auth.data.repository
 
 import arrow.core.Either
+import com.xbot.kotogram.feature.auth.data.extensions.authRequest
 import com.xbot.kotogram.feature.auth.data.extensions.orTestNumber
-import com.xbot.kotogram.feature.auth.data.extensions.request
 import com.xbot.kotogram.feature.auth.domain.model.AuthError
 import com.xbot.kotogram.feature.auth.domain.repository.CountryRepository
 import io.xbot.tdlib.api.CountryInfo
@@ -17,12 +17,14 @@ internal class DefaultCountryRepository(
 ) : CountryRepository {
 
     override suspend fun getCountries(): Either<AuthError, List<CountryInfo>> =
-        client.request(GetCountries).map { it.countries }
+        client.authRequest(GetCountries).map { it.countries }
 
-    override suspend fun getCountryCode(): Either<AuthError, String> = client.request(GetCountryCode).map { it.text }
+    override suspend fun getCountryCode(): Either<AuthError, String> = client.authRequest(GetCountryCode).map {
+        it.text
+    }
 
     override suspend fun getPhoneNumberInfo(phoneNumberPrefix: String): Either<AuthError, PhoneNumberInfo> =
-        client.request(GetPhoneNumberInfo(phoneNumberPrefix = phoneNumberPrefix)).map {
+        client.authRequest(GetPhoneNumberInfo(phoneNumberPrefix = phoneNumberPrefix)).map {
             it.orTestNumber(phoneNumberPrefix)
         }
 }

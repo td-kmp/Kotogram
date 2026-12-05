@@ -1,7 +1,7 @@
 package com.xbot.kotogram.feature.chats.data.di
 
-import com.xbot.kotogram.core.account.AccountScope
-import com.xbot.kotogram.core.account.AccountUpdates
+import com.xbot.kotogram.core.telegram.account.AccountScope
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.feature.chats.data.repository.DefaultChatRepository
 import com.xbot.kotogram.feature.chats.data.repository.DefaultChatSearchRepository
 import com.xbot.kotogram.feature.chats.data.store.ChatStore
@@ -13,7 +13,7 @@ import org.koin.dsl.module
 
 val chatsDataModule = module {
     scope(AccountScope) {
-        scopedOf(::ChatStore) { bind<AccountUpdates>() }
+        scopedOf(::ChatStore) { bind<ManagedOperation>() }
         scopedOf(::DefaultChatRepository) { bind<ChatRepository>() }
         scopedOf(::DefaultChatSearchRepository) { bind<ChatSearchRepository>() }
     }

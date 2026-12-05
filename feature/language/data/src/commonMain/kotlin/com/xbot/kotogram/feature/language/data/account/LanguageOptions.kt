@@ -1,7 +1,7 @@
 package com.xbot.kotogram.feature.language.data.account
 
-import com.xbot.kotogram.core.account.AppStorage
-import com.xbot.kotogram.core.account.TdlibOptions
+import com.xbot.kotogram.core.telegram.account.AppStorage
+import com.xbot.kotogram.core.telegram.account.TdlibOptions
 import com.xbot.kotogram.feature.language.data.LOCALIZATION_TARGET
 import com.xbot.kotogram.feature.language.data.repository.DefaultLanguageRepository
 import io.xbot.tdlib.api.OptionValue

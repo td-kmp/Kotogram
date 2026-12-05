@@ -35,7 +35,7 @@ kotlin {
     dependencies {
         api(projects.feature.media.domain)
         api(libs.coil.core)
-        implementation(projects.core.account)
+        implementation(projects.core.telegram.impl)
         implementation(libs.koin.core)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.okio)

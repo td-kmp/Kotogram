@@ -1,9 +1,9 @@
 package com.xbot.kotogram.feature.connection.data.di
 
-import com.xbot.kotogram.core.account.AccountScope
-import com.xbot.kotogram.core.account.AccountUpdates
-import com.xbot.kotogram.core.account.AppCoroutineScope
-import com.xbot.kotogram.core.account.TdlibOptions
+import com.xbot.kotogram.core.telegram.AppCoroutineScope
+import com.xbot.kotogram.core.telegram.account.AccountScope
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibOptions
 import com.xbot.kotogram.feature.connection.data.account.NetworkTypeUpdates
 import com.xbot.kotogram.feature.connection.data.account.OnlineOptions
 import com.xbot.kotogram.feature.connection.data.repository.DefaultConnectionRepository
@@ -24,9 +24,9 @@ val connectionDataModule = module {
         )
     } bind ConnectionRepository::class
     scope(AccountScope) {
-        scopedOf(::ConnectionStore) { bind<AccountUpdates>() }
+        scopedOf(::ConnectionStore) { bind<ManagedOperation>() }
         scopedOf(::DefaultConnectionStateRepository) { bind<ConnectionStateRepository>() }
         scopedOf(::OnlineOptions) { bind<TdlibOptions>() }
-        scopedOf(::NetworkTypeUpdates) { bind<AccountUpdates>() }
+        scopedOf(::NetworkTypeUpdates) { bind<ManagedOperation>() }
     }
 }

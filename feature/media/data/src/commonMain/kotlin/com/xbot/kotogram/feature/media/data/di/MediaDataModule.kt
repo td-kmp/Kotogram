@@ -3,7 +3,7 @@ package com.xbot.kotogram.feature.media.data.di
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.memory.MemoryCache
-import com.xbot.kotogram.core.account.AccountScope
+import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.feature.media.data.image.AccountImageLoader
 import com.xbot.kotogram.feature.media.data.repository.DefaultCustomEmojiRepository
 import com.xbot.kotogram.feature.media.data.repository.DefaultFileRepository

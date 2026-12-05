@@ -4,7 +4,7 @@ import arrow.core.Either
 import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.media.domain.model.MediaError
 import com.xbot.kotogram.feature.media.domain.repository.FileRepository
 import io.xbot.tdlib.api.CancelDownloadFile
@@ -45,15 +45,15 @@ internal class DefaultFileRepository(
                 if (last &&
                     result == null
                 ) {
-                    client.sendCatching(CancelDownloadFile(fileId = file.id))
+                    client.request(CancelDownloadFile(fileId = file.id))
                 }
             }
         }
     }
 
     override suspend fun readBytes(file: File): Either<MediaError, ByteArray> =
-        client.sendCatching(ReadFilePart(fileId = file.id))
-            .mapLeft { MediaError.Unknown(it.message) }
+        client.request(ReadFilePart(fileId = file.id))
+            .mapLeft { MediaError.Unknown(it.toString()) }
             .map { it.data }
 
     private suspend fun awaitDownload(file: File): Either<MediaError, File> = coroutineScope {
@@ -64,8 +64,8 @@ internal class DefaultFileRepository(
                 .first { it.id == file.id && it.isSettled }
         }
         val request = DownloadFile(fileId = file.id, priority = PRIORITY_IMAGE)
-        val result = client.sendCatching(request)
-            .mapLeft { MediaError.Unknown(it.message) }
+        val result = client.request(request)
+            .mapLeft { MediaError.Unknown(it.toString()) }
             .map { started -> if (started.isSettled) started else settled.await() }
         settled.cancel()
         result.flatMap { downloaded ->

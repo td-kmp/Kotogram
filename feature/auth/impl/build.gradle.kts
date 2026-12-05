@@ -38,7 +38,7 @@ kotlin {
     dependencies {
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.language.domain)
-        implementation(projects.core.account)
+        implementation(projects.core.telegram.api)
         implementation(projects.feature.auth.api)
         implementation(projects.core.navigation.api)
         implementation(projects.core.designsystem.components)

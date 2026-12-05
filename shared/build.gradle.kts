@@ -46,7 +46,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         commonMain.dependencies {
-            implementation(projects.core.account)
+            implementation(projects.core.telegram.impl)
             implementation(projects.core.designsystem.components)
             implementation(projects.feature.media.data)
             implementation(projects.core.navigation.impl)

@@ -3,7 +3,8 @@ package com.xbot.kotogram.feature.language.data.repository
 import arrow.core.Either
 import arrow.core.raise.either
 import co.touchlab.kermit.Logger
-import com.xbot.kotogram.core.account.AppClient
+import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.feature.language.data.BUNDLED_LANGUAGE_PACK_ID
 import com.xbot.kotogram.feature.language.data.extensions.isFor
 import com.xbot.kotogram.feature.language.data.extensions.languagePack
@@ -15,7 +16,6 @@ import com.xbot.kotogram.feature.language.domain.model.LanguageError
 import com.xbot.kotogram.feature.language.domain.model.LanguagePack
 import com.xbot.kotogram.feature.language.domain.model.LanguageState
 import com.xbot.kotogram.feature.language.domain.repository.LanguageRepository
-import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.UpdateLanguagePackStrings
@@ -113,7 +113,7 @@ internal class DefaultLanguageRepository(
         }
     }.mapLeft { it.toLanguageError() }
 
-    private suspend fun fetch(languagePackId: String): Either<Error, LanguagePack> = either {
+    private suspend fun fetch(languagePackId: String): Either<TelegramError, LanguagePack> = either {
         val info = client.send(GetLanguagePackInfo(languagePackId = languagePackId)).bind()
         download(info).bind().also { choose(info) }
     }
@@ -123,10 +123,10 @@ internal class DefaultLanguageRepository(
         chosen.value = info
     }
 
-    private suspend fun download(info: LanguagePackInfo): Either<Error, LanguagePack> {
+    private suspend fun download(info: LanguagePackInfo): Either<TelegramError, LanguagePack> {
         val (value, duration) = measureTimedValue { client.languagePack(info) }
         value.fold(
-            ifLeft = { logger.e { "Can't get language pack ${info.id}: ${it.message}" } },
+            ifLeft = { logger.e { "Can't get language pack ${info.id}: $it" } },
             ifRight = { logger.d { "Language pack ${info.id}: ${it.strings.size} strings in $duration" } },
         )
         return value

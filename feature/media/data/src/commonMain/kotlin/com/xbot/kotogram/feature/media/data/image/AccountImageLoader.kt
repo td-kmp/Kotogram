@@ -4,11 +4,11 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
-import com.xbot.kotogram.core.account.AccountContext
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.feature.media.domain.repository.FileRepository
 
 internal class AccountImageLoader(
-    account: AccountContext,
+    account: TdlibInstance,
     platformContext: PlatformContext,
     private val memoryCache: MemoryCache,
     repository: FileRepository,

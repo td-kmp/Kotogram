@@ -1,11 +1,12 @@
 package com.xbot.kotogram.feature.auth.data.repository
 
 import arrow.core.Either
-import com.xbot.kotogram.core.account.AccountContext
-import com.xbot.kotogram.core.account.AccountManager
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.auth.data.account.GeneratedPhotos
-import com.xbot.kotogram.feature.auth.data.extensions.request
+import com.xbot.kotogram.feature.auth.data.extensions.authRequest
 import com.xbot.kotogram.feature.auth.domain.model.AuthError
 import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
 import io.xbot.tdlib.api.AuthorizationState
@@ -27,6 +28,7 @@ import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdObject
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -36,30 +38,34 @@ import kotlinx.coroutines.launch
 
 @Suppress("TooManyFunctions")
 internal class DefaultAuthRepository(
-    private val context: AccountContext,
+    private val instance: TdlibInstance,
     private val client: TdClient,
-    private val accounts: AccountManager,
+    private val accounts: AccountRepository,
+    private val context: SharedAccountContext,
+    private val appScope: CoroutineScope,
     private val photos: GeneratedPhotos,
 ) : AuthRepository {
 
     override val authorizationState: Flow<AuthorizationState> =
         client.authorizationState.filterNotNull()
 
-    override val isFirstSignIn: Flow<Boolean> = accounts.registry
-        .map { registry -> registry.signedIn.none { it.id != context.id } }
+    override val isFirstSignIn: Flow<Boolean> = accounts.activeAccounts
+        .map { active -> active.accounts.none { it.id != instance.id } }
         .distinctUntilChanged()
 
     override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) =
         call(SetAuthenticationPhoneNumber(phoneNumber = phoneNumber))
 
     override suspend fun requestQrCodeAuthentication(): Either<AuthError, Unit> {
-        val otherUserIds = accounts.registry.value.signedIn
-            .filter { it.id != context.id }
-            .mapNotNull { it.userId }
+        val otherUserIds = accounts.activeAccounts.value.accounts
+            .filter { it.id != instance.id }
+            .map { it.userId }
         return call(RequestQrCodeAuthentication(otherUserIds = otherUserIds))
     }
 
-    override fun restartSignIn() = accounts.restartSignIn(context.id)
+    override fun restartSignIn() {
+        appScope.launch { context.restartAuth() }
+    }
 
     override suspend fun checkAuthenticationCode(code: String) = call(CheckAuthenticationCode(code = code))
 
@@ -89,13 +95,15 @@ internal class DefaultAuthRepository(
     }
 
     private fun setPhotoWhenReady(photo: ByteArray) {
-        context.scope.launch {
+        instance.scope.launch {
             client.authorizationState.first { it is AuthorizationStateReady }
-            client.sendCatching(
+            client.request(
                 SetProfilePhoto(photo = InputChatPhotoStatic(photos.add(photo)), isPublic = false),
             )
         }
     }
 
-    private suspend fun call(function: TdFunction<TdObject>): Either<AuthError, Unit> = client.request(function).map {}
+    private suspend fun call(function: TdFunction<TdObject>): Either<AuthError, Unit> =
+        client.authRequest(function).map {
+        }
 }

@@ -1,9 +1,9 @@
 package com.xbot.kotogram.feature.settings.impl.di
 
-import com.xbot.kotogram.core.account.AccountScope
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.polymorphic
+import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
 import com.xbot.kotogram.feature.settings.impl.navigation.SettingsDestination
 import com.xbot.kotogram.feature.settings.impl.screen.SettingsScreen

@@ -1,8 +1,8 @@
 package com.xbot.kotogram.feature.auth.impl.di
 
-import com.xbot.kotogram.core.account.AccountScope
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.polymorphic
+import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.auth.impl.screen.auth.AuthScreen
 import com.xbot.kotogram.feature.auth.impl.screen.auth.AuthViewModel
@@ -29,7 +29,7 @@ val authImplModule = module {
 
     navigation<AuthRoute> { AuthScreen(viewModel = koinViewModel()) }
 
-    scope(AccountScope) {
+    scope(UnauthorizedAccountScope) {
         viewModelOf(::AuthViewModel)
         viewModelOf(::LanguageSuggestionViewModel)
         viewModelOf(::PhoneViewModel)

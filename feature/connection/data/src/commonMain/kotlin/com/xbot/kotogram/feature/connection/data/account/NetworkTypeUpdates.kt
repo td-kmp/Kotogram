@@ -1,8 +1,9 @@
 package com.xbot.kotogram.feature.connection.data.account
 
 import co.touchlab.kermit.Logger
-import com.xbot.kotogram.core.account.AccountUpdates
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.connection.data.repository.DefaultConnectionRepository
 import com.xbot.kotogram.feature.connection.data.store.ConnectionStore
 import io.xbot.tdlib.api.ConnectionStateReady
@@ -18,13 +19,12 @@ import kotlinx.coroutines.launch
 internal class NetworkTypeUpdates(
     private val connection: DefaultConnectionRepository,
     private val store: ConnectionStore,
-) : AccountUpdates {
+) : ManagedOperation {
     private val logger = Logger.withTag("NetworkTypeUpdates")
 
-    override fun start(
-        scope: CoroutineScope,
-        client: TdClient,
-    ) {
+    override fun start(instance: TdlibInstance) {
+        val scope = instance.scope
+        val client = instance.client
         scope.launch {
             connection.networkTypes.collect { scope.report(client, it) }
         }
@@ -42,8 +42,8 @@ internal class NetworkTypeUpdates(
         type: NetworkType,
     ) {
         launch(start = CoroutineStart.UNDISPATCHED) {
-            client.sendCatching(SetNetworkType(type)).onLeft {
-                logger.e { "setNetworkType failed: ${it.message}" }
+            client.request(SetNetworkType(type)).onLeft {
+                logger.e { "setNetworkType failed: $it" }
             }
         }
     }

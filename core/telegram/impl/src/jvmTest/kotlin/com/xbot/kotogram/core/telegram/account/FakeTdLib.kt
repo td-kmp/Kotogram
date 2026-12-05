@@ -1,0 +1,236 @@
+package com.xbot.kotogram.core.telegram.account
+
+import io.xbot.tdlib.TdLib
+import io.xbot.tdlib.TdLogMessageHandler
+import io.xbot.tdlib.api.AddProxy
+import io.xbot.tdlib.api.AddedProxies
+import io.xbot.tdlib.api.AddedProxy
+import io.xbot.tdlib.api.AuthorizationState
+import io.xbot.tdlib.api.AuthorizationStateClosed
+import io.xbot.tdlib.api.AuthorizationStateClosing
+import io.xbot.tdlib.api.AuthorizationStateLoggingOut
+import io.xbot.tdlib.api.AuthorizationStateReady
+import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+import io.xbot.tdlib.api.AuthorizationStateWaitTdlibParameters
+import io.xbot.tdlib.api.Close
+import io.xbot.tdlib.api.ConnectionState
+import io.xbot.tdlib.api.Destroy
+import io.xbot.tdlib.api.DisableProxy
+import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.GetProxies
+import io.xbot.tdlib.api.LogOut
+import io.xbot.tdlib.api.Ok
+import io.xbot.tdlib.api.OptionValueBoolean
+import io.xbot.tdlib.api.OptionValueInteger
+import io.xbot.tdlib.api.OptionValueString
+import io.xbot.tdlib.api.PingProxy
+import io.xbot.tdlib.api.RemoveProxy
+import io.xbot.tdlib.api.Seconds
+import io.xbot.tdlib.api.SetTdlibParameters
+import io.xbot.tdlib.api.TdFunction
+import io.xbot.tdlib.api.TdJson
+import io.xbot.tdlib.api.TdObject
+import io.xbot.tdlib.api.Update
+import io.xbot.tdlib.api.UpdateAuthorizationState
+import io.xbot.tdlib.api.UpdateConnectionState
+import io.xbot.tdlib.api.UpdateOption
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+
+internal class FakeTdLib : TdLib {
+    val sessions = ConcurrentHashMap<String, Session>()
+
+    val unfinishedLogOuts: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private val requests = mutableListOf<Pair<Int, TdFunction<*>>>()
+
+    private val events = Channel<String>(Channel.UNLIMITED)
+    private val lastClientId = AtomicInteger()
+    private val databases = ConcurrentHashMap<Int, String>()
+    private val states = ConcurrentHashMap<Int, AuthorizationState>()
+    private val proxyLists = ConcurrentHashMap<Int, MutableList<AddedProxy>>()
+    private val lastProxyId = AtomicInteger()
+
+    fun clientOf(databaseDirectory: String): Int? = databases.entries.firstOrNull { it.value == databaseDirectory }?.key
+
+    fun authorize(
+        clientId: Int,
+        userId: Long,
+        isPremium: Boolean = false,
+    ) {
+        sessions[checkNotNull(databases[clientId])] = Session(userId, isPremium)
+        signIn(clientId, Session(userId, isPremium))
+    }
+
+    fun endRemotely(clientId: Int) = logOut(clientId)
+
+    fun setConnectionState(
+        clientId: Int,
+        state: ConnectionState,
+    ) = update(clientId, UpdateConnectionState(state))
+
+    fun requestsOf(clientId: Int): List<TdFunction<*>> =
+        synchronized(requests) { requests.filter { it.first == clientId }.map { it.second } }
+
+    fun proxiesOf(clientId: Int): List<AddedProxy> = proxyList(clientId).let { synchronized(it) { it.toList() } }
+
+    override fun createClientId(): Int = lastClientId.incrementAndGet()
+
+    override fun send(
+        clientId: Int,
+        request: String,
+    ) {
+        val json = TdJson.parseToJsonElement(request).jsonObject
+        val extra = json.getValue("@extra").jsonPrimitive.long
+        val function = TdJson.decodeFromString(TdFunction.serializer(TdObject.serializer()), request)
+        synchronized(requests) { requests += clientId to function }
+        if (states.putIfAbsent(clientId, AuthorizationStateWaitTdlibParameters) == null) {
+            update(clientId, UpdateAuthorizationState(AuthorizationStateWaitTdlibParameters))
+        }
+        answer(clientId, extra, resultOf(clientId, function))
+        when (function) {
+            is SetTdlibParameters -> open(clientId, function.databaseDirectory)
+            is LogOut -> logOut(clientId)
+            is Destroy -> close(clientId, destroy = true)
+            is Close -> close(clientId, destroy = false)
+            else -> Unit
+        }
+    }
+
+    override suspend fun receive(timeout: Duration): String? = withTimeoutOrNull(timeout) { events.receive() }
+
+    override suspend fun execute(request: String): String = """{"@type":"ok"}"""
+
+    override fun setLogMessageHandler(
+        maxVerbosityLevel: Int,
+        handler: TdLogMessageHandler?,
+    ) = Unit
+
+    private fun resultOf(
+        clientId: Int,
+        function: TdFunction<*>,
+    ): TdObject {
+        val proxies = proxyList(clientId)
+        return synchronized(proxies) {
+            when (function) {
+                is AddProxy -> {
+                    if (function.enable) proxies.replaceAll { it.copy(isEnabled = false) }
+                    val existing = proxies.indexOfFirst { it.proxy == function.proxy }
+                    val id = if (existing >= 0) proxies[existing].id else lastProxyId.incrementAndGet()
+                    val added = AddedProxy(id, 0, function.enable, function.comment, checkNotNull(function.proxy))
+                    if (existing >= 0) proxies[existing] = added else proxies += added
+                    added
+                }
+
+                is GetProxies -> AddedProxies(proxies.toList())
+
+                is RemoveProxy -> Ok.also { proxies.removeAll { it.id == function.proxyId } }
+
+                is DisableProxy -> Ok.also { proxies.replaceAll { it.copy(isEnabled = false) } }
+
+                is PingProxy -> if (function.proxy?.server == UNREACHABLE) Error(400, "Timeout") else Seconds(PING)
+
+                else -> Ok
+            }
+        }
+    }
+
+    private fun proxyList(clientId: Int): MutableList<AddedProxy> = proxyLists.getOrPut(clientId) { mutableListOf() }
+
+    private fun open(
+        clientId: Int,
+        databaseDirectory: String,
+    ) {
+        databases[clientId] = databaseDirectory
+        val session = sessions[databaseDirectory]
+        when {
+            databaseDirectory in unfinishedLogOuts -> logOut(clientId)
+            session != null -> signIn(clientId, session)
+            else -> setState(clientId, AuthorizationStateWaitPhoneNumber)
+        }
+    }
+
+    private fun signIn(
+        clientId: Int,
+        session: Session,
+    ) {
+        update(clientId, UpdateOption(name = "my_id", value = OptionValueInteger(session.userId)))
+        update(clientId, UpdateOption(name = "is_premium", value = OptionValueBoolean(session.isPremium)))
+        setState(clientId, AuthorizationStateReady)
+    }
+
+    private fun logOut(clientId: Int) {
+        val database = databases[clientId]
+        setState(clientId, AuthorizationStateLoggingOut)
+        update(clientId, UpdateOption(name = "authentication_token", value = OptionValueString("token-$clientId")))
+        database?.let {
+            sessions.remove(it)
+            unfinishedLogOuts.remove(it)
+        }
+        close(clientId, destroy = true)
+    }
+
+    private fun close(
+        clientId: Int,
+        destroy: Boolean,
+    ) {
+        if (destroy) databases[clientId]?.let(sessions::remove)
+        setState(clientId, AuthorizationStateClosing)
+        setState(clientId, AuthorizationStateClosed)
+    }
+
+    private fun setState(
+        clientId: Int,
+        state: AuthorizationState,
+    ) {
+        states[clientId] = state
+        update(clientId, UpdateAuthorizationState(state))
+    }
+
+    private fun update(
+        clientId: Int,
+        update: Update,
+    ) {
+        emit(update, clientId, extra = null)
+    }
+
+    private fun answer(
+        clientId: Int,
+        extra: Long,
+        result: TdObject,
+    ) {
+        emit(result, clientId, extra)
+    }
+
+    private fun emit(
+        value: TdObject,
+        clientId: Int,
+        extra: Long?,
+    ) {
+        val json = TdJson.encodeToJsonElement(TdObject.serializer(), value).jsonObject
+        val event = buildJsonObject {
+            json.forEach { (key, value) -> put(key, value) }
+            if (extra != null) put("@extra", JsonPrimitive(extra))
+            put("@client_id", JsonPrimitive(clientId))
+        }
+        events.trySend(event.toString())
+    }
+
+    companion object {
+        const val UNREACHABLE = "unreachable.example"
+        const val PING = 0.05
+    }
+
+    data class Session(
+        val userId: Long,
+        val isPremium: Boolean,
+    )
+}

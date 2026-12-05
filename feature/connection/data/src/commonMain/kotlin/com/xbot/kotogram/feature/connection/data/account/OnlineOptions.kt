@@ -1,9 +1,9 @@
 package com.xbot.kotogram.feature.connection.data.account
 
 import co.touchlab.kermit.Logger
-import com.xbot.kotogram.core.account.AccountContext
-import com.xbot.kotogram.core.account.AccountManager
-import com.xbot.kotogram.core.account.TdlibOptions
+import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.account.TdlibOptions
 import com.xbot.kotogram.feature.connection.data.repository.DefaultConnectionRepository
 import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.OptionValueBoolean
@@ -15,17 +15,17 @@ import kotlinx.coroutines.flow.onEach
 
 internal class OnlineOptions(
     connection: DefaultConnectionRepository,
-    accounts: AccountManager,
-    account: AccountContext,
+    accounts: AccountRepository,
+    instance: TdlibInstance,
 ) : TdlibOptions {
     private val logger = Logger.withTag("OnlineOptions")
 
     override val options: Flow<Map<String, OptionValue>> =
-        combine(connection.inForeground, accounts.shown) { inForeground, shown ->
-            inForeground && (shown.adding ?: shown.active)?.id == account.id
+        combine(connection.inForeground, accounts.activeAccounts) { inForeground, active ->
+            inForeground && active.primary == instance.id
         }
             .distinctUntilChanged()
-            .onEach { logger.i { "Account ${account.id}: online = $it" } }
+            .onEach { logger.i { "Account ${instance.id.value}: online = $it" } }
             .map { mapOf(ONLINE to OptionValueBoolean(it)) }
 }
 

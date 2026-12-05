@@ -4,6 +4,36 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-05, evening: `core:telegram`, stage 1 (accounts)**, uncommitted on `feature/KTG-9-chat-list`:
+- **Upgrade:** Kotlin 2.5.0, tdlib-kmp `1.8.71-1.0.0-alpha04` (TDLib 1.8.71), serialization 1.13. A `Workaround:` puts
+  IntelliJ's coroutines fork on NNA's parser classpath.
+- **Built from scratch after iOS:**
+  - persisted records (`AccountManager`, `AccountRecord` with attributes, `AuthAccountRecord`, stored login tokens);
+  - `TdlibInstances`;
+  - `UnauthorizedAccount` and `Account`;
+  - `SharedAccountContext`, which implements `AccountRepository`;
+  - `ManagedCleanupAccounts`, `UnusedAccountDirectories` and `FutureLoginTokens`;
+  - `TelegramError`.
+- **Research and design:** [research/core-telegram/01-accounts.md](research/core-telegram/01-accounts.md).
+- **Removed:** `core:account`. The old feature `data` modules run on the new runtime until their areas move.
+- **Next:** stage 2, sign-in, researched the same way first.
+
+**2026-12-05: chat folders and badges in the navigation**, research only:
+- **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.
+- **What was read:** Telegram Desktop, Telegram for macOS and Telegram X, with a proposal:
+  - a hot folder state per account;
+  - a loader that makes TDLib count every folder;
+  - one mapping;
+  - numbers in the badge.
+- **Waiting for:** the developer's choice of what the badges count
+  ([research/folders-and-badges.md](research/folders-and-badges.md) §8).
+- **The architecture question it raised:** the developer is open to one `core:telegram` module, a TelegramCore over
+  TDLib, if it makes the work easier to maintain. The proposal covers its modules, the inside of an account, the rules,
+  background work per platform and the migration in steps ([design/telegram-core.md](design/telegram-core.md)). It
+  awaits approval.
+- **Components:** the work on foundation's styles is committed as `050711d`. The catalog's `network-image` screenshot
+  passes or fails depending on whether Coil's crossfade has finished when it is taken.
+
 **2026-12-04, night: Compose Multiplatform 1.13.0**, uncommitted:
 - **What changed:** CMP and material3 1.13.0, navigation3-ui 1.2.0, Haze 2.2.0 and Nucleus `3.0.0-dev-202611222143` from
   Maven.

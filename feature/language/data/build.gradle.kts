@@ -34,7 +34,7 @@ kotlin {
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
         api(projects.feature.language.domain)
-        implementation(projects.core.account)
+        implementation(projects.core.telegram.impl)
         implementation(libs.koin.core)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kermit)

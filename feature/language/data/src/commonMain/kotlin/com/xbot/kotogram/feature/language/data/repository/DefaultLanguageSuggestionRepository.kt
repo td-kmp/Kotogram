@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.language.data.repository
 
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.language.data.BUNDLED_LANGUAGE_PACK_ID
 import com.xbot.kotogram.feature.language.data.account.SuggestedLanguagePack
 import com.xbot.kotogram.feature.language.domain.model.LanguageSuggestion
@@ -29,7 +29,7 @@ internal class DefaultLanguageSuggestionRepository(
             .mapLatest { languagePackId -> languagePackId?.let { suggestionOf(it) } }
 
     private suspend fun suggestionOf(languagePackId: String): LanguageSuggestion? {
-        val strings = client.sendCatching(
+        val strings = client.request(
             GetLanguagePackStrings(languagePackId = languagePackId, keys = [CONTINUE_KEY]),
         ).getOrNull() ?: return null
         val text = strings.strings.firstOrNull { it.key == CONTINUE_KEY }?.value as? LanguagePackStringValueOrdinary

@@ -11,7 +11,7 @@
   version "1.8.71"
   resolved "https://github.com/td-kmp/td-pack/releases/download/v1.8.71/tdlib-web.tgz#69f93f52cc53ac03cb96a646804197fdf71bba72"
 
-"tdlib-worker@file:../../core/account/worker":
+"tdlib-worker@file:../../core/telegram/impl/worker":
   version "0.0.0"
   dependencies:
     "@td-kmp/tdlib-wasm" "https://github.com/td-kmp/td-pack/releases/download/v1.8.71/tdlib-web.tgz"

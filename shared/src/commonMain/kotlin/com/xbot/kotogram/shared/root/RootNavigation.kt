@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -21,8 +22,6 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.ImageLoader
-import com.xbot.kotogram.core.account.AccountManager
-import com.xbot.kotogram.core.account.AccountSession
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.LocalImageLoader
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
@@ -36,48 +35,71 @@ import com.xbot.kotogram.core.navigation.rememberSharedViewModelStoreNavEntryDec
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.emptypeer_description
 import com.xbot.kotogram.core.resources.stringResource
+import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
 import com.xbot.kotogram.shared.extensions.toRoute
 import com.xbot.kotogram.shared.screen.splash.SplashScreen
+import io.xbot.tdlib.api.AuthorizationState
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.compose.scope.UnboundKoinScope
 import org.koin.core.annotation.KoinDelicateAPI
 import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.scope.Scope
 import kotlin.reflect.KClass
 
 @Composable
 internal fun RootNavigation(modifier: Modifier = Modifier) {
-    val manager = koinInject<AccountManager>()
-    val shown by manager.shown.collectAsStateWithLifecycle()
+    val context = koinInject<SharedAccountContext>()
+    val active by context.active.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     Surface(modifier.fillMaxSize()) {
-        val active = shown.active
-        val adding = shown.adding
-        if (active != null) Account(active, covered = adding != null) else SplashScreen()
+        val primary = active.primary
+        val auth = active.currentAuth
+        when {
+            primary != null -> Account(
+                primary.id,
+                primary.koinScope,
+                primary.authorizationState,
+                covered = auth != null,
+            )
 
-        if (adding != null) Account(adding, covered = false, onRootBack = manager::cancelAdding)
+            auth == null -> SplashScreen()
+        }
+
+        if (auth != null) {
+            val onRootBack: (() -> Unit)? = if (primary != null) {
+                { scope.launch { context.cancelNewAuth() } }
+            } else {
+                null
+            }
+            Account(auth.id, auth.koinScope, auth.authorizationState, covered = false, onRootBack = onRootBack)
+        }
     }
 }
 
 @OptIn(KoinExperimentalAPI::class, KoinDelicateAPI::class)
 @Composable
 private fun Account(
-    session: AccountSession,
+    id: AccountRecordId,
+    koinScope: Scope,
+    authorizationState: StateFlow<AuthorizationState?>,
     covered: Boolean,
     onRootBack: (() -> Unit)? = null,
 ) {
-    key(session.id) {
-        val roots = remember(session) { session.authorizationState.mapNotNull { it.toRoute() } }
-        val root by roots.collectAsStateWithLifecycle(
-            initialValue = session.authorizationState.value.toRoute(),
-        )
+    key(id) {
+        val roots = remember(authorizationState) { authorizationState.mapNotNull { it.toRoute() } }
+        val root by roots.collectAsStateWithLifecycle(initialValue = authorizationState.value.toRoute())
 
-        UnboundKoinScope(session.koinScope) {
+        UnboundKoinScope(koinScope) {
             CompositionLocalProvider(LocalImageLoader provides koinInject<ImageLoader>()) {
                 Surface(Modifier.fillMaxSize()) {
                     val current = root

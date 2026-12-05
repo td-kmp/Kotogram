@@ -1,10 +1,11 @@
 package com.xbot.kotogram.feature.language.data.di
 
-import com.xbot.kotogram.core.account.AccountScope
-import com.xbot.kotogram.core.account.AccountUpdates
-import com.xbot.kotogram.core.account.AppCoroutineScope
-import com.xbot.kotogram.core.account.AppStorage
-import com.xbot.kotogram.core.account.TdlibOptions
+import com.xbot.kotogram.core.telegram.AppCoroutineScope
+import com.xbot.kotogram.core.telegram.account.AccountScope
+import com.xbot.kotogram.core.telegram.account.AppStorage
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibOptions
+import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.feature.language.data.account.LanguageOptions
 import com.xbot.kotogram.feature.language.data.account.LanguagePackUpdates
 import com.xbot.kotogram.feature.language.data.account.SuggestedLanguagePack
@@ -31,8 +32,10 @@ val languageDataModule = module {
     } bind LanguageRepository::class
     scope(AccountScope) {
         scopedOf(::LanguageOptions) { bind<TdlibOptions>() }
-        scopedOf(::LanguagePackUpdates) { bind<AccountUpdates>() }
-        scopedOf(::SuggestedLanguagePack) { bind<AccountUpdates>() }
+        scopedOf(::LanguagePackUpdates) { bind<ManagedOperation>() }
+    }
+    scope(UnauthorizedAccountScope) {
+        scopedOf(::SuggestedLanguagePack) { bind<ManagedOperation>() }
         scopedOf(::DefaultLanguageSuggestionRepository) { bind<LanguageSuggestionRepository>() }
     }
 }

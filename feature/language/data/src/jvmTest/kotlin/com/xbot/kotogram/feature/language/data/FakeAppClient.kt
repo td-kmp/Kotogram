@@ -3,8 +3,8 @@ package com.xbot.kotogram.feature.language.data
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
-import com.xbot.kotogram.core.account.AppClient
-import io.xbot.tdlib.api.Error
+import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.AppClient
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.GetLanguagePackStrings
 import io.xbot.tdlib.api.LanguagePackInfo
@@ -23,7 +23,7 @@ internal class FakeAppClient(
     var started = CompletableDeferred(Unit)
 
     @Suppress("UNCHECKED_CAST")
-    override suspend fun <R : TdObject> send(function: TdFunction<R>): Either<Error, R> {
+    override suspend fun <R : TdObject> send(function: TdFunction<R>): Either<TelegramError, R> {
         requests += function
         started.await()
         val answer: TdObject? = when (function) {
@@ -31,6 +31,6 @@ internal class FakeAppClient(
             is GetLanguagePackStrings -> packs[function.languagePackId]?.let(::LanguagePackStrings)
             else -> error("Unexpected $function")
         }
-        return answer?.let { (it as R).right() } ?: Error(code = 404, message = "Not Found").left()
+        return answer?.let { (it as R).right() } ?: TelegramError.NotFound.left()
     }
 }

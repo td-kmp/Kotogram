@@ -2,7 +2,7 @@ package com.xbot.kotogram.feature.media.data.repository
 
 import arrow.core.Either
 import arrow.core.raise.either
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.media.domain.model.MediaError
 import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
 import io.xbot.tdlib.api.GetCustomEmojiStickers
@@ -21,8 +21,8 @@ internal class DefaultCustomEmojiRepository(
     override suspend fun stickers(customEmojiIds: Set<Long>): Either<MediaError, Map<Long, Sticker>> = either {
         val missing = mutex.withLock { customEmojiIds - cache.keys }
         missing.chunked(MAX_IDS_PER_REQUEST).forEach { ids ->
-            val stickers = client.sendCatching(GetCustomEmojiStickers(customEmojiIds = ids))
-                .mapLeft { MediaError.Unknown(it.message) }
+            val stickers = client.request(GetCustomEmojiStickers(customEmojiIds = ids))
+                .mapLeft { MediaError.Unknown(it.toString()) }
                 .bind()
             mutex.withLock {
                 stickers.stickers.forEach { sticker ->

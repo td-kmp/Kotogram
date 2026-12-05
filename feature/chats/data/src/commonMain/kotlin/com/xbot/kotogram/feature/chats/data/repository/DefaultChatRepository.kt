@@ -3,8 +3,8 @@ package com.xbot.kotogram.feature.chats.data.repository
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.recover
-import com.xbot.kotogram.core.account.extensions.isNotFound
-import com.xbot.kotogram.core.account.extensions.sendCatching
+import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.feature.chats.data.extensions.archiveSummary
 import com.xbot.kotogram.feature.chats.data.extensions.chatListEntries
 import com.xbot.kotogram.feature.chats.data.extensions.entry
@@ -43,10 +43,10 @@ internal class DefaultChatRepository(
         .map { it.chatListEntries(list) }
 
     override suspend fun loadMore(list: ChatList): Either<ChatError, Boolean> =
-        client.sendCatching(LoadChats(chatList = list, limit = PAGE_SIZE))
+        client.request(LoadChats(chatList = list, limit = PAGE_SIZE))
             .map { true }
             // Workaround: TDLib answers 404 once the whole list is loaded.
-            .recover { error -> if (error.isNotFound) false else raise(error.toChatError()) }
+            .recover { error -> if (error is TelegramError.NotFound) false else raise(error.toChatError()) }
 
     override fun folderTabs(): Flow<List<ChatFolderTab>> = store.state
         .distinctUntilChanged { old, new ->
@@ -65,23 +65,23 @@ internal class DefaultChatRepository(
     override suspend fun loadStories(): Either<ChatError, Unit> = either {
         for (list in [StoryListMain, StoryListArchive]) {
             do {
-                val more = client.sendCatching(LoadActiveStories(storyList = list))
+                val more = client.request(LoadActiveStories(storyList = list))
                     .map { true }
                     // Workaround: TDLib answers 404 once every active story of the list is loaded.
-                    .recover { error -> if (error.isNotFound) false else raise(error.toChatError()) }
+                    .recover { error -> if (error is TelegramError.NotFound) false else raise(error.toChatError()) }
                     .bind()
             } while (more)
         }
     }
 
     override suspend fun loadForumTopics(chatId: Long): Either<ChatError, Unit> =
-        client.sendCatching(GetForumTopics(chatId = chatId, limit = TOPICS_PAGE_SIZE))
+        client.request(GetForumTopics(chatId = chatId, limit = TOPICS_PAGE_SIZE))
             .map { store.putForumTopics(chatId, it) }
             .mapLeft { it.toChatError() }
 
     override fun chat(chatId: Long): Flow<Chat?> = flow {
         // Workaround: a restored back stack can name a chat TDLib hasn't told this instance about yet.
-        if (store.state.value.chats[chatId] == null) client.sendCatching(GetChat(chatId = chatId))
+        if (store.state.value.chats[chatId] == null) client.request(GetChat(chatId = chatId))
         emitAll(
             store.state
                 .map { it.chats[chatId] }

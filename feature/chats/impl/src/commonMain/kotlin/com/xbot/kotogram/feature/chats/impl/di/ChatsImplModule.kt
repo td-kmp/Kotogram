@@ -1,7 +1,6 @@
 package com.xbot.kotogram.feature.chats.impl.di
 
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.xbot.kotogram.core.account.AccountScope
 import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.navigation.ListDetailPanes
@@ -10,6 +9,7 @@ import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.extensions.dropUnlessResumed
 import com.xbot.kotogram.core.navigation.extensions.navigation
 import com.xbot.kotogram.core.navigation.polymorphic
+import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute

@@ -1,7 +1,8 @@
 package com.xbot.kotogram.feature.auth.data.di
 
-import com.xbot.kotogram.core.account.AccountScope
-import com.xbot.kotogram.core.account.AccountUpdates
+import com.xbot.kotogram.core.telegram.AppCoroutineScope
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.feature.auth.data.account.GeneratedPhotos
 import com.xbot.kotogram.feature.auth.data.repository.DefaultAuthRepository
 import com.xbot.kotogram.feature.auth.data.repository.DefaultCountryRepository
@@ -17,9 +18,18 @@ import org.koin.dsl.module
 val authDataModule = module {
     single<LoginFlow> { platformLoginFlow }
     singleOf(::LoginEntry)
-    scope(AccountScope) {
-        scopedOf(::DefaultAuthRepository) { bind<AuthRepository>() }
+    scope(UnauthorizedAccountScope) {
+        scoped<AuthRepository> {
+            DefaultAuthRepository(
+                instance = get(),
+                client = get(),
+                accounts = get(),
+                context = get(),
+                appScope = get(AppCoroutineScope),
+                photos = get(),
+            )
+        }
         scopedOf(::DefaultCountryRepository) { bind<CountryRepository>() }
-        scopedOf(::GeneratedPhotos) { bind<AccountUpdates>() }
+        scopedOf(::GeneratedPhotos) { bind<ManagedOperation>() }
     }
 }

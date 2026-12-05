@@ -35,7 +35,7 @@ kotlin {
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
-        implementation(projects.core.account)
+        implementation(projects.core.telegram.api)
         implementation(projects.feature.settings.api)
         implementation(projects.core.navigation.api)
         implementation(projects.core.designsystem.components)

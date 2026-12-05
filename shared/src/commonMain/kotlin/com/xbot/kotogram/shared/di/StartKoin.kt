@@ -2,8 +2,8 @@ package com.xbot.kotogram.shared.di
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.koin.KermitKoinLogger
-import com.xbot.kotogram.core.account.AccountManager
-import com.xbot.kotogram.core.account.di.accountsModule
+import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.di.telegramImplModule
 import com.xbot.kotogram.feature.auth.data.di.authDataModule
 import com.xbot.kotogram.feature.auth.impl.di.authImplModule
 import com.xbot.kotogram.feature.chats.data.di.chatsDataModule
@@ -22,7 +22,7 @@ fun initKoin(config: KoinConfiguration? = null) {
     val koin = startKoin {
         logger(KermitKoinLogger(Logger.withTag("Koin")))
         modules(
-            accountsModule,
+            telegramImplModule,
             authDataModule,
             authImplModule,
             chatsDataModule,
@@ -35,9 +35,9 @@ fun initKoin(config: KoinConfiguration? = null) {
         )
         includes(config)
     }.koin
-    koin.get<AccountManager>().start()
+    koin.get<SharedAccountContext>().start()
 }
 
 suspend fun closeAccounts() {
-    KoinPlatform.getKoin().get<AccountManager>().closeAll()
+    KoinPlatform.getKoin().get<SharedAccountContext>().closeAll()
 }
