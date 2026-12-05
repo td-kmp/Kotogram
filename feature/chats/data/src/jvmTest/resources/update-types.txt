@@ -54,6 +54,7 @@ updateChatReadOutbox
 updateChatRemovedFromList
 updateChatReplyMarkup
 updateChatRevenueAmount
+updateChatTextCompositionParameters
 updateChatTheme
 updateChatTitle
 updateChatUnreadMentionCount
@@ -129,10 +130,13 @@ updateNewGroupCallPaidReaction
 updateNewGuestQuery
 updateNewInlineCallbackQuery
 updateNewInlineQuery
+updateNewInlineWidgetQuery
 updateNewMessage
 updateNewOauthRequest
 updateNewPreCheckoutQuery
 updateNewShippingQuery
+updateNewWidgetCopyQuery
+updateNewWidgetQuery
 updateNotification
 updateNotificationGroup
 updateOption
@@ -157,6 +161,7 @@ updateSavedNotificationSounds
 updateScopeNotificationSettings
 updateSecretChat
 updateServiceNotification
+updateSpeechRecognitionInFile
 updateSpeechRecognitionTrial
 updateSpeedLimitNotification
 updateStakeDiceState

@@ -8,7 +8,7 @@ android-gradle-plugin = "9.4.1"
 android-desugar-jdk = "2.1.5"
 
 # Kotlin
-kotlin = "2.4.20"
+kotlin = "2.5.0"
 compose-multiplatform = "1.13.0"
 compose-material3 = "1.13.0"
 
@@ -19,7 +19,8 @@ androidx-core-splashscreen = "1.2.0"
 
 # Jetbrains
 kotlinx-coroutines = "1.11.0"
-kotlinx-serialization = "1.11.0"
+intellij-coroutines = "1.11.0-intellij-1"
+kotlinx-serialization = "1.13.0"
 kotlinx-collections-immutable = "0.5.2"
 kotlinx-browser = "0.5.0"
 kotlinx-datetime = "0.8.0"
@@ -35,7 +36,7 @@ androidx-navigation3-runtime = "1.2.0"
 androidx-navigationevent = "1.1.0"
 
 # Libraries
-tdlib = "1.8.69-1.0.0-alpha03"
+tdlib = "1.8.71-1.0.0-alpha04"
 calf = "0.14.0"
 coil = "3.6.3"
 haze = "2.2.0"
@@ -57,6 +58,7 @@ detekt = "2.0.0-alpha.6"
 compose-rules = "0.6.8"
 
 [libraries]
+intellij-coroutines = { group = "org.jetbrains.intellij.deps.kotlinx", name = "kotlinx-coroutines-core-jvm", version.ref = "intellij-coroutines" }
 # Android
 android-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "android-desugar-jdk" }
 

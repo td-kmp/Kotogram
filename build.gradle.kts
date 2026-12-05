@@ -27,7 +27,7 @@ spotless {
     }
 }
 
-// Kotlin 2.4's experimental KEEP features; local type aliases and companion blocks would mark every binary pre-release.
+// Kotlin 2.5's experimental KEEP features; local type aliases and companion blocks would mark every binary pre-release.
 subprojects {
     val kotlinPlugins = listOf(
         "org.jetbrains.kotlin.multiplatform",
@@ -44,6 +44,15 @@ subprojects {
                 "-Xname-based-destructuring=name-mismatch",
                 "-Xreturn-value-checker=check",
             )
+        }
+    }
+    // Workaround: NNA 0.8.0 parses with Kotlin 2.5's compiler, which needs IntelliJ's coroutines fork on that classpath.
+    pluginManager.withPlugin("dev.nucleusframework.nna") {
+        configurations.matching { it.name == "knePsiClasspath" }.configureEach {
+            resolutionStrategy.dependencySubstitution {
+                substitute(module("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"))
+                    .using(module(libs.intellij.coroutines.get().toString()))
+            }
         }
     }
 }
