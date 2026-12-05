@@ -79,6 +79,14 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
+**2026-12-06: `core:telegram`, stage 5 (messages)**, committed
+([research/core-telegram/05-messages.md](research/core-telegram/05-messages.md)):
+- **The developer's decisions:** iOS's history window around an anchor; TDLib's `sendMessage` as it is; text now,
+  media with the files' stage; reading as iOS.
+- **New:** `MessageHistoryRepository` (windows of chats, topics and threads, kept from the updates, chats opened while
+  collected, arrivals read as iOS) and `MessagesRepository` (TDLib's commands, the count of messages being sent).
+- **Next:** stage 6, files: downloads with and without progress, the image loader through Koin, photos.
+
 **2026-12-05, night: `core:telegram`, stage 4 (the store and the chat list)**, committed
 ([research/core-telegram/04-chat-list.md](research/core-telegram/04-chat-list.md)):
 - **The developer's decisions:** the store written anew; iOS's parts (`ChatListRepository`, `ChatFolderRepository`,

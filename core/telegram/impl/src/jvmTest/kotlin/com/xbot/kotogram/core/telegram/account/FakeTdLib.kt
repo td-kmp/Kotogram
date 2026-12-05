@@ -21,22 +21,33 @@ import io.xbot.tdlib.api.CountryInfo
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.DisableProxy
 import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
+import io.xbot.tdlib.api.GetChatHistory
 import io.xbot.tdlib.api.GetCountries
 import io.xbot.tdlib.api.GetForumTopic
+import io.xbot.tdlib.api.GetForumTopicHistory
 import io.xbot.tdlib.api.GetForumTopics
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.GetLanguagePackStrings
 import io.xbot.tdlib.api.GetLocalizationTargetInfo
 import io.xbot.tdlib.api.GetPhoneNumberInfo
 import io.xbot.tdlib.api.GetProxies
+import io.xbot.tdlib.api.InputMessageText
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
 import io.xbot.tdlib.api.LanguagePackStrings
 import io.xbot.tdlib.api.LoadChats
 import io.xbot.tdlib.api.LocalizationTargetInfo
 import io.xbot.tdlib.api.LogOut
+import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageSenderUser
+import io.xbot.tdlib.api.MessageSendingStatePending
+import io.xbot.tdlib.api.MessageText
+import io.xbot.tdlib.api.MessageTopic
+import io.xbot.tdlib.api.MessageTopicForum
+import io.xbot.tdlib.api.Messages
 import io.xbot.tdlib.api.Ok
 import io.xbot.tdlib.api.OptionValueBoolean
 import io.xbot.tdlib.api.OptionValueInteger
@@ -45,6 +56,7 @@ import io.xbot.tdlib.api.PhoneNumberInfo
 import io.xbot.tdlib.api.PingProxy
 import io.xbot.tdlib.api.RemoveProxy
 import io.xbot.tdlib.api.Seconds
+import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SetTdlibParameters
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdJson
@@ -62,6 +74,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 
 internal class FakeTdLib : TdLib {
@@ -88,6 +101,13 @@ internal class FakeTdLib : TdLib {
     val forumTopicPages = ConcurrentHashMap<Long, ArrayDeque<ForumTopics>>()
 
     val forumTopics = ConcurrentHashMap<Pair<Long, Int>, ForumTopic>()
+
+    val chatHistories = ConcurrentHashMap<Long, List<Message>>()
+
+    @Volatile
+    var historyPageLimit = 100
+
+    private val lastLocalMessageId = AtomicLong(LOCAL_MESSAGE_IDS)
 
     fun clientOf(databaseDirectory: String): Int? = databases.entries.firstOrNull { it.value == databaseDirectory }?.key
 
@@ -152,7 +172,52 @@ internal class FakeTdLib : TdLib {
     private fun resultOf(
         clientId: Int,
         function: TdFunction<*>,
-    ): TdObject = localizationResultOf(function) ?: chatListResultOf(function) ?: proxyResultOf(clientId, function)
+    ): TdObject = localizationResultOf(function)
+        ?: chatListResultOf(function)
+        ?: historyResultOf(function)
+        ?: proxyResultOf(clientId, function)
+
+    private fun historyResultOf(function: TdFunction<*>): TdObject? = when (function) {
+        is GetChatHistory -> pageOf(function.chatId, null, function.fromMessageId, function.offset, function.limit)
+
+        is GetForumTopicHistory -> pageOf(
+            chatId = function.chatId,
+            topic = MessageTopicForum(forumTopicId = function.forumTopicId),
+            fromMessageId = function.fromMessageId,
+            offset = function.offset,
+            limit = function.limit,
+        )
+
+        is SendMessage -> Message(
+            id = lastLocalMessageId.incrementAndGet(),
+            chatId = function.chatId,
+            senderId = MessageSenderUser(userId = 1),
+            isOutgoing = true,
+            date = 1,
+            sendingState = MessageSendingStatePending(sendingId = 1),
+            content = MessageText(
+                text = (function.inputMessageContent as? InputMessageText)?.text ?: FormattedText(""),
+            ),
+        )
+
+        else -> null
+    }
+
+    // Adapted from TDLib's getChatHistory: newest first from from_message_id, a negative offset adding newer ones.
+    private fun pageOf(
+        chatId: Long,
+        topic: MessageTopic?,
+        fromMessageId: Long,
+        offset: Int,
+        limit: Int,
+    ): Messages {
+        val history = chatHistories[chatId].orEmpty().filter { topic == null || it.topicId == topic }
+        val from = if (fromMessageId ==
+            0L
+        ) 0 else history.indexOfFirst { it.id <= fromMessageId }.takeIf { it >= 0 } ?: history.size
+        val page = history.drop((from + offset).coerceAtLeast(0)).take(minOf(limit, historyPageLimit))
+        return Messages(totalCount = history.size, messages = page)
+    }
 
     private fun proxyResultOf(
         clientId: Int,
@@ -311,6 +376,7 @@ internal class FakeTdLib : TdLib {
         const val UNREACHABLE = "unreachable.example"
         const val PING = 0.05
         private val NOT_FOUND = Error(404, "Not Found")
+        private const val LOCAL_MESSAGE_IDS = 1L shl 40
     }
 
     data class Pack(
