@@ -10,7 +10,6 @@ import com.xbot.kotogram.core.telegram.account.AccountRepository
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.core.telegram.account.AppStorage
-import com.xbot.kotogram.core.telegram.account.CurrentAuthAccount
 import com.xbot.kotogram.core.telegram.account.DefaultAppClient
 import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.FutureLoginTokens
@@ -65,14 +64,12 @@ internal val accountModule = module {
         )
     }
     singleOf(::UnusedAccountDirectories)
-    single { CurrentAuthAccount(appScope = get(AppCoroutineScope), accountManager = get(), instances = get()) }
     single {
         SharedAccountContext(
             appScope = get(AppCoroutineScope),
             tdLib = get(),
             accountManager = get(),
             instances = get(),
-            currentAuth = get(),
             cleanup = get(),
             unusedDirectories = get(),
         )

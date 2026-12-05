@@ -54,13 +54,15 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - 31 JVM tests in `core:telegram:impl`, green under full CPU load;
   - spotless, detekt, `KoinGraphTest` on real TDLib, iOS, wasm, Android and the desktop compile.
   - Not run on a device.
-- **Web proxies (the carrier, §10), uncommitted:**
+- **Web proxies (the carrier, §10), committed as `65bef57`:**
   - `core:telegram`'s `ManagedWebProxyCarriers` does the TDLib side;
   - `shared` hosts the web views: Android `WebView`, iOS `WKWebView`, desktop Nucleus `composewebview`, each with the
     relay's hardening;
   - on this Mac the desktop carrier went both ways on a real HTTPS page;
   - Android and iOS compile only;
   - a whole connection needs a relay.
+- **The sign-in in progress is back inside `SharedAccountContext`, as on iOS.** A linter never reshapes an entity
+  (`CLAUDE.md`).
 - **Next:** stage 3, localization.
 
 **2026-12-05: chat folders and badges in the navigation**, research only:

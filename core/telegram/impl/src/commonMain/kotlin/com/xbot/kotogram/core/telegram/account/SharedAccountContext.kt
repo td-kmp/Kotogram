@@ -25,12 +25,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramUI's SharedAccountContext.
+@Suppress("TooManyFunctions")
 class SharedAccountContext internal constructor(
     private val appScope: CoroutineScope,
     private val tdLib: TdLib,
     private val accountManager: AccountManager,
     private val instances: TdlibInstances,
-    private val currentAuth: CurrentAuthAccount,
     private val cleanup: ManagedCleanupAccounts,
     private val unusedDirectories: UnusedAccountDirectories,
 ) : AccountRepository {
@@ -56,6 +56,8 @@ class SharedAccountContext internal constructor(
     private var records = AccountRecords()
     private val followed = mutableMapOf<AccountRecordId, Job>()
     private val accounts = mutableMapOf<AccountRecordId, Account>()
+    private var auth: UnauthorizedAccount? = null
+    private var authFollower: Job? = null
 
     fun start() {
         appScope.launch {
@@ -109,9 +111,7 @@ class SharedAccountContext internal constructor(
             accounts.remove(id)
         }
         (running - followed.keys).forEach { id -> followed[id] = follow(id) }
-        currentAuth.update(records) { userId ->
-            mutex.withLock { accounts.values.firstOrNull { it.userId == userId }?.id }
-        }
+        updateAuth(records)
         if (running.isEmpty() && records.currentAuth == null) {
             appScope.launch { accountManager.transaction { if (currentAuth == null) createAuth() } }
         }
@@ -142,7 +142,49 @@ class SharedAccountContext internal constructor(
         val sortOrders = records.records.associate { it.id to it.sortOrder }
         val ordered = accounts.values.sortedBy { sortOrders[it.id] ?: Int.MAX_VALUE }
         val primary = records.currentId?.let(accounts::get) ?: ordered.firstOrNull()
-        active.value = ActiveAccounts(primary, ordered, currentAuth.account)
+        active.value = ActiveAccounts(primary, ordered, auth)
+    }
+
+    private suspend fun updateAuth(records: AccountRecords) {
+        if (auth?.id == records.currentAuth?.id) return
+        val previous = auth
+        authFollower?.cancel()
+        auth = records.currentAuth?.let { openAuth(it.id) }
+        if (previous != null) {
+            if (records.records.any { it.id == previous.id }) {
+                instances.endSignIn(previous.id)
+            } else {
+                appScope.launch { instances.destroy(previous.id) }
+            }
+        }
+    }
+
+    private suspend fun openAuth(id: AccountRecordId): UnauthorizedAccount {
+        val instance = instances.open(id, signIn = true)
+        authFollower = appScope.launch {
+            instance.authorizationState.collect { state ->
+                when {
+                    state.isSignedIn -> authorize(instance)
+                    state.isEnding -> accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
+                }
+            }
+        }
+        return UnauthorizedAccount(instance, checkNotNull(instances.signInScope(id)))
+    }
+
+    private suspend fun authorize(instance: TdlibInstance) {
+        val userId = instance.koinScope.get<SelfUserOptions>().userId.filterNotNull().first()
+        val existing = mutex.withLock { accounts.values.firstOrNull { it.userId == userId }?.id }
+        accountManager.transaction {
+            if (existing == null) {
+                switchToAuthorizedAccount(instance.id)
+            } else {
+                // Adapted from Telegram X: a user already signed in is switched to, and the new session logs out.
+                updateRecord(instance.id) { AccountRecord(instance.id, [AccountRecordAttribute.LoggedOut]) }
+                setCurrentId(existing)
+                removeAuth()
+            }
+        }
     }
 
     private companion object {
