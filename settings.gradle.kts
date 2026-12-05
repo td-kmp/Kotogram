@@ -3,12 +3,6 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     repositories {
-        // Nucleus's decorated-window-tao is a local build of the fork's placedAsOverlay over the release (docs/handoff.md).
-        mavenLocal {
-            mavenContent {
-                includeGroupAndSubgroups("dev.nucleusframework")
-            }
-        }
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
@@ -23,12 +17,6 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
-        // Nucleus's decorated-window-tao is a local build of the fork's placedAsOverlay over the release (docs/handoff.md).
-        mavenLocal {
-            mavenContent {
-                includeGroupAndSubgroups("dev.nucleusframework")
-            }
-        }
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")

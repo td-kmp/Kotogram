@@ -4,6 +4,39 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-04, night: Compose Multiplatform 1.13.0**, uncommitted:
+- **What changed:** CMP and material3 1.13.0, navigation3-ui 1.2.0, Haze 2.2.0 and Nucleus `3.0.0-dev-202611222143` from
+  Maven.
+- **Why it was possible:** Nucleus#671 closed on 2026-11-21. `placedAsOverlay` is upstream as #924, so `mavenLocal` for
+  Nucleus is gone.
+- **`compileSdk` 37.1** (`android-minorsdk`): Compose 1.13's Android AARs require it.
+- **Verified:**
+  - all 70 catalog screenshots are pixel-identical after re-recording;
+  - spotless, detekt and the tests pass, and Android, iOS (metadata and `iosArm64`) and wasm build;
+  - the desktop app opens its QR screen.
+- **Styles on foundation's own API** (`CustomStyle`, `StyleProperty`, `StyleResolver`, `Modifier.styleable(resolver)`,
+  values read in layout and draw), as the developer chose ("как в официальном апи"); the bridge is gone. Moved by
+  2026-12-05: `Switch`, `ScrollIndicator`, `QrCode`, `NetworkImage`, `Avatar`, `IconButton`, `GlassIconButton`,
+  `FastScroller`, `Checkbox` ([research](research/m3-style-api.md#the-other-own-components-2026-12-05)). M3's wrappers
+  and the screens' styles stay on the old scheme until M3 ships its styles.
+- **Slots:** the design system has its own `Text` and `Icon`, coloured in draw from the nearest styled ancestor (the
+  developer's choice; M3's StyleLocals, 4348773, are in review). Slots take nested styles; 1.13.0 breaks them, so our
+  shim resolves them until aosp/4443804 ships ([research](research/m3-style-api.md#nested-styles-are-broken-in-1130)).
+  On it: `ListItem`, the fast scroller's `bubble {}`, the switch's `thumb {}` and `ChatListItem`
+  ([research](research/m3-style-api.md#chatlistitem-2026-12-05)) and the fields
+  ([research](research/m3-style-api.md#the-fields-2026-12-05)): every own component is on it. Material 3's wrappers,
+  `OptionPicker` and the screens' styles keep the old scheme until Material 3 ships its styles.
+- **Destructuring:** the build warns as Kotlin 2.5 does (`-Xname-based-destructuring=name-mismatch`); positional
+  `(a, b)` with other names than the properties' is gone from the code, as ktlint 1.8.0 can't parse `[a, b]`.
+
+**2026-12-04, evening: component APIs stabilised** ([design/components-api.md](design/components-api.md)), uncommitted:
+- **`ChatListItem`** has M3's interactive shape: `onClick` and `selected` + `onClick` overloads, `onLongClick`, slots that
+  provide their style.
+- **`TopBar`** gained `subtitle` and renamed `navigation` to `navigationIcon`.
+- **The ink** is public in `core.designsystem.effect` (`Modifier.invisibleInk`, `addSpoiler`, `spoilers()`).
+- **Next, with the messages screen:** dust as a shared state with keys (`rememberDustState`, `dustHost`, `dustSource`,
+  `dissolve(keys)`), and the ink's reveal state.
+
 **2026-12-04, later: the chat list's mapping made plain, a folder choice fixed** (the developer: "Маппинги в ui модели
 должны быть тупыми и прямыми / И без лишних выкрутасов"):
 - **Pinned first:** `ChatListRowMappingTest` compares 39 TDLib-built entries with

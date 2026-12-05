@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.background
@@ -25,10 +27,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
@@ -54,6 +54,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.platform.windowChrome
 import com.xbot.kotogram.core.designsystem.component.platform.windowDragArea
@@ -62,6 +63,7 @@ import com.xbot.kotogram.core.designsystem.style.ComponentStyle
 import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
 import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.StyleResolver
+import com.xbot.kotogram.core.designsystem.style.laptop
 import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.designsystem.theme.currentPlatform
@@ -76,12 +78,11 @@ val NavigationSuiteType.returnsToStartTab: Boolean
 // Adapted from Material 3's NavigationSuiteScaffoldDefaults.navigationSuiteType, without the posture: a bar where the window is narrow or low, a rail otherwise.
 @Composable
 fun currentNavigationSuiteType(): NavigationSuiteType {
-    val size = LocalWindowInfo.current.containerSize
-    val (width, height) = with(LocalDensity.current) { size.width.toDp() to size.height.toDp() }
+    val size = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
     return when {
         mediaQueryInfo().isLaptop -> NavigationSuiteType.Sidebar
         currentPlatform.isApple -> NavigationSuiteType.TabBar
-        width < CompactWidth || height < CompactHeight -> NavigationSuiteType.Bar
+        size.width < CompactWidth || size.height < CompactHeight -> NavigationSuiteType.Bar
         else -> NavigationSuiteType.Rail
     }
 }
@@ -362,6 +363,7 @@ private fun NavigationSuiteSidebar(
             if (search != null) {
                 SearchField(
                     state = search.query,
+                    textStyle = KotogramTheme.typography.bodyMedium.merge(color = KotogramTheme.colors.onSurface),
                     modifier = Modifier
                         .padding(horizontal = SidebarInset, vertical = SearchMargin)
                         .fillMaxWidth()
@@ -432,10 +434,7 @@ private fun SidebarRow(
 }
 
 private val SidebarSearchFieldStyle = SearchFieldStyle {
-    laptop {
-        height(SearchHeight)
-        textStyle(theme.typography.bodyMedium.merge(color = theme.colors.onSurface))
-    }
+    laptop { containerMinHeight(SearchHeight) }
 }
 
 fun interface NavigationSuiteStyle : ComponentStyle<NavigationSuiteStyleScope> {

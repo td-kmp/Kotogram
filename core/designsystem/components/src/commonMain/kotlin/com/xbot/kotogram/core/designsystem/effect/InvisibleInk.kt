@@ -1,19 +1,23 @@
-package com.xbot.kotogram.core.designsystem.component
+package com.xbot.kotogram.core.designsystem.effect
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
@@ -32,19 +36,26 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+fun Modifier.invisibleInk(
+    color: Color = Color.Unspecified,
+    areas: (() -> List<Rect>)? = null,
+): Modifier = graphicsLayer() then InvisibleInkElement(color, null, areas) then Modifier.graphicsLayer()
+
 internal fun Modifier.invisibleInk(
-    color: Color,
-    areas: () -> List<Rect>,
-): Modifier = graphicsLayer() then InvisibleInkElement(color, areas) then Modifier.graphicsLayer()
+    color: ColorProducer,
+    areas: (() -> List<Rect>)? = null,
+): Modifier = graphicsLayer() then InvisibleInkElement(Color.Unspecified, color, areas) then Modifier.graphicsLayer()
 
 private class InvisibleInkElement(
     private val color: Color,
-    private val areas: () -> List<Rect>,
+    private val producer: ColorProducer?,
+    private val areas: (() -> List<Rect>)?,
 ) : ModifierNodeElement<InvisibleInkNode>() {
-    override fun create() = InvisibleInkNode(color, areas)
+    override fun create() = InvisibleInkNode(color, producer, areas)
 
     override fun update(node: InvisibleInkNode) {
         node.color = color
+        node.producer = producer
         node.areas = areas
     }
 
@@ -53,18 +64,24 @@ private class InvisibleInkElement(
         properties["color"] = color
     }
 
-    override fun equals(other: Any?) = other is InvisibleInkElement && other.color == color && other.areas === areas
+    override fun equals(other: Any?) =
+        other is InvisibleInkElement && other.color == color && other.producer === producer && other.areas === areas
 
-    override fun hashCode() = color.hashCode() * HASH_PRIME + areas.hashCode()
+    override fun hashCode() = (color.hashCode() * HASH_PRIME + producer.hashCode()) * HASH_PRIME + areas.hashCode()
 }
 
 private class InvisibleInkNode(
     var color: Color,
-    var areas: () -> List<Rect>,
+    var producer: ColorProducer?,
+    var areas: (() -> List<Rect>)?,
 ) : Modifier.Node(),
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {
-    private val picture: (Canvas) -> Unit = { canvas -> dust?.draw(canvas, DustTime.seconds, color) }
+    private val picture: (Canvas) -> Unit = { canvas ->
+        val ink = producer?.invoke() ?: color
+        dust?.draw(canvas, DustTime.seconds, ink.takeOrElse { currentValueOf(LocalContentColor) })
+    }
+    private var wholeNode: List<Rect> = []
     private var layer: FrameLayer? = null
     private var dust: Dust? = null
     private var frames: Job? = null
@@ -82,6 +99,7 @@ private class InvisibleInkNode(
 
     override fun ContentDrawScope.draw() {
         drawContent()
+        if (wholeNode.singleOrNull()?.size != size) wholeNode = [Rect(Offset.Zero, size)]
         val layer = layer
         if (layer != null && hasDust(density)) {
             val bleed = ceil(BLEED * density).toInt()
@@ -105,7 +123,7 @@ private class InvisibleInkNode(
     }
 
     private fun hasDust(unit: Float): Boolean {
-        val rects = areas()
+        val rects = areas?.invoke() ?: wholeNode
         if (rects.isEmpty()) return false
         if (dust?.fits(rects, unit) != true) dust = Dust(rects.toList(), unit)
         return true

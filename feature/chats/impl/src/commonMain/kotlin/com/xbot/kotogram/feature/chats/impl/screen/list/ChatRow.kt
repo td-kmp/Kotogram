@@ -28,12 +28,12 @@ import com.xbot.kotogram.core.designsystem.component.Message
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnail
 import com.xbot.kotogram.core.designsystem.component.NetworkImage
 import com.xbot.kotogram.core.designsystem.component.OpenAppButton
-import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
 import com.xbot.kotogram.core.designsystem.component.StoryRing
 import com.xbot.kotogram.core.designsystem.component.Title
 import com.xbot.kotogram.core.designsystem.component.TitleMark
 import com.xbot.kotogram.core.designsystem.component.TopicIcon
 import com.xbot.kotogram.core.designsystem.component.Typing
+import com.xbot.kotogram.core.designsystem.effect.addSpoiler
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chatlist_archivedchats
 import com.xbot.kotogram.core.resources.chatlist_draft
@@ -140,7 +140,7 @@ internal fun ChatRow(
         },
         text = {
             Crossfade(targetState = row.typing != null, animationSpec = tween(TYPING_FADE_MILLIS)) { typing ->
-                RowText(row, typing, tags, inlineContent, customEmoji)
+                RowText(row, typing, tags, inlineContent, customEmoji, onTopicClick = onClick)
             }
         },
         badges = {
@@ -175,6 +175,7 @@ private fun ChatListItemScope.RowText(
     tags: List<FolderTag>,
     inlineContent: Map<String, InlineTextContent>,
     customEmoji: Map<Long, Sticker>,
+    onTopicClick: () -> Unit,
 ) {
     val activity = row.typing
     when {
@@ -229,6 +230,7 @@ private fun ChatListItemScope.RowText(
             },
             tags = tags,
             inlineContent = inlineContent,
+            onTopicClick = onTopicClick,
         )
     }
 }
@@ -286,7 +288,7 @@ private fun AnnotatedString.withHiddenCode(): AnnotatedString {
     val match = CodePattern.find(text) ?: return this
     return buildAnnotatedString {
         append(this@withHiddenCode)
-        addStringAnnotation(SPOILER_ANNOTATION, "", match.range.first, match.range.last + 1)
+        addSpoiler(match.range.first, match.range.last + 1)
     }
 }
 

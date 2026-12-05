@@ -84,6 +84,10 @@ style:
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ButtonDefaults.'
       - value: 'androidx.compose.material3.ListItem'
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ListItem.'
+      - value: 'androidx.compose.material3.Text'
+        reason: 'Use com.xbot.kotogram.core.designsystem.component.Text: it takes its colour from the style around it.'
+      - value: 'androidx.compose.material3.Icon'
+        reason: 'Use com.xbot.kotogram.core.designsystem.component.Icon: it takes its tint from the style around it.'
       - value: 'androidx.compose.material3.ListItemDefaults'
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ListItemDefaults.'
       - value: 'androidx.compose.material.icons.*'
@@ -119,6 +123,7 @@ Compose:
       - LocalMenuOverride
       - LocalNavigationSuite
       - LocalNavigationSuiteOverride
+      - LocalKotogramTheme
       - LocalNavigator
       - LocalNavSharedTransitionScope
       - LocalProgressIndicatorOverride

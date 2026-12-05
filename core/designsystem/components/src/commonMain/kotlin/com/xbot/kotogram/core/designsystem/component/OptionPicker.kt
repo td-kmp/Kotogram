@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.layout.Box
@@ -16,8 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.style.contentColor
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -180,7 +182,7 @@ private fun <T> BottomSheetScope.OptionSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
-            navigation = {
+            navigationIcon = {
                 GlassIconButton(
                     icon = KotogramIcons.Cross,
                     contentDescription = stringResource(Res.string.navigation_close),
@@ -480,11 +482,11 @@ class OptionPickerStyleScope(
     internal fun rowStyle(): ListItemStyle {
         val picker = this
         return ListItemStyle {
-            containerColor(picker.rowColor)
+            background(picker.rowColor)
             dividerColor(picker.dividerColor)
-            headlineColor(picker.headlineColor)
-            supportingColor(picker.supportingColor)
-            trailingColor(picker.trailingColor)
+            headline { contentColor(picker.headlineColor) }
+            supporting { contentColor(picker.supportingColor) }
+            trailing { contentColor(picker.trailingColor) }
         }
     }
 }

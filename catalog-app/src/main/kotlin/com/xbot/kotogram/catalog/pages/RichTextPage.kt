@@ -54,5 +54,5 @@ private fun formatted(
     vararg entities: Pair<String, TextEntityType>,
 ) = FormattedText(
     text = text,
-    entities = entities.map { (part, type) -> TextEntity(text.indexOf(part), part.length, type) },
+    entities = entities.map { TextEntity(text.indexOf(it.first), it.first.length, it.second) },
 )

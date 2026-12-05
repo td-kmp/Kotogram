@@ -63,9 +63,9 @@ class FlowExtTest {
         vararg states: Pair<Long, ConnectionState>,
     ): List<Pair<Long, ConnectionState>> {
         val source = flow {
-            for ((at, state) in states) {
-                delay(at - currentTime)
-                emit(state)
+            for (step in states) {
+                delay(step.first - currentTime)
+                emit(step.second)
             }
         }
         val shown = mutableListOf<Pair<Long, ConnectionState>>()

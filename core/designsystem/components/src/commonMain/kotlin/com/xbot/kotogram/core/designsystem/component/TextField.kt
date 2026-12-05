@@ -1,4 +1,5 @@
 @file:Suppress("TooManyFunctions")
+@file:OptIn(ExperimentalFoundationStyleApi::class)
 
 package com.xbot.kotogram.core.designsystem.component
 
@@ -25,6 +26,27 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.NestedStyleKey
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.StyleState
+import androidx.compose.foundation.style.StyleStateKey
+import androidx.compose.foundation.style.animate
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.contentPadding
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.focused
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.size
+import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.stylePlacement
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleable
+import androidx.compose.foundation.style.toCommonStyle
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,10 +61,11 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +80,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -75,18 +99,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
-import androidx.compose.material3.TextFieldDefaults as MaterialTextFieldDefaults
+import com.xbot.kotogram.core.designsystem.style.StyleResolvers
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleResolvers
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 
 @Composable
 fun TextField(
@@ -116,49 +142,102 @@ fun TextField(
 ) {
     @Suppress("NAME_SHADOWING")
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    TextField(
+        state = state,
+        field = rememberFieldStyle(
+            TextFieldStyle.Adaptive,
+            style,
+            ::TextFieldStyleScopeImpl,
+            enabled,
+            isError,
+            interactionSource,
+        ),
+        texts = rememberTextFieldTexts(),
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        title = title,
+        suggestion = suggestion,
+        placeholder = placeholder,
+        mask = mask,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        prefix = prefix,
+        suffix = suffix,
+        supportingText = supportingText,
+        isError = isError,
+        inputTransformation = inputTransformation,
+        outputTransformation = outputTransformation,
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = lineLimits,
+        onTextLayout = onTextLayout,
+        scrollState = scrollState,
+        interactionSource = interactionSource,
+    )
+}
 
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::TextFieldStyleScope, TextFieldStyle.Adaptive then style)
-    context(style) {
-        val colors = textFieldColors()
-        CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
-            BasicTextField(
-                state = state,
-                modifier = modifier.defaultMinSize(minWidth = style.minWidth),
-                enabled = enabled,
-                readOnly = readOnly,
-                inputTransformation = inputTransformation,
-                textStyle = textStyleWithColor(style.textStyle, colors, enabled, isError, interactionSource),
-                keyboardOptions = keyboardOptions,
-                onKeyboardAction = onKeyboardAction,
-                lineLimits = lineLimits,
-                onTextLayout = onTextLayout,
-                interactionSource = interactionSource,
-                cursorBrush = SolidColor(colors.cursorColor(isError)),
-                outputTransformation = outputTransformation,
-                decorator = TextFieldDecorator { innerTextField ->
-                    TextFieldDecoration(
-                        innerTextField = innerTextField,
-                        isEmpty = state.text.isEmpty(),
-                        enabled = enabled,
-                        isError = isError,
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        title = title,
-                        suggestion = suggestion,
-                        placeholder = placeholder,
-                        mask = mask,
-                        leadingIcon = leadingIcon,
-                        trailingIcon = trailingIcon,
-                        prefix = prefix,
-                        suffix = suffix,
-                        supportingText = supportingText,
-                    )
-                },
-                scrollState = scrollState,
+@Suppress("LongParameterList")
+@Composable
+internal fun TextField(
+    state: TextFieldState,
+    field: FieldStyle,
+    texts: TextFieldTexts,
+    interactionSource: MutableInteractionSource,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    title: @Composable (() -> Unit)? = null,
+    suggestion: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    mask: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    prefix: @Composable (() -> Unit)? = null,
+    suffix: @Composable (() -> Unit)? = null,
+    supportingText: @Composable (() -> Unit)? = null,
+    isError: Boolean = false,
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.Default,
+    onTextLayout: (Density.(getResult: () -> TextLayoutResult?) -> Unit)? = null,
+    scrollState: ScrollState = rememberScrollState(),
+) {
+    BasicTextField(
+        state = state,
+        modifier = modifier.styleResolvers(field.resolvers).stylePlacement(field.resolvers.properties),
+        enabled = enabled,
+        readOnly = readOnly,
+        inputTransformation = inputTransformation,
+        textStyle = inputTextStyle(texts.text, enabled),
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = lineLimits,
+        onTextLayout = onTextLayout,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(cursorColor(isError)),
+        outputTransformation = outputTransformation,
+        decorator = TextFieldDecorator { innerTextField ->
+            TextFieldDecoration(
+                innerTextField = innerTextField,
+                isEmpty = state.text.isEmpty(),
+                field = field,
+                texts = texts,
+                title = title,
+                suggestion = suggestion,
+                placeholder = placeholder,
+                mask = mask,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
             )
-        }
-    }
+        },
+        scrollState = scrollState,
+    )
 }
 
 @Composable
@@ -186,106 +265,120 @@ fun SecureTextField(
 ) {
     @Suppress("NAME_SHADOWING")
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
-
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::TextFieldStyleScope, TextFieldStyle.Adaptive then style)
-    context(style) {
-        val colors = textFieldColors()
-        CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
-            BasicSecureTextField(
-                state = state,
-                modifier = modifier.defaultMinSize(minWidth = style.minWidth),
-                enabled = enabled,
-                inputTransformation = inputTransformation,
-                textStyle = textStyleWithColor(style.textStyle, colors, enabled, isError, interactionSource),
-                keyboardOptions = keyboardOptions,
-                onKeyboardAction = onKeyboardAction,
-                onTextLayout = onTextLayout,
-                interactionSource = interactionSource,
-                cursorBrush = SolidColor(colors.cursorColor(isError)),
-                decorator = TextFieldDecorator { innerTextField ->
-                    TextFieldDecoration(
-                        innerTextField = innerTextField,
-                        isEmpty = state.text.isEmpty(),
-                        enabled = enabled,
-                        isError = isError,
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        title = title,
-                        suggestion = suggestion,
-                        placeholder = placeholder,
-                        mask = null,
-                        leadingIcon = leadingIcon,
-                        trailingIcon = trailingIcon,
-                        prefix = prefix,
-                        suffix = suffix,
-                        supportingText = supportingText,
-                    )
-                },
-                textObfuscationMode = textObfuscationMode,
-                textObfuscationCharacter = textObfuscationCharacter,
+    val field =
+        rememberFieldStyle(
+            TextFieldStyle.Adaptive,
+            style,
+            ::TextFieldStyleScopeImpl,
+            enabled,
+            isError,
+            interactionSource,
+        )
+    val texts = rememberTextFieldTexts()
+    BasicSecureTextField(
+        state = state,
+        modifier = modifier.styleResolvers(field.resolvers).stylePlacement(field.resolvers.properties),
+        enabled = enabled,
+        inputTransformation = inputTransformation,
+        textStyle = inputTextStyle(texts.text, enabled),
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        onTextLayout = onTextLayout,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(cursorColor(isError)),
+        decorator = TextFieldDecorator { innerTextField ->
+            TextFieldDecoration(
+                innerTextField = innerTextField,
+                isEmpty = state.text.isEmpty(),
+                field = field,
+                texts = texts,
+                title = title,
+                suggestion = suggestion,
+                placeholder = placeholder,
+                mask = null,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
             )
-        }
+        },
+        textObfuscationMode = textObfuscationMode,
+        textObfuscationCharacter = textObfuscationCharacter,
+    )
+}
+
+@Immutable
+internal class TextFieldTexts(
+    val text: TextStyle,
+    val placeholder: TextStyle,
+    val title: TextStyle,
+    val suggestion: TextStyle,
+    val supporting: TextStyle,
+)
+
+@Composable
+internal fun rememberTextFieldTexts(): TextFieldTexts {
+    val typography = KotogramTheme.typography
+    val laptop = mediaQueryInfo().isLaptop
+    return remember(typography, laptop) {
+        TextFieldTexts(
+            text = typography.bodyLarge,
+            placeholder = if (laptop) typography.bodyMedium else typography.bodyLarge,
+            title = if (laptop) typography.bodySmall else typography.bodyMedium,
+            suggestion = typography.bodyMedium,
+            supporting = typography.bodyMedium,
+        )
     }
 }
 
-@Composable
-internal fun materialTextFieldColors(
-    focusedIndicatorColor: Color,
-    unfocusedIndicatorColor: Color,
-    disabledIndicatorColor: Color,
-    errorIndicatorColor: Color,
-    labelColor: Color,
-    containerColor: Color = Color.Unspecified,
-): TextFieldColors = MaterialTextFieldDefaults.colors(
-    focusedContainerColor = containerColor,
-    unfocusedContainerColor = containerColor,
-    disabledContainerColor = containerColor,
-    errorContainerColor = containerColor,
-    focusedIndicatorColor = focusedIndicatorColor,
-    unfocusedIndicatorColor = unfocusedIndicatorColor,
-    disabledIndicatorColor = disabledIndicatorColor,
-    errorIndicatorColor = errorIndicatorColor,
-    focusedLabelColor = labelColor,
-    errorLabelColor = labelColor,
-    errorTrailingIconColor = labelColor,
+@Stable
+internal class FieldStyle(
+    val resolvers: StyleResolvers,
+    val state: StyleState,
 )
 
 @Composable
-context(style: TextFieldStyleScope)
-private fun textFieldColors(): TextFieldColors = materialTextFieldColors(
-    focusedIndicatorColor = style.focusedIndicatorColor,
-    unfocusedIndicatorColor = style.unfocusedIndicatorColor,
-    disabledIndicatorColor = style.disabledIndicatorColor,
-    errorIndicatorColor = style.errorIndicatorColor,
-    labelColor = style.labelColor,
-    containerColor = style.containerColor,
-)
-
-@Composable
-private fun textStyleWithColor(
-    textStyle: TextStyle,
-    colors: TextFieldColors,
+internal fun <S : TextFieldStyleScope> rememberFieldStyle(
+    default: CustomStyle<S>,
+    style: CustomStyle<S>,
+    scope: (StyleScope, NestedStyleProviderStyleScope) -> S,
     enabled: Boolean,
     isError: Boolean,
     interactionSource: InteractionSource,
-): TextStyle {
-    val color = textStyle.color.takeOrElse {
-        val focused by interactionSource.collectIsFocusedAsState()
-        colors.textColor(enabled, isError, focused)
+): FieldStyle {
+    // Workaround: the style's node starts listening after the first frame, and a focus requested earlier would be lost.
+    val focused by interactionSource.collectIsFocusedAsState()
+    val state = rememberUpdatedStyleState(null) {
+        it.isEnabled = enabled
+        it.isFocused = focused
+        it[FieldError] = isError
     }
+    val resolvers = rememberStyleResolvers(default, style, scope, state)
+    return remember(resolvers, state) { FieldStyle(resolvers, state) }
+}
+
+// Copied from Material 3's filled text field tokens: the text is OnSurface, and 38% of it when disabled.
+@Composable
+private fun inputTextStyle(
+    textStyle: TextStyle,
+    enabled: Boolean,
+): TextStyle {
+    val onSurface = KotogramTheme.colors.onSurface
+    val color = textStyle.color.takeOrElse { if (enabled) onSurface else onSurface.copy(alpha = DISABLED_ALPHA) }
     return textStyle.merge(TextStyle(color = color))
 }
 
 @Composable
-context(style: TextFieldStyleScope)
+private fun cursorColor(isError: Boolean): Color =
+    if (isError) KotogramTheme.colors.error else KotogramTheme.colors.primary
+
+@Composable
 private fun TextFieldDecoration(
     innerTextField: @Composable () -> Unit,
     isEmpty: Boolean,
-    enabled: Boolean,
-    isError: Boolean,
-    interactionSource: InteractionSource,
-    colors: TextFieldColors,
+    field: FieldStyle,
+    texts: TextFieldTexts,
     title: @Composable (() -> Unit)?,
     suggestion: @Composable (() -> Unit)?,
     placeholder: @Composable (() -> Unit)?,
@@ -296,120 +389,52 @@ private fun TextFieldDecoration(
     suffix: @Composable (() -> Unit)?,
     supportingText: @Composable (() -> Unit)?,
 ) {
-    val focused by interactionSource.collectIsFocusedAsState()
-    val colorSpec = style.colorAnimationSpec
-    val containerColor = animateColorAsState(colors.containerColor(enabled, isError, focused), colorSpec)
-    val indicatorColor = animateColorAsState(colors.indicatorColor(enabled, isError, focused), colorSpec)
-    val titleColor by animateColorAsState(colors.labelColor(enabled, isError, focused), colorSpec)
-    val supportingColor by animateColorAsState(colors.supportingTextColor(enabled, isError, focused), colorSpec)
-    val slotStyle = style.textStyle.copy(color = Color.Unspecified)
-    val layoutDirection = LocalLayoutDirection.current
-    val sidePadding = Modifier.padding(
-        start = style.contentPadding.calculateStartPadding(layoutDirection),
-        end = style.contentPadding.calculateEndPadding(layoutDirection),
-    )
-    val measurePolicy = remember(style) { TextFieldMeasurePolicy(style) }
+    val properties = field.resolvers.properties
+    val state = field.state
+    val slotStyle = texts.text.copy(color = Color.Unspecified)
+    val measurePolicy = remember(properties) { TextFieldMeasurePolicy(properties) }
     Layout(
         content = {
-            Box(
-                Modifier
-                    .layoutId(TextFieldSlot.Container)
-                    .textFieldContainer(
-                        shape = style.shape,
-                        color = containerColor,
-                        indicatorColor = indicatorColor,
-                        indicatorThickness = style.indicatorThickness,
-                    ),
-            )
-            if (title != null) {
-                Box(
-                    Modifier
-                        .layoutId(TextFieldSlot.Title)
-                        .then(sidePadding)
-                        .padding(bottom = style.titleGap),
-                ) {
-                    ProvideContentColorTextStyle(titleColor, style.titleTextStyle, title)
-                }
-            }
+            Box(Modifier.layoutId(TextFieldSlot.Container).fieldContainer(properties))
+            if (title != null) FieldSlot(TitleSlot, state, texts.title, Modifier.layoutId(TextFieldSlot.Title), title)
             if (suggestion != null) {
-                Box(
-                    Modifier
-                        .layoutId(TextFieldSlot.Suggestion)
-                        .then(sidePadding)
-                        .padding(bottom = style.titleGap),
-                ) {
-                    ProvideContentColorTextStyle(titleColor, style.suggestionTextStyle, suggestion)
-                }
+                FieldSlot(
+                    SuggestionSlot,
+                    state,
+                    texts.suggestion,
+                    Modifier.layoutId(TextFieldSlot.Suggestion),
+                    suggestion,
+                )
             }
             if (leadingIcon != null) {
-                Box(
-                    Modifier
-                        .layoutId(TextFieldSlot.Leading)
-                        .padding(start = style.iconInset)
-                        .size(style.iconSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides colors.leadingIconColor(enabled, isError, focused),
-                        content = leadingIcon,
-                    )
-                }
+                FieldSlot(LeadingIconSlot, state, null, Modifier.layoutId(TextFieldSlot.Leading), leadingIcon)
             }
             if (trailingIcon != null) {
-                Box(
-                    Modifier
-                        .layoutId(TextFieldSlot.Trailing)
-                        .padding(end = style.iconInset)
-                        .size(style.iconSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides colors.trailingIconColor(enabled, isError, focused),
-                        content = trailingIcon,
-                    )
-                }
+                FieldSlot(TrailingIconSlot, state, null, Modifier.layoutId(TextFieldSlot.Trailing), trailingIcon)
             }
-            if (prefix != null) {
-                Box(Modifier.layoutId(TextFieldSlot.Prefix).padding(end = style.affixGap)) {
-                    ProvideContentColorTextStyle(colors.prefixColor(enabled, isError, focused), slotStyle, prefix)
-                }
-            }
-            if (suffix != null) {
-                Box(Modifier.layoutId(TextFieldSlot.Suffix).padding(start = style.affixGap)) {
-                    ProvideContentColorTextStyle(colors.suffixColor(enabled, isError, focused), slotStyle, suffix)
-                }
-            }
+            if (prefix != null) FieldSlot(PrefixSlot, state, slotStyle, Modifier.layoutId(TextFieldSlot.Prefix), prefix)
+            if (suffix != null) FieldSlot(SuffixSlot, state, slotStyle, Modifier.layoutId(TextFieldSlot.Suffix), suffix)
             if (placeholder != null && isEmpty) {
-                Box(Modifier.layoutId(TextFieldSlot.Placeholder)) {
-                    ProvideContentColorTextStyle(
-                        colors.placeholderColor(enabled, isError, focused),
-                        style.placeholderTextStyle,
-                        placeholder,
-                    )
-                }
+                FieldSlot(
+                    PlaceholderSlot,
+                    state,
+                    texts.placeholder,
+                    Modifier.layoutId(TextFieldSlot.Placeholder),
+                    placeholder,
+                )
             }
-            if (mask != null) {
-                Box(Modifier.layoutId(TextFieldSlot.Mask)) {
-                    ProvideContentColorTextStyle(colors.placeholderColor(enabled, isError, focused), slotStyle, mask)
-                }
-            }
+            if (mask != null) FieldSlot(MaskSlot, state, slotStyle, Modifier.layoutId(TextFieldSlot.Mask), mask)
             Box(Modifier.layoutId(TextFieldSlot.Text), propagateMinConstraints = true) {
                 innerTextField()
             }
             Box(Modifier.layoutId(TextFieldSlot.Supporting)) {
                 AnimatedContent(
                     targetState = supportingText,
-                    transitionSpec = {
-                        fadeIn(style.supportingFadeSpec) togetherWith fadeOut(style.supportingFadeSpec)
-                    },
+                    transitionSpec = { fadeIn(SupportingFadeSpec) togetherWith fadeOut(SupportingFadeSpec) },
                     contentKey = { it != null },
                     label = "SupportingText",
                 ) { text ->
-                    if (text != null) {
-                        Box(sidePadding.padding(top = style.supportingGap)) {
-                            ProvideContentColorTextStyle(supportingColor, style.supportingTextStyle, text)
-                        }
-                    }
+                    if (text != null) FieldSlot(SupportingSlot, state, texts.supporting, Modifier, text)
                 }
             }
         },
@@ -418,36 +443,38 @@ private fun TextFieldDecoration(
 }
 
 @Composable
-private fun ProvideContentColorTextStyle(
-    contentColor: Color,
-    textStyle: TextStyle,
+private fun FieldSlot(
+    key: NestedStyleKey,
+    state: StyleState,
+    textStyle: TextStyle?,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(
-        LocalContentColor provides contentColor,
-        LocalTextStyle provides LocalTextStyle.current.merge(textStyle),
-        content = content,
-    )
+    val resolver = rememberNestedStyleResolver(key, state)
+    Box(
+        modifier.styleable(resolver),
+        contentAlignment = if (textStyle ==
+            null
+        ) Alignment.Center else Alignment.TopStart,
+    ) {
+        if (textStyle == null) content() else ProvideTextStyle(textStyle, content)
+    }
 }
 
-internal fun Modifier.textFieldContainer(
-    shape: Shape,
-    color: State<Color>,
-    indicatorColor: State<Color>,
-    indicatorThickness: Dp,
-): Modifier = drawWithCache {
+internal fun Modifier.fieldContainer(style: StyleResolver): Modifier = drawWithCache {
+    val shape = style.resolve { FieldContainerShape.value }
+    val thickness = style.resolve { FieldIndicatorThickness.value }.toPx()
     val outline = shape.createOutline(size, layoutDirection, this)
-    val thickness = indicatorThickness.toPx()
     val indicatorOutline = shape.createOutline(
         Size(size.width - thickness, size.height - thickness),
         layoutDirection,
         this,
     )
     onDrawWithContent {
-        drawOutline(outline, color.value)
+        drawOutline(outline, style.resolve { FieldContainerColor.value })
         drawContent()
         translate(thickness / 2, thickness / 2) {
-            drawOutline(indicatorOutline, indicatorColor.value, style = Stroke(thickness))
+            drawOutline(indicatorOutline, style.resolve { FieldIndicatorColor.value }, style = Stroke(thickness))
         }
     }
 }
@@ -467,18 +494,20 @@ private enum class TextFieldSlot {
 }
 
 private class TextFieldMeasurePolicy(
-    private val style: TextFieldStyleScope,
+    private val style: StyleResolver,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val contentPadding = style.contentPadding
+        val contentPadding = style.resolve { FieldPadding.value }
+        val minHeight = style.resolve { ContainerMinHeight.value }
+        val iconGap = style.resolve { IconGap.value }
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val leading = measurables.measure(TextFieldSlot.Leading, loose)
         val trailing = measurables.measure(TextFieldSlot.Trailing, loose)
-        val start = if (leading == null) contentPadding.calculateStartPadding(layoutDirection) else style.iconGap
-        val end = if (trailing == null) contentPadding.calculateEndPadding(layoutDirection) else style.iconGap
+        val start = if (leading == null) contentPadding.calculateStartPadding(layoutDirection) else iconGap
+        val end = if (trailing == null) contentPadding.calculateEndPadding(layoutDirection) else iconGap
         val top = contentPadding.calculateTopPadding().roundToPx()
         val vertical = top + contentPadding.calculateBottomPadding().roundToPx()
         var occupied = leading.widthOrZero + trailing.widthOrZero + start.roundToPx() + end.roundToPx()
@@ -495,7 +524,7 @@ private class TextFieldMeasurePolicy(
             maxOf(text.height, placeholder.heightOrZero, mask.heightOrZero, prefix.heightOrZero, suffix.heightOrZero)
         val width = constraints.constrainWidth(occupied + maxOf(text.width, placeholder.widthOrZero, mask.widthOrZero))
         val height = maxOf(
-            style.minHeight.roundToPx(),
+            minHeight.roundToPx(),
             contentHeight + vertical,
             leading.heightOrZero,
             trailing.heightOrZero,
@@ -575,236 +604,169 @@ private fun TextFieldPreview() {
 private fun TextFieldLaptopPreview() = TextFieldPreview()
 
 @Suppress("MagicNumber")
-fun interface TextFieldStyle : ComponentStyle<TextFieldStyleScope> {
+fun interface TextFieldStyle : CustomStyle<TextFieldStyleScope> {
     companion object : TextFieldStyle {
         override fun TextFieldStyleScope.applyStyle() {}
 
         val Default = TextFieldStyle {
+            val colors = theme.colors
+            val spacing = theme.spacing
+            val disabled = colors.onSurface.copy(alpha = DISABLED_ALPHA)
             minWidth(280.dp)
-            minHeight(50.dp)
-            shape(theme.shapes.medium)
-            containerColor(theme.colors.surfaceContainerHighest)
-            contentPadding(PaddingValues(horizontal = 16.dp, vertical = 12.dp))
-            textStyle(theme.typography.bodyLarge)
-            placeholderTextStyle(theme.typography.bodyLarge)
-            titleTextStyle(theme.typography.bodyMedium)
-            suggestionTextStyle(theme.typography.bodyMedium)
-            supportingTextStyle(theme.typography.bodyMedium)
-            titleGap(theme.spacing.extraSmall)
-            supportingGap(theme.spacing.small)
-            iconSize(32.dp)
-            iconInset(8.dp)
+            containerMinHeight(50.dp)
+            containerShape(theme.shapes.medium)
+            containerColor(colors.surfaceContainerHighest)
+            fieldPadding(PaddingValues(horizontal = 16.dp, vertical = 12.dp))
             iconGap(4.dp)
-            affixGap(6.dp)
             indicatorThickness(2.dp)
-            focusedIndicatorColor(theme.colors.primary)
-            unfocusedIndicatorColor(Color.Transparent)
-            disabledIndicatorColor(Color.Transparent)
-            errorIndicatorColor(theme.colors.error)
-            labelColor(theme.colors.onSurfaceVariant)
-            colorAnimationSpec(tween(150))
-            supportingFadeSpec(tween(200))
+            animate(ColorSpec) {
+                indicatorColor(Color.Transparent)
+                focused { indicatorColor(colors.primary) }
+                state(FieldError) { indicatorColor(colors.error) }
+                disabled { indicatorColor(Color.Transparent) }
+            }
+            title {
+                contentPadding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = spacing.extraSmall)
+                animate(ColorSpec) {
+                    contentColor(colors.onSurfaceVariant)
+                    disabled { contentColor(disabled) }
+                }
+            }
+            suggestion {
+                contentPadding(start = 16.dp, top = 0.dp, end = 16.dp, bottom = spacing.extraSmall)
+                animate(ColorSpec) {
+                    contentColor(colors.onSurfaceVariant)
+                    disabled { contentColor(disabled) }
+                }
+            }
+            supporting {
+                contentPadding(start = 16.dp, top = spacing.small, end = 16.dp, bottom = 0.dp)
+                animate(ColorSpec) {
+                    contentColor(colors.onSurfaceVariant)
+                    state(FieldError) { contentColor(colors.error) }
+                    disabled { contentColor(disabled) }
+                }
+            }
+            leadingIcon {
+                externalPaddingStart(8.dp)
+                size(32.dp)
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
+            trailingIcon {
+                externalPaddingEnd(8.dp)
+                size(32.dp)
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
+            prefix {
+                contentPaddingEnd(6.dp)
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
+            suffix {
+                contentPaddingStart(6.dp)
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
+            placeholder {
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
+            mask {
+                contentColor(colors.onSurfaceVariant)
+                disabled { contentColor(disabled) }
+            }
         }
 
         val Adaptive = Default then TextFieldStyle {
             laptop {
-                minHeight(40.dp)
-                contentPadding(PaddingValues(theme.spacing.small))
-                placeholderTextStyle(theme.typography.bodyMedium)
-                titleTextStyle(theme.typography.bodySmall)
-                iconSize(28.dp)
-                iconInset(6.dp)
-                affixGap(4.dp)
-                focusedIndicatorColor(Color.Transparent)
-                errorIndicatorColor(Color.Transparent)
+                val small = theme.spacing.small
+                containerMinHeight(40.dp)
+                fieldPadding(PaddingValues(small))
+                animate(ColorSpec) {
+                    focused { indicatorColor(Color.Transparent) }
+                    state(FieldError) { indicatorColor(Color.Transparent) }
+                }
+                title { contentPadding(start = small, top = 0.dp, end = small, bottom = theme.spacing.extraSmall) }
+                suggestion { contentPadding(start = small, top = 0.dp, end = small, bottom = theme.spacing.extraSmall) }
+                supporting { contentPadding(start = small, top = small, end = small, bottom = 0.dp) }
+                leadingIcon {
+                    externalPaddingStart(6.dp)
+                    size(28.dp)
+                }
+                trailingIcon {
+                    externalPaddingEnd(6.dp)
+                    size(28.dp)
+                }
+                prefix { contentPaddingEnd(4.dp) }
+                suffix { contentPaddingStart(4.dp) }
             }
         }
     }
 }
 
-infix fun TextFieldStyle.then(other: TextFieldStyle): TextFieldStyle = when {
-    other === TextFieldStyle -> this
-
-    this === TextFieldStyle -> other
-
-    else -> TextFieldStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
-}
-
 @Suppress("TooManyFunctions")
-class TextFieldStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<TextFieldStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+interface TextFieldStyleScope :
+    StyleScope,
+    NestedStyleProviderStyleScope {
+    fun containerMinHeight(value: Dp) = ContainerMinHeight.provide(value)
 
-    var minWidth: Dp = Dp.Unspecified
-        private set
+    fun containerShape(value: Shape) = FieldContainerShape.provide(value)
 
-    var minHeight: Dp = Dp.Unspecified
-        private set
+    fun containerColor(value: Color) = FieldContainerColor.provide(value)
 
-    var shape: Shape = RectangleShape
-        private set
+    fun fieldPadding(value: PaddingValues) = FieldPadding.provide(value)
 
-    var containerColor: Color = Color.Unspecified
-        private set
+    fun iconGap(value: Dp) = IconGap.provide(value)
 
-    var contentPadding: PaddingValues = PaddingValues()
-        private set
+    fun indicatorThickness(value: Dp) = FieldIndicatorThickness.provide(value)
 
-    var textStyle: TextStyle = TextStyle.Default
-        private set
+    fun indicatorColor(value: Color) = FieldIndicatorColor.provide(value)
 
-    var placeholderTextStyle: TextStyle = TextStyle.Default
-        private set
+    fun title(style: Style) = provideNestedStyle(TitleSlot, style.toCommonStyle())
 
-    var titleTextStyle: TextStyle = TextStyle.Default
-        private set
+    fun suggestion(style: Style) = provideNestedStyle(SuggestionSlot, style.toCommonStyle())
 
-    var suggestionTextStyle: TextStyle = TextStyle.Default
-        private set
+    fun supporting(style: Style) = provideNestedStyle(SupportingSlot, style.toCommonStyle())
 
-    var supportingTextStyle: TextStyle = TextStyle.Default
-        private set
+    fun leadingIcon(style: Style) = provideNestedStyle(LeadingIconSlot, style.toCommonStyle())
 
-    var titleGap: Dp = Dp.Unspecified
-        private set
+    fun trailingIcon(style: Style) = provideNestedStyle(TrailingIconSlot, style.toCommonStyle())
 
-    var supportingGap: Dp = Dp.Unspecified
-        private set
+    fun prefix(style: Style) = provideNestedStyle(PrefixSlot, style.toCommonStyle())
 
-    var iconSize: Dp = Dp.Unspecified
-        private set
+    fun suffix(style: Style) = provideNestedStyle(SuffixSlot, style.toCommonStyle())
 
-    var iconInset: Dp = Dp.Unspecified
-        private set
+    fun placeholder(style: Style) = provideNestedStyle(PlaceholderSlot, style.toCommonStyle())
 
-    var iconGap: Dp = Dp.Unspecified
-        private set
-
-    var affixGap: Dp = Dp.Unspecified
-        private set
-
-    var indicatorThickness: Dp = Dp.Unspecified
-        private set
-
-    var focusedIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var unfocusedIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var disabledIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var errorIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var labelColor: Color = Color.Unspecified
-        private set
-
-    var colorAnimationSpec: AnimationSpec<Color> = snap()
-        private set
-
-    var supportingFadeSpec: FiniteAnimationSpec<Float> = snap()
-        private set
-
-    fun minWidth(width: Dp) {
-        minWidth = width
-    }
-
-    fun minHeight(height: Dp) {
-        minHeight = height
-    }
-
-    fun shape(shape: Shape) {
-        this.shape = shape
-    }
-
-    fun containerColor(color: Color) {
-        containerColor = color
-    }
-
-    fun contentPadding(padding: PaddingValues) {
-        contentPadding = padding
-    }
-
-    fun textStyle(style: TextStyle) {
-        textStyle = style
-    }
-
-    fun placeholderTextStyle(style: TextStyle) {
-        placeholderTextStyle = style
-    }
-
-    fun titleTextStyle(style: TextStyle) {
-        titleTextStyle = style
-    }
-
-    fun suggestionTextStyle(style: TextStyle) {
-        suggestionTextStyle = style
-    }
-
-    fun supportingTextStyle(style: TextStyle) {
-        supportingTextStyle = style
-    }
-
-    fun titleGap(gap: Dp) {
-        titleGap = gap
-    }
-
-    fun supportingGap(gap: Dp) {
-        supportingGap = gap
-    }
-
-    fun iconSize(size: Dp) {
-        iconSize = size
-    }
-
-    fun iconInset(inset: Dp) {
-        iconInset = inset
-    }
-
-    fun iconGap(gap: Dp) {
-        iconGap = gap
-    }
-
-    fun affixGap(gap: Dp) {
-        affixGap = gap
-    }
-
-    fun indicatorThickness(thickness: Dp) {
-        indicatorThickness = thickness
-    }
-
-    fun focusedIndicatorColor(color: Color) {
-        focusedIndicatorColor = color
-    }
-
-    fun unfocusedIndicatorColor(color: Color) {
-        unfocusedIndicatorColor = color
-    }
-
-    fun disabledIndicatorColor(color: Color) {
-        disabledIndicatorColor = color
-    }
-
-    fun errorIndicatorColor(color: Color) {
-        errorIndicatorColor = color
-    }
-
-    fun labelColor(color: Color) {
-        labelColor = color
-    }
-
-    fun colorAnimationSpec(spec: AnimationSpec<Color>) {
-        colorAnimationSpec = spec
-    }
-
-    fun supportingFadeSpec(spec: FiniteAnimationSpec<Float>) {
-        supportingFadeSpec = spec
-    }
+    fun mask(style: Style) = provideNestedStyle(MaskSlot, style.toCommonStyle())
 }
+
+internal class TextFieldStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    TextFieldStyleScope
+
+internal val FieldError = StyleStateKey(false)
+private val TitleSlot = NestedStyleKey("TextField.Title")
+private val SuggestionSlot = NestedStyleKey("TextField.Suggestion")
+private val SupportingSlot = NestedStyleKey("TextField.Supporting")
+private val LeadingIconSlot = NestedStyleKey("TextField.LeadingIcon")
+private val TrailingIconSlot = NestedStyleKey("TextField.TrailingIcon")
+private val PrefixSlot = NestedStyleKey("TextField.Prefix")
+private val SuffixSlot = NestedStyleKey("TextField.Suffix")
+private val PlaceholderSlot = NestedStyleKey("TextField.Placeholder")
+private val MaskSlot = NestedStyleKey("TextField.Mask")
+private val ContainerMinHeight = stylePropertyOf("TextField.ContainerMinHeight", ::lerp) { 0.dp }
+internal val FieldContainerShape = stylePropertyOf<Shape>("TextField.ContainerShape") { RectangleShape }
+internal val FieldContainerColor = stylePropertyOf("TextField.ContainerColor", ::lerp) { Color.Unspecified }
+private val FieldPadding = stylePropertyOf<PaddingValues>("TextField.FieldPadding") { PaddingValues() }
+private val IconGap = stylePropertyOf("TextField.IconGap", ::lerp) { 0.dp }
+internal val FieldIndicatorThickness = stylePropertyOf("TextField.IndicatorThickness", ::lerp) { 0.dp }
+internal val FieldIndicatorColor = stylePropertyOf("TextField.IndicatorColor", ::lerp) { Color.Unspecified }
+private val ColorSpec = tween<Float>(durationMillis = 150)
+private val SupportingFadeSpec = tween<Float>(durationMillis = 200)
+private const val DISABLED_ALPHA = 0.38f

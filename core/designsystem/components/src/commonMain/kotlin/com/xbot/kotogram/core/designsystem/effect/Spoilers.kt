@@ -1,4 +1,4 @@
-package com.xbot.kotogram.core.designsystem.component
+package com.xbot.kotogram.core.designsystem.effect
 
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -7,14 +7,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 
-internal typealias Spoiler = AnnotatedString.Range<String>
+fun AnnotatedString.Builder.addSpoiler(
+    start: Int,
+    end: Int,
+) {
+    addStringAnnotation(SPOILER_TAG, "", start, end)
+}
 
-internal fun AnnotatedString.spoilers(): List<Spoiler> = getStringAnnotations(SPOILER_ANNOTATION, 0, length)
+fun AnnotatedString.spoilers(): List<TextRange> =
+    getStringAnnotations(SPOILER_TAG, 0, length).map { TextRange(it.start, it.end) }
 
 internal fun AnnotatedString.hiding(
-    spoilers: List<Spoiler>,
+    spoilers: List<TextRange>,
     slots: Set<String>,
 ): AnnotatedString {
     if (spoilers.isEmpty()) return this
@@ -33,14 +40,14 @@ internal fun AnnotatedString.hiding(
     }
 }
 
-internal fun Map<String, InlineTextContent>.withHiddenSlots(spoilers: List<Spoiler>): Map<String, InlineTextContent> =
+internal fun Map<String, InlineTextContent>.withHiddenSlots(spoilers: List<TextRange>): Map<String, InlineTextContent> =
     if (spoilers.isEmpty()) {
         this
     } else {
-        this + entries.associate { (slot, content) -> hiddenSlot(slot) to InlineTextContent(content.placeholder) {} }
+        this + entries.associate { hiddenSlot(it.key) to InlineTextContent(it.value.placeholder) {} }
     }
 
-internal fun AnnotatedString.withoutSpoilers(spoilers: List<Spoiler>): String = buildString {
+internal fun AnnotatedString.withoutSpoilers(spoilers: List<TextRange>): String = buildString {
     var cursor = 0
     spoilers.sortedBy { it.start }.forEach { spoiler ->
         if (spoiler.start > cursor) append(text, cursor, spoiler.start)
@@ -55,7 +62,7 @@ internal class SpoilerAreas {
 
     fun update(
         layout: TextLayoutResult,
-        spoilers: List<Spoiler>,
+        spoilers: List<TextRange>,
         offset: Int,
         ink: SpoilerInk,
     ) {
@@ -113,3 +120,5 @@ private fun TextLayoutResult.addWords(
 private fun hiddenSlot(slot: String) = "$HIDDEN_SLOT$slot"
 
 private const val HIDDEN_SLOT = "chat-list-item:hidden:"
+
+private const val SPOILER_TAG = "com.xbot.kotogram.spoiler"

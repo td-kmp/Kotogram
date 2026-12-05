@@ -13,15 +13,14 @@ import com.xbot.kotogram.core.resources.stringResource
 @Composable
 internal fun Int.shortTimerString(): String {
     val seconds = this
-    val (resource, value) = when {
-        seconds >= MONTH -> Res.string.messagetimer_shortmonths to seconds / MONTH
-        seconds >= WEEK -> Res.string.messagetimer_shortweeks to seconds / WEEK
-        seconds >= DAY -> Res.string.messagetimer_shortdays to seconds / DAY
-        seconds >= HOUR -> Res.string.messagetimer_shorthours to seconds / HOUR
-        seconds >= MINUTE -> Res.string.messagetimer_shortminutes to seconds / MINUTE
-        else -> Res.string.messagetimer_shortseconds to seconds
+    return when {
+        seconds >= MONTH -> stringResource(Res.string.messagetimer_shortmonths, (seconds / MONTH).toString())
+        seconds >= WEEK -> stringResource(Res.string.messagetimer_shortweeks, (seconds / WEEK).toString())
+        seconds >= DAY -> stringResource(Res.string.messagetimer_shortdays, (seconds / DAY).toString())
+        seconds >= HOUR -> stringResource(Res.string.messagetimer_shorthours, (seconds / HOUR).toString())
+        seconds >= MINUTE -> stringResource(Res.string.messagetimer_shortminutes, (seconds / MINUTE).toString())
+        else -> stringResource(Res.string.messagetimer_shortseconds, seconds.toString())
     }
-    return stringResource(resource, value.toString())
 }
 
 private const val MINUTE = 60

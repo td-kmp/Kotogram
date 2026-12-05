@@ -28,7 +28,7 @@ private const val BUNDLED_LANGUAGE = "en"
 
 private val ruleLists = Array(cldrPluralRuleLists.size) { index ->
     lazy {
-        val rules = cldrPluralRuleLists[index].map { (category, rule) -> PluralRule(category, rule) }
+        val rules = cldrPluralRuleLists[index].map { PluralRule(it.first, it.second) }
         PluralRuleList(rules.toTypedArray())
     }
 }

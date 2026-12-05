@@ -35,8 +35,8 @@ internal fun qrCodeSpec(
         QrErrorCorrectionLevel.MediumHigh to QrErrorCorrection.Q,
         QrErrorCorrectionLevel.High to QrErrorCorrection.H,
     ]
-    return levels.firstNotNullOfOrNull { (level, correction) ->
-        QrCodeSpec(level, QrEncoder(correction).encode(data).width).takeIf { it.modules == gridModules }
+    return levels.firstNotNullOfOrNull { candidate ->
+        QrCodeSpec(candidate.first, QrEncoder(candidate.second).encode(data).width).takeIf { it.modules == gridModules }
     } ?: QrCodeSpec(QrErrorCorrectionLevel.Medium, QrEncoder(QrErrorCorrection.M).encode(data).width)
 }
 

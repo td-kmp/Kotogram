@@ -10,11 +10,14 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.LaptopSearchFieldHeight
+import com.xbot.kotogram.core.designsystem.component.SearchFieldHeight
 import com.xbot.kotogram.core.designsystem.component.SearchFieldOverride
 import com.xbot.kotogram.core.designsystem.component.SearchFieldOverrideScope
 import com.xbot.kotogram.core.designsystem.extensions.appleWeight
 import com.xbot.kotogram.core.designsystem.extensions.isDark
 import com.xbot.kotogram.core.designsystem.extensions.toUIColor
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
 import platform.UIKit.UIFont
 
 internal object GlassSearchFieldOverride : SearchFieldOverride {
@@ -23,18 +26,18 @@ internal object GlassSearchFieldOverride : SearchFieldOverride {
         val currentState by rememberUpdatedState(state)
         val searchView = remember { GlassSearchView { currentState.setTextAndPlaceCursorAtEnd(it) } }
         val text = state.text.toString()
-        val textStyle = style.textStyle
+        val colors = KotogramTheme.colors
         val fontSize = with(LocalDensity.current) { textStyle.fontSize.toDp().value.toDouble() }
         val font = UIFont.systemFontOfSize(fontSize, textStyle.fontWeight.appleWeight())
         val textColor = textStyle.color.toUIColor()
-        val placeholderColor = style.placeholderColor.toUIColor()
-        val iconColor = style.iconColor.toUIColor()
-        val tintColor = style.cursorColor.toUIColor()
+        val placeholderColor = colors.onSurfaceVariant.toUIColor()
+        val iconColor = colors.onSurface.toUIColor()
+        val tintColor = colors.primary.toUIColor()
         val dark = KotogramTheme.colors.surface.isDark()
         OverlayView(
             factory = { searchView.root },
             modifier = modifier
-                .height(style.height)
+                .height(if (mediaQueryInfo().isLaptop) LaptopSearchFieldHeight else SearchFieldHeight)
                 .onFocusChanged { searchView.setFocused(it.isFocused) }
                 .focusTarget(),
             update = { view ->

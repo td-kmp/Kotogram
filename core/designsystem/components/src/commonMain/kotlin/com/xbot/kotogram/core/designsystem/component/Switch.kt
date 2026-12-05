@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
@@ -5,8 +7,6 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,10 +15,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.NestedStyleKey
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.border
+import androidx.compose.foundation.style.checked
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.pressed
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.size
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
+import androidx.compose.foundation.style.toCommonStyle
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -29,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -39,15 +56,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleable
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,9 +77,8 @@ fun Switch(
     enabled: Boolean = true,
     style: SwitchStyle = SwitchStyle,
 ) {
-    val switchStyle = rememberStyle(::SwitchStyleScope, SwitchStyle.Adaptive then style)
     with(LocalSwitchOverride.current) {
-        SwitchOverrideScope(checked, onCheckedChange, modifier, enabled, switchStyle).Switch()
+        SwitchOverrideScope(checked, onCheckedChange, modifier, enabled, style).Switch()
     }
 }
 
@@ -74,14 +92,21 @@ internal class SwitchOverrideScope(
     val onCheckedChange: ((Boolean) -> Unit)?,
     val modifier: Modifier,
     val enabled: Boolean,
-    val style: SwitchStyleScope,
+    val style: SwitchStyle,
 )
 
-// Copied from Compose Material 3's Switch.kt (Apache-2.0), with the style's sizes and colours in place of its tokens.
+// Copied from Compose Material 3's Switch.kt (Apache-2.0), with a style resolved by foundation in place of its tokens.
 internal object DefaultSwitchOverride : SwitchOverride {
     @Composable
     override fun SwitchOverrideScope.Switch() {
         val interactionSource = remember { MutableInteractionSource() }
+        val state = rememberUpdatedStyleState(interactionSource) {
+            it.isChecked = checked
+            it.isEnabled = enabled
+        }
+        val resolvers = rememberStyleResolvers(SwitchStyle.Adaptive, style, ::SwitchStyleScopeImpl, state)
+        val thumb = rememberNestedStyleResolver(ThumbStyleKey, state)
+        val stateLayerSize = if (mediaQueryInfo().isLaptop) LaptopStateLayerSize else StateLayerSize
         val toggle = onCheckedChange?.let { onChange ->
             Modifier
                 .minimumInteractiveComponentSize()
@@ -94,37 +119,19 @@ internal object DefaultSwitchOverride : SwitchOverride {
                     onValueChange = onChange,
                 )
         } ?: Modifier
-        val trackColor = when {
-            !enabled && checked -> style.disabledCheckedTrackColor
-            !enabled -> style.disabledUncheckedTrackColor
-            checked -> style.checkedTrackColor
-            else -> style.uncheckedTrackColor
-        }
-        val borderColor = when {
-            checked -> Color.Transparent
-            enabled -> style.uncheckedBorderColor
-            else -> style.disabledUncheckedBorderColor
-        }
-        val thumbColor = when {
-            !enabled && checked -> style.disabledCheckedThumbColor
-            !enabled -> style.disabledUncheckedThumbColor
-            checked -> style.checkedThumbColor
-            else -> style.uncheckedThumbColor
-        }
         Box(
             modifier
                 .then(toggle)
                 .wrapContentSize(Alignment.Center)
-                .requiredSize(style.trackWidth, style.trackHeight)
-                .border(style.borderWidth, borderColor, CircleShape)
-                .background(trackColor, CircleShape),
+                .styleable(resolvers),
         ) {
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .then(ThumbElement(interactionSource, checked, style))
-                    .indication(interactionSource, ripple(bounded = false, radius = style.stateLayerSize / 2))
-                    .background(thumbColor, CircleShape),
+                    .then(ThumbElement(interactionSource, checked, resolvers.properties))
+                    .indication(interactionSource, ripple(bounded = false, radius = stateLayerSize / 2))
+                    .styleResolver(thumb)
+                    .styleAppearance(thumb),
             )
         }
     }
@@ -133,15 +140,15 @@ internal object DefaultSwitchOverride : SwitchOverride {
 private data class ThumbElement(
     val interactionSource: InteractionSource,
     val checked: Boolean,
-    val style: SwitchStyleScope,
+    val resolver: StyleResolver,
 ) : ModifierNodeElement<ThumbNode>() {
-    override fun create() = ThumbNode(interactionSource, checked, style)
+    override fun create() = ThumbNode(interactionSource, checked, resolver)
 
     override fun update(node: ThumbNode) {
         node.interactionSource = interactionSource
-        if (node.checked != checked || node.style !== style) node.invalidateMeasurement()
+        if (node.checked != checked || node.resolver !== resolver) node.invalidateMeasurement()
         node.checked = checked
-        node.style = style
+        node.resolver = resolver
         node.update()
     }
 }
@@ -149,7 +156,7 @@ private data class ThumbElement(
 private class ThumbNode(
     var interactionSource: InteractionSource,
     var checked: Boolean,
-    var style: SwitchStyleScope,
+    var resolver: StyleResolver,
 ) : Modifier.Node(),
     LayoutModifierNode {
     override val shouldAutoInvalidate: Boolean get() = false
@@ -190,23 +197,29 @@ private class ThumbNode(
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
-        val size = when {
-            isPressed -> style.pressedThumbSize
-            checked -> style.checkedThumbSize
-            else -> style.uncheckedThumbSize
-        }.toPx()
+        var thumbSize = 0.dp
+        var checkedThumbSize = 0.dp
+        var outlineWidth = 0.dp
+        resolver.resolve {
+            thumbSize = ThumbSize.value
+            checkedThumbSize = CheckedThumbSize.value
+            outlineWidth = TrackOutlineWidth.value
+        }
+        val trackWidth = constraints.maxWidth.toDp()
+        val trackHeight = constraints.maxHeight.toDp()
+        val size = thumbSize.toPx()
         val actualSize = (sizeAnim?.value ?: size).toInt()
         val placeable = measurable.measure(Constraints.fixed(actualSize, actualSize))
-        val minBound = ((style.trackHeight - size.toDp()) / 2f).toPx()
-        val thumbPadding = (style.trackHeight - style.checkedThumbSize) / 2
-        val maxBound = (style.trackWidth - style.checkedThumbSize - thumbPadding).toPx()
+        val minBound = ((trackHeight - size.toDp()) / 2f).toPx()
+        val thumbPadding = (trackHeight - checkedThumbSize) / 2
+        val maxBound = (trackWidth - checkedThumbSize - thumbPadding).toPx()
         val offset = when {
-            isPressed && checked -> maxBound - style.borderWidth.toPx()
-            isPressed && !checked -> style.borderWidth.toPx()
+            isPressed && checked -> maxBound - outlineWidth.toPx()
+            isPressed && !checked -> outlineWidth.toPx()
             checked -> maxBound
             else -> minBound
         }
-        val spec = if (isPressed) snap() else style.animationSpec
+        val spec = if (isPressed) snap() else ThumbAnimationSpec
         if (sizeAnim?.targetValue != size) {
             coroutineScope.launch { sizeAnim?.animateTo(size, spec) }
         }
@@ -249,189 +262,79 @@ private fun SwitchPreview() {
 private fun SwitchLaptopPreview() = SwitchPreview()
 
 @Suppress("MagicNumber")
-fun interface SwitchStyle : ComponentStyle<SwitchStyleScope> {
+fun interface SwitchStyle : CustomStyle<SwitchStyleScope> {
     companion object : SwitchStyle {
         override fun SwitchStyleScope.applyStyle() {}
 
         val Default = SwitchStyle {
             val colors = theme.colors
-            trackWidth(52.dp)
-            trackHeight(32.dp)
-            uncheckedThumbSize(16.dp)
+            size(52.dp, 32.dp)
+            shape(CircleShape)
+            background(colors.surfaceContainerHighest)
+            border(2.dp, colors.outline)
+            trackOutlineWidth(2.dp)
+            thumbSize(16.dp)
             checkedThumbSize(24.dp)
-            pressedThumbSize(28.dp)
-            stateLayerSize(40.dp)
-            borderWidth(2.dp)
-            checkedTrackColor(colors.primary)
-            checkedThumbColor(colors.onPrimary)
-            uncheckedTrackColor(colors.surfaceContainerHighest)
-            uncheckedThumbColor(colors.outline)
-            uncheckedBorderColor(colors.outline)
-            disabledCheckedTrackColor(colors.onSurface.copy(alpha = 0.12f).compositeOver(colors.surface))
-            disabledCheckedThumbColor(colors.surface)
-            disabledUncheckedTrackColor(
-                colors.surfaceContainerHighest.copy(alpha = 0.12f).compositeOver(colors.surface),
-            )
-            disabledUncheckedThumbColor(colors.onSurface.copy(alpha = 0.38f).compositeOver(colors.surface))
-            disabledUncheckedBorderColor(colors.onSurface.copy(alpha = 0.12f).compositeOver(colors.surface))
-            animationSpec(spring(dampingRatio = 0.9f, stiffness = 1400f))
+            thumb {
+                shape(CircleShape)
+                background(colors.outline)
+            }
+            checked {
+                background(colors.primary)
+                borderColor(Color.Transparent)
+                thumbSize(24.dp)
+                thumb { background(colors.onPrimary) }
+            }
+            pressed { thumbSize(28.dp) }
+            disabled {
+                background(colors.surfaceContainerHighest.copy(alpha = 0.12f).compositeOver(colors.surface))
+                borderColor(colors.onSurface.copy(alpha = 0.12f).compositeOver(colors.surface))
+                thumb { background(colors.onSurface.copy(alpha = 0.38f).compositeOver(colors.surface)) }
+                checked {
+                    background(colors.onSurface.copy(alpha = 0.12f).compositeOver(colors.surface))
+                    borderColor(Color.Transparent)
+                    thumb { background(colors.surface) }
+                }
+            }
         }
 
         val Adaptive = Default then SwitchStyle {
             laptop {
-                trackWidth(34.dp)
-                trackHeight(20.dp)
-                uncheckedThumbSize(10.dp)
-                checkedThumbSize(16.dp)
-                pressedThumbSize(17.dp)
-                stateLayerSize(28.dp)
+                size(34.dp, 20.dp)
                 borderWidth(1.5.dp)
+                trackOutlineWidth(1.5.dp)
+                thumbSize(10.dp)
+                checkedThumbSize(16.dp)
+                checked { thumbSize(16.dp) }
+                pressed { thumbSize(17.dp) }
             }
         }
     }
 }
 
-infix fun SwitchStyle.then(other: SwitchStyle): SwitchStyle = when {
-    other === SwitchStyle -> this
+interface SwitchStyleScope :
+    StyleScope,
+    NestedStyleProviderStyleScope {
+    fun thumbSize(value: Dp) = ThumbSize.provide(value)
 
-    this === SwitchStyle -> other
+    fun checkedThumbSize(value: Dp) = CheckedThumbSize.provide(value)
 
-    else -> SwitchStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
+    fun trackOutlineWidth(value: Dp) = TrackOutlineWidth.provide(value)
+
+    fun thumb(style: Style) = provideNestedStyle(ThumbStyleKey, style.toCommonStyle())
 }
 
-@Suppress("TooManyFunctions")
-class SwitchStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<SwitchStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class SwitchStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    SwitchStyleScope
 
-    var trackWidth: Dp = Dp.Unspecified
-        private set
-
-    var trackHeight: Dp = Dp.Unspecified
-        private set
-
-    var uncheckedThumbSize: Dp = Dp.Unspecified
-        private set
-
-    var checkedThumbSize: Dp = Dp.Unspecified
-        private set
-
-    var pressedThumbSize: Dp = Dp.Unspecified
-        private set
-
-    var stateLayerSize: Dp = Dp.Unspecified
-        private set
-
-    var borderWidth: Dp = Dp.Unspecified
-        private set
-
-    var checkedTrackColor: Color = Color.Unspecified
-        private set
-
-    var checkedThumbColor: Color = Color.Unspecified
-        private set
-
-    var uncheckedTrackColor: Color = Color.Unspecified
-        private set
-
-    var uncheckedThumbColor: Color = Color.Unspecified
-        private set
-
-    var uncheckedBorderColor: Color = Color.Unspecified
-        private set
-
-    var disabledCheckedTrackColor: Color = Color.Unspecified
-        private set
-
-    var disabledCheckedThumbColor: Color = Color.Unspecified
-        private set
-
-    var disabledUncheckedTrackColor: Color = Color.Unspecified
-        private set
-
-    var disabledUncheckedThumbColor: Color = Color.Unspecified
-        private set
-
-    var disabledUncheckedBorderColor: Color = Color.Unspecified
-        private set
-
-    var animationSpec: AnimationSpec<Float> = snap()
-        private set
-
-    fun trackWidth(width: Dp) {
-        trackWidth = width
-    }
-
-    fun trackHeight(height: Dp) {
-        trackHeight = height
-    }
-
-    fun uncheckedThumbSize(size: Dp) {
-        uncheckedThumbSize = size
-    }
-
-    fun checkedThumbSize(size: Dp) {
-        checkedThumbSize = size
-    }
-
-    fun pressedThumbSize(size: Dp) {
-        pressedThumbSize = size
-    }
-
-    fun stateLayerSize(size: Dp) {
-        stateLayerSize = size
-    }
-
-    fun borderWidth(width: Dp) {
-        borderWidth = width
-    }
-
-    fun checkedTrackColor(color: Color) {
-        checkedTrackColor = color
-    }
-
-    fun checkedThumbColor(color: Color) {
-        checkedThumbColor = color
-    }
-
-    fun uncheckedTrackColor(color: Color) {
-        uncheckedTrackColor = color
-    }
-
-    fun uncheckedThumbColor(color: Color) {
-        uncheckedThumbColor = color
-    }
-
-    fun uncheckedBorderColor(color: Color) {
-        uncheckedBorderColor = color
-    }
-
-    fun disabledCheckedTrackColor(color: Color) {
-        disabledCheckedTrackColor = color
-    }
-
-    fun disabledCheckedThumbColor(color: Color) {
-        disabledCheckedThumbColor = color
-    }
-
-    fun disabledUncheckedTrackColor(color: Color) {
-        disabledUncheckedTrackColor = color
-    }
-
-    fun disabledUncheckedThumbColor(color: Color) {
-        disabledUncheckedThumbColor = color
-    }
-
-    fun disabledUncheckedBorderColor(color: Color) {
-        disabledUncheckedBorderColor = color
-    }
-
-    fun animationSpec(spec: AnimationSpec<Float>) {
-        animationSpec = spec
-    }
-}
+private val ThumbSize = stylePropertyOf("Switch.ThumbSize", ::lerp) { 0.dp }
+private val CheckedThumbSize = stylePropertyOf("Switch.CheckedThumbSize", ::lerp) { 0.dp }
+private val TrackOutlineWidth = stylePropertyOf("Switch.TrackOutlineWidth", ::lerp) { 0.dp }
+private val ThumbStyleKey = NestedStyleKey("Switch.Thumb")
+private val StateLayerSize = 40.dp
+private val LaptopStateLayerSize = 28.dp
+private val ThumbAnimationSpec: AnimationSpec<Float> = spring(dampingRatio = 0.9f, stiffness = 1400f)

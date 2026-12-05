@@ -1,6 +1,5 @@
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +12,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.xbot.kotogram.catalog.Catalog
 import com.xbot.kotogram.core.designsystem.component.ProvidePlatformComponents
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.window.KotogramWindow
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.window.material.MaterialTitleBar

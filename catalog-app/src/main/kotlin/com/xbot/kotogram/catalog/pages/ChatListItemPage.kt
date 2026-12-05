@@ -36,13 +36,13 @@ import com.xbot.kotogram.core.designsystem.component.MessageStatus
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnail
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnailType
 import com.xbot.kotogram.core.designsystem.component.OpenAppButton
-import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
 import com.xbot.kotogram.core.designsystem.component.StoryRing
 import com.xbot.kotogram.core.designsystem.component.Title
 import com.xbot.kotogram.core.designsystem.component.TitleMark
 import com.xbot.kotogram.core.designsystem.component.TopicIcon
 import com.xbot.kotogram.core.designsystem.component.Typing
 import com.xbot.kotogram.core.designsystem.component.TypingAction
+import com.xbot.kotogram.core.designsystem.effect.addSpoiler
 
 internal val ChatListItemPage = CatalogPage(
     id = "chat-list-item",
@@ -359,6 +359,28 @@ internal val ChatListItemPage = CatalogPage(
                 SampleChat("Ivy Chen", "Sat", "Thanks!", colorIndex = 6, pinned = true)
             }
         },
+        CatalogExample("Selected, beside the open chat") {
+            Column {
+                ChatListItem(
+                    selected = true,
+                    onClick = {},
+                    avatar = { SampleAvatar("GH", colorIndex = 3) },
+                    title = { Title("Grace Hopper") },
+                    date = { Date("11:42") },
+                    text = { Message(AnnotatedString("Let me check the compiler first")) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ChatListItem(
+                    selected = false,
+                    onClick = {},
+                    avatar = { SampleAvatar("HF", colorIndex = 4) },
+                    title = { Title("Henry Ford") },
+                    date = { Date("Sun") },
+                    text = { Message(AnnotatedString("Call me when you are free")) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
         CatalogExample("Archive and bots") {
             Column {
                 ArchiveChat(hidden = false)
@@ -460,7 +482,7 @@ private fun spoiler(parts: Pair<String, String>): AnnotatedString = buildAnnotat
     append(' ')
     val start = length
     append(parts.second)
-    addStringAnnotation(SPOILER_ANNOTATION, "", start, length)
+    addSpoiler(start, length)
 }
 
 @Composable

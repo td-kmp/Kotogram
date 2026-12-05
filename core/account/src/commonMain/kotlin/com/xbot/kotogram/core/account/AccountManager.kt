@@ -201,11 +201,11 @@ class AccountManager(
         coroutineScope {
             var sent = emptyMap<String, OptionValue>()
             combine(owners.map { it.options }) { it.reduce(Map<String, OptionValue>::plus) }.collect { options ->
-                options.filter { (name, value) -> sent[name] != value }.forEach { (name, value) ->
+                options.filter { sent[it.key] != it.value }.forEach { option ->
                     // Workaround: awaiting hangs, TDLib answers after setTdlibParameters; send keeps the order.
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        client.sendCatching(SetOption(name = name, value = value)).onLeft {
-                            logger.e { "Option $name wasn't set: ${it.message}" }
+                        client.sendCatching(SetOption(name = option.key, value = option.value)).onLeft {
+                            logger.e { "Option ${option.key} wasn't set: ${it.message}" }
                         }
                     }
                 }
@@ -333,11 +333,9 @@ class AccountManager(
     }
 
     private suspend fun withoutUnfinishedSignIns(loaded: AccountRegistry): AccountRegistry {
-        val (kept, unfinished) = loaded.accounts.partition {
-            it.userId != null || it.id == loaded.active
-        }
+        val unfinished = loaded.accounts.filter { it.userId == null && it.id != loaded.active }
         unfinished.forEach { deleteData(it.id) }
-        return loaded.copy(accounts = kept)
+        return loaded.copy(accounts = loaded.accounts - unfinished.toSet())
     }
 
     private suspend fun deleteData(id: AccountId) {

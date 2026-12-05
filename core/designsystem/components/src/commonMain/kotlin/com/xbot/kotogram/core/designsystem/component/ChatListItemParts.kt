@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.AnimatedContent
@@ -27,8 +29,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.MutableStyleState
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.styleGraphicsLayer
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,14 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.extensions.shown
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
 import kotlin.math.roundToInt
 
 @Composable
@@ -64,7 +73,7 @@ fun ChatListItemScope.Date(
             enter = fadeIn(tween(STATUS_FADE_MILLIS)),
             exit = fadeOut(tween(STATUS_FADE_MILLIS)),
         ) {
-            statuses.shown?.let { MessageStatusIcon(status = it, modifier = Modifier.size(style.statusIconSize)) }
+            statuses.shown?.let { MessageStatusIcon(status = it, modifier = Modifier.size(sizes.statusIconSize)) }
         }
         if (status != null) Spacer(Modifier.width(StatusGap))
         Text(text, style = texts.date, maxLines = 1, modifier = Modifier.alignByBaseline())
@@ -87,16 +96,14 @@ fun ChatListItemScope.Badges(
     val counts = updateTransition(unreadCount)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         markers.AnimatedVisibility(visible = { it != null }, enter = popIn(bounce = true), exit = popOut()) {
-            markers.shown?.let { Icon(it.icon, null, Modifier.size(BadgeHeight), tint = it.color) }
+            markers.shown?.let { Icon(it.icon, null, tint = it.color, modifier = Modifier.size(BadgeHeight)) }
         }
-        if (marker != null && unreadCount != null) Spacer(Modifier.width(style.badgeGap))
+        if (marker != null && unreadCount != null) Spacer(Modifier.width(sizes.badgeGap))
         counts.AnimatedVisibility(visible = { it != null }, enter = popIn(bounce = !muted), exit = popOut()) {
-            val color = if (muted) style.mutedBadgeColor else style.badgeColor
-            val content = if (muted) style.mutedBadgeContentColor else style.badgeContentColor
-            CountBadge(counts.shown.orEmpty(), color, content, bounce = !muted)
+            CountBadge(counts.shown.orEmpty(), muted, bounce = !muted)
         }
         if (pinned && marker == null && unreadCount == null) {
-            Icon(KotogramIcons.PinFilled, null, Modifier.size(PinnedIconSize), tint = style.iconColor)
+            Icon(KotogramIcons.PinFilled, null, tint = iconColor, modifier = Modifier.size(PinnedIconSize))
         }
     }
 }
@@ -108,21 +115,21 @@ private fun ChatListItemScope.badgeMarker(
     muted: Boolean,
     archived: Boolean,
 ): BadgeMarker? = when {
-    mention -> BadgeMarker(KotogramIcons.MentionBadge, if (archived) style.mutedBadgeColor else style.badgeColor)
+    mention -> BadgeMarker(KotogramIcons.MentionBadge, if (archived) mutedBadgeColor else badgeColor)
 
     reaction -> BadgeMarker(
         KotogramIcons.ReactionBadge,
-        if (muted) style.mutedBadgeColor else style.reactionBadgeColor,
+        if (muted) mutedBadgeColor else reactionBadgeColor,
     )
 
-    pollVotes -> BadgeMarker(KotogramIcons.PollVotesBadge, if (muted) style.mutedBadgeColor else style.badgeColor)
+    pollVotes -> BadgeMarker(KotogramIcons.PollVotesBadge, if (muted) mutedBadgeColor else badgeColor)
 
     else -> null
 }
 
 private data class BadgeMarker(
     val icon: ImageVector,
-    val color: Color,
+    val color: ColorProducer,
 )
 
 private fun popIn(bounce: Boolean): EnterTransition = scaleIn(
@@ -144,25 +151,33 @@ fun ChatListItemScope.OpenAppButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val resolver = rememberNestedStyleResolver(OpenAppKey, remember { MutableStyleState(null) })
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(style.openAppColor)
-            .clickable(onClick = onClick)
+            .styleResolver(resolver)
+            .styleGraphicsLayer(resolver)
+            .styleAppearance(resolver)
+            .clickable(
+                interactionSource = null,
+                indication = KotogramTheme.indication,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(horizontal = OpenAppPaddingX, vertical = OpenAppPaddingY),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = style.openAppTextStyle.merge(color = style.openAppContentColor), maxLines = 1)
+        Text(text, style = texts.openApp, maxLines = 1)
     }
 }
 
 @Composable
 private fun ChatListItemScope.CountBadge(
     text: String,
-    color: Color,
-    contentColor: Color,
+    muted: Boolean,
     bounce: Boolean,
 ) {
+    val state = rememberUpdatedStyleState(null) { it[MutedCountBadge] = muted }
+    val resolver = rememberNestedStyleResolver(CountBadgeKey, state)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val width = remember(text, texts, density) {
@@ -189,7 +204,8 @@ private fun ChatListItemScope.CountBadge(
                 scaleY = pulse.value
             }
             .size(animatedWidth, BadgeHeight)
-            .background(color, CircleShape),
+            .styleResolver(resolver)
+            .styleAppearance(resolver),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -202,7 +218,7 @@ private fun ChatListItemScope.CountBadge(
             },
         ) { value ->
             if (value.isNotEmpty()) {
-                Text(text = value, style = texts.badge.merge(color = contentColor), maxLines = 1)
+                Text(text = value, style = texts.badge, maxLines = 1)
             }
         }
     }

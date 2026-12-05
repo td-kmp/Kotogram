@@ -1,7 +1,8 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
@@ -12,11 +13,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.checked
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.size
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -29,6 +39,7 @@ import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -42,9 +53,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
@@ -54,12 +67,11 @@ import com.xbot.kotogram.core.designsystem.extensions.dot
 import com.xbot.kotogram.core.designsystem.extensions.lineTo
 import com.xbot.kotogram.core.designsystem.extensions.moveTo
 import com.xbot.kotogram.core.designsystem.extensions.normalized
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolver
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 import com.xbot.kotogram.core.designsystem.theme.currentPlatform
 
 @Composable
@@ -70,9 +82,8 @@ fun Checkbox(
     enabled: Boolean = true,
     style: CheckboxStyle = CheckboxStyle,
 ) {
-    val checkboxStyle = rememberStyle(::CheckboxStyleScope, CheckboxStyle.Adaptive then style)
     with(LocalCheckboxOverride.current) {
-        CheckboxOverrideScope(checked, onCheckedChange, modifier, enabled, checkboxStyle).Checkbox()
+        CheckboxOverrideScope(checked, onCheckedChange, modifier, enabled, style).Checkbox()
     }
 }
 
@@ -86,7 +97,7 @@ internal class CheckboxOverrideScope(
     val onCheckedChange: ((Boolean) -> Unit)?,
     val modifier: Modifier,
     val enabled: Boolean,
-    val style: CheckboxStyleScope,
+    val style: CheckboxStyle,
 )
 
 // Adapted from Material Components for Android's checkbox drawables (mtrl_checkbox_button_*, Apache-2.0).
@@ -94,22 +105,21 @@ internal object DefaultCheckboxOverride : CheckboxOverride {
     @Composable
     override fun CheckboxOverrideScope.Checkbox() {
         val transition = updateTransition(checked)
-        val motion = transition.animateCheckbox(style)
+        val motion = transition.animateCheckbox()
         val holdsCheckedColor = transition.currentState || transition.targetState
-        val boxColor = when {
-            enabled && holdsCheckedColor -> style.checkedColor
-            enabled -> style.borderColor
-            holdsCheckedColor -> style.disabledCheckedColor
-            else -> style.disabledUncheckedColor
+        val state = rememberUpdatedStyleState(null) {
+            it.isChecked = holdsCheckedColor
+            it.isEnabled = enabled
         }
-        val checkmarkColor = if (enabled) style.checkmarkColor else style.disabledCheckmarkColor
+        val resolver = rememberStyleResolver(CheckboxStyle.Adaptive, style, ::CheckboxStyleScopeImpl, state)
+        val stateLayerSize = if (mediaQueryInfo().isLaptop) LaptopStateLayerSize else StateLayerSize
         val toggle = onCheckedChange?.let { onChange ->
             Modifier
                 .minimumInteractiveComponentSize()
                 .toggleable(
                     value = checked,
                     interactionSource = null,
-                    indication = ripple(bounded = false, radius = style.stateLayerSize / 2),
+                    indication = ripple(bounded = false, radius = stateLayerSize / 2),
                     enabled = enabled,
                     role = Role.Checkbox,
                     onValueChange = onChange,
@@ -119,8 +129,8 @@ internal object DefaultCheckboxOverride : CheckboxOverride {
             modifier
                 .then(toggle)
                 .wrapContentSize(Alignment.Center)
-                .requiredSize(style.size)
-                .drawCheckbox(style, motion, checked, boxColor, checkmarkColor),
+                .styleable(resolver)
+                .drawCheckbox(resolver, motion, checked),
         )
     }
 }
@@ -133,29 +143,28 @@ private class CheckboxMotion(
 )
 
 @Composable
-private fun Transition<Boolean>.animateCheckbox(style: CheckboxStyleScope) = CheckboxMotion(
-    zoom = animateFloat({ if (targetState) style.enterSpec else style.exitSpec }) {
-        if (it) 1f else style.collapsedScale
-    },
-    boxAlpha = animateFloat({ style.fadeSpec }) { if (it) 1f else 0f },
-    checkAlpha = animateFloat({ if (targetState) snap() else style.fadeSpec }) { if (it) 1f else 0f },
-    checkTrim = animateFloat({ if (targetState) style.enterSpec else snap() }) { if (it) 1f else 0f },
+private fun Transition<Boolean>.animateCheckbox() = CheckboxMotion(
+    zoom = animateFloat({ if (targetState) EnterSpec else ExitSpec }) { if (it) 1f else COLLAPSED_SCALE },
+    boxAlpha = animateFloat({ FadeSpec }) { if (it) 1f else 0f },
+    checkAlpha = animateFloat({ if (targetState) snap() else FadeSpec }) { if (it) 1f else 0f },
+    checkTrim = animateFloat({ if (targetState) EnterSpec else snap() }) { if (it) 1f else 0f },
 )
 
 private fun Modifier.drawCheckbox(
-    style: CheckboxStyleScope,
+    resolver: StyleResolver,
     motion: CheckboxMotion,
     checked: Boolean,
-    boxColor: Color,
-    checkmarkColor: Color,
 ): Modifier = drawWithCache {
-    val box = Path().apply { addOutline(style.shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+    val shape = resolver.resolve { BoxShape.value }
+    val box = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
     // Hack: clipped to the shape, a stroke of twice the border is the shape's inset ring.
-    val ring = Stroke(style.borderWidth.toPx() * 2)
-    val check = PathMeasure().apply { setPath(checkmarkOutline(style), false) }
+    val ring = Stroke(resolver.resolve { BoxBorderWidth.value }.toPx() * 2)
+    val check = PathMeasure().apply { setPath(checkmarkOutline(resolver), false) }
     val drawn = Path()
     val layer = Paint()
     onDrawBehind {
+        val boxColor = resolver.resolve { BoxColor.value }
+        val checkmarkColor = resolver.resolve { CheckmarkColor.value }
         drawTinted(boxColor, layer) { color ->
             if (ring.width > 0f) clipPath(box) { drawPath(box, color, style = ring) }
             scale(motion.zoom.value) { drawPath(box, color, alpha = motion.boxAlpha.value) }
@@ -191,11 +200,14 @@ private inline fun DrawScope.drawTinted(
 }
 
 // Hack: the outline starts at the check's inner corner, as the view's path does, so trimming it draws the check in.
-private fun CacheDrawScope.checkmarkOutline(style: CheckboxStyleScope): Path {
-    val start = Offset(size.width * style.checkStart.x, size.height * style.checkStart.y)
-    val corner = Offset(size.width * style.checkCorner.x, size.height * style.checkCorner.y)
-    val end = Offset(size.width * style.checkEnd.x, size.height * style.checkEnd.y)
-    val half = style.checkWidth.toPx() / 2
+private fun CacheDrawScope.checkmarkOutline(resolver: StyleResolver): Path {
+    val checkStart = resolver.resolve { CheckStart.value }
+    val checkCorner = resolver.resolve { CheckCorner.value }
+    val checkEnd = resolver.resolve { CheckEnd.value }
+    val start = Offset(size.width * checkStart.x, size.height * checkStart.y)
+    val corner = Offset(size.width * checkCorner.x, size.height * checkCorner.y)
+    val end = Offset(size.width * checkEnd.x, size.height * checkEnd.y)
+    val half = resolver.resolve { CheckWidth.value }.toPx() / 2
     val toCorner = (corner - start).normalized()
     val toEnd = (end - corner).normalized()
     val turn = if (toCorner cross toEnd < 0f) 1f else -1f
@@ -203,7 +215,7 @@ private fun CacheDrawScope.checkmarkOutline(style: CheckboxStyleScope): Path {
     val inner2 = Offset(toEnd.y, -toEnd.x) * turn
     val miter = (inner1 + inner2) * (half / (1f + (inner1 dot inner2)))
     val bend = Offset(inner1 dot inner2, inner1 cross inner2).degrees()
-    val round = style.checkCap == StrokeCap.Round
+    val round = resolver.resolve { CheckCap.value } == StrokeCap.Round
     return Path().apply {
         moveTo(corner + miter)
         lineTo(start + inner1 * half)
@@ -248,16 +260,15 @@ private val EmphasizedDecelerate = CubicBezierEasing(0.1f, 0.7f, 0.1f, 1f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.2f)
 
 @Suppress("MagicNumber")
-fun interface CheckboxStyle : ComponentStyle<CheckboxStyleScope> {
+fun interface CheckboxStyle : CustomStyle<CheckboxStyleScope> {
     companion object : CheckboxStyle {
         override fun CheckboxStyleScope.applyStyle() {}
 
         val Default = CheckboxStyle {
             val apple = currentPlatform.isApple
             size(if (apple) 22.dp else 18.dp)
-            stateLayerSize(40.dp)
-            shape(if (apple) CircleShape else RoundedCornerShape(2.dp))
-            borderWidth(if (apple) 1.5.dp else 2.dp)
+            boxShape(if (apple) CircleShape else RoundedCornerShape(2.dp))
+            boxBorderWidth(if (apple) 1.5.dp else 2.dp)
             checkWidth(if (apple) 1.8.dp else 2.dp)
             checkCap(if (apple) StrokeCap.Round else StrokeCap.Butt)
             if (apple) {
@@ -265,176 +276,68 @@ fun interface CheckboxStyle : ComponentStyle<CheckboxStyleScope> {
             } else {
                 checkmark(Offset(3.7f / 18, 9.3f / 18), Offset(7f / 18, 12.6f / 18), Offset(14.3f / 18, 5.3f / 18))
             }
-            checkedColor(theme.colors.primary)
+            boxColor(theme.colors.onSurfaceVariant)
             checkmarkColor(theme.colors.onPrimary)
-            borderColor(theme.colors.onSurfaceVariant)
-            disabledCheckedColor(theme.colors.onSurface.copy(alpha = 0.38f))
-            disabledUncheckedColor(theme.colors.onSurfaceVariant.copy(alpha = 0.38f))
-            disabledCheckmarkColor(theme.colors.surface)
-            collapsedScale(0.6f)
-            enterSpec(tween(350, easing = EmphasizedDecelerate))
-            exitSpec(tween(150, easing = EmphasizedAccelerate))
-            fadeSpec(tween(50, easing = LinearEasing))
+            checked { boxColor(theme.colors.primary) }
+            disabled {
+                boxColor(theme.colors.onSurfaceVariant.copy(alpha = 0.38f))
+                checkmarkColor(theme.colors.surface)
+                checked { boxColor(theme.colors.onSurface.copy(alpha = 0.38f)) }
+            }
         }
 
         val Adaptive = Default then CheckboxStyle {
             laptop {
                 size(14.dp)
-                stateLayerSize(28.dp)
-                shape(RoundedCornerShape(3.dp))
-                borderWidth(1.dp)
+                boxShape(RoundedCornerShape(3.dp))
+                boxBorderWidth(1.dp)
                 checkWidth(1.5.dp)
             }
         }
     }
 }
 
-infix fun CheckboxStyle.then(other: CheckboxStyle): CheckboxStyle = when {
-    other === CheckboxStyle -> this
+interface CheckboxStyleScope : StyleScope {
+    fun boxShape(value: Shape) = BoxShape.provide(value)
 
-    this === CheckboxStyle -> other
+    fun boxBorderWidth(value: Dp) = BoxBorderWidth.provide(value)
 
-    else -> CheckboxStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
-}
+    fun boxColor(value: Color) = BoxColor.provide(value)
 
-@Suppress("TooManyFunctions")
-class CheckboxStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<CheckboxStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+    fun checkWidth(value: Dp) = CheckWidth.provide(value)
 
-    var size: Dp = Dp.Unspecified
-        private set
+    fun checkCap(value: StrokeCap) = CheckCap.provide(value)
 
-    var stateLayerSize: Dp = Dp.Unspecified
-        private set
-
-    var shape: Shape = RectangleShape
-        private set
-
-    var borderWidth: Dp = Dp.Unspecified
-        private set
-
-    var checkWidth: Dp = Dp.Unspecified
-        private set
-
-    var checkCap: StrokeCap = StrokeCap.Butt
-        private set
-
-    var checkStart: Offset = Offset.Unspecified
-        private set
-
-    var checkCorner: Offset = Offset.Unspecified
-        private set
-
-    var checkEnd: Offset = Offset.Unspecified
-        private set
-
-    var checkedColor: Color = Color.Unspecified
-        private set
-
-    var checkmarkColor: Color = Color.Unspecified
-        private set
-
-    var borderColor: Color = Color.Unspecified
-        private set
-
-    var disabledCheckedColor: Color = Color.Unspecified
-        private set
-
-    var disabledUncheckedColor: Color = Color.Unspecified
-        private set
-
-    var disabledCheckmarkColor: Color = Color.Unspecified
-        private set
-
-    var collapsedScale: Float = 1f
-        private set
-
-    var enterSpec: FiniteAnimationSpec<Float> = snap()
-        private set
-
-    var exitSpec: FiniteAnimationSpec<Float> = snap()
-        private set
-
-    var fadeSpec: FiniteAnimationSpec<Float> = snap()
-        private set
-
-    fun size(size: Dp) {
-        this.size = size
-    }
-
-    fun stateLayerSize(size: Dp) {
-        stateLayerSize = size
-    }
-
-    fun shape(shape: Shape) {
-        this.shape = shape
-    }
-
-    fun borderWidth(width: Dp) {
-        borderWidth = width
-    }
-
-    fun checkWidth(width: Dp) {
-        checkWidth = width
-    }
-
-    fun checkCap(cap: StrokeCap) {
-        checkCap = cap
-    }
+    fun checkmarkColor(value: Color) = CheckmarkColor.provide(value)
 
     fun checkmark(
         start: Offset,
         corner: Offset,
         end: Offset,
     ) {
-        checkStart = start
-        checkCorner = corner
-        checkEnd = end
-    }
-
-    fun checkedColor(color: Color) {
-        checkedColor = color
-    }
-
-    fun checkmarkColor(color: Color) {
-        checkmarkColor = color
-    }
-
-    fun borderColor(color: Color) {
-        borderColor = color
-    }
-
-    fun disabledCheckedColor(color: Color) {
-        disabledCheckedColor = color
-    }
-
-    fun disabledUncheckedColor(color: Color) {
-        disabledUncheckedColor = color
-    }
-
-    fun disabledCheckmarkColor(color: Color) {
-        disabledCheckmarkColor = color
-    }
-
-    fun collapsedScale(scale: Float) {
-        collapsedScale = scale
-    }
-
-    fun enterSpec(spec: FiniteAnimationSpec<Float>) {
-        enterSpec = spec
-    }
-
-    fun exitSpec(spec: FiniteAnimationSpec<Float>) {
-        exitSpec = spec
-    }
-
-    fun fadeSpec(spec: FiniteAnimationSpec<Float>) {
-        fadeSpec = spec
+        CheckStart.provide(start)
+        CheckCorner.provide(corner)
+        CheckEnd.provide(end)
     }
 }
+
+private class CheckboxStyleScopeImpl(
+    style: StyleScope,
+) : StyleScope by style,
+    CheckboxStyleScope
+
+private val BoxShape = stylePropertyOf<Shape>("Checkbox.BoxShape") { RectangleShape }
+private val BoxBorderWidth = stylePropertyOf("Checkbox.BoxBorderWidth", ::lerp) { 0.dp }
+private val BoxColor = stylePropertyOf("Checkbox.BoxColor", ::lerp) { Color.Unspecified }
+private val CheckWidth = stylePropertyOf("Checkbox.CheckWidth", ::lerp) { 0.dp }
+private val CheckCap = stylePropertyOf("Checkbox.CheckCap") { StrokeCap.Butt }
+private val CheckmarkColor = stylePropertyOf("Checkbox.CheckmarkColor", ::lerp) { Color.Unspecified }
+private val CheckStart = stylePropertyOf("Checkbox.CheckStart", ::lerp) { Offset.Zero }
+private val CheckCorner = stylePropertyOf("Checkbox.CheckCorner", ::lerp) { Offset.Zero }
+private val CheckEnd = stylePropertyOf("Checkbox.CheckEnd", ::lerp) { Offset.Zero }
+private val StateLayerSize = 40.dp
+private val LaptopStateLayerSize = 28.dp
+private const val COLLAPSED_SCALE = 0.6f
+private val EnterSpec = tween<Float>(durationMillis = 350, easing = EmphasizedDecelerate)
+private val ExitSpec = tween<Float>(durationMillis = 150, easing = EmphasizedAccelerate)
+private val FadeSpec = tween<Float>(durationMillis = 50, easing = LinearEasing)

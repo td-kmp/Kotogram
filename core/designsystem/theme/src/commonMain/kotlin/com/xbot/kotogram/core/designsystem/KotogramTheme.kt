@@ -12,9 +12,11 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.xbot.kotogram.core.designsystem.media.LocalUiMediaScope
 import com.xbot.kotogram.core.designsystem.style.LocalMediaQueryInfo
 import com.xbot.kotogram.core.designsystem.theme.DayClassicColorScheme
@@ -48,7 +50,11 @@ fun KotogramTheme(
             typography = rememberKotogramTypography(laptop = mediaQueryInfo.isLaptop),
             shapes = KotogramShapes,
         ) {
-            CompositionLocalProvider(*indicationOverrides(), content = content)
+            CompositionLocalProvider(
+                *indicationOverrides(),
+                LocalKotogramTheme provides KotogramTheme.values,
+                content = content,
+            )
         }
     }
 }
@@ -67,6 +73,9 @@ internal fun kotogramColorScheme(
     val dynamicColorScheme = if (dynamicColor) platformDynamicColorScheme(darkTheme) else null
     return dynamicColorScheme ?: if (darkTheme) NightAccentColorScheme else DayClassicColorScheme
 }
+
+val LocalKotogramTheme: ProvidableCompositionLocal<KotogramTheme.Values> =
+    staticCompositionLocalOf { error("No KotogramTheme") }
 
 object KotogramTheme {
     val colors: ColorScheme

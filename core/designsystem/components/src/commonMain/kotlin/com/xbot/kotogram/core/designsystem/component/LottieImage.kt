@@ -59,9 +59,9 @@ private suspend fun ImageLoader.fetchBytes(
     options: Options,
 ): ByteArray {
     val data = components.map(model, options)
-    val (fetcher, _) = checkNotNull(components.newFetcher(data, options, this)) {
+    val fetcher = checkNotNull(components.newFetcher(data, options, this)) {
         "No fetcher for $data"
-    }
+    }.first
     val result = fetcher.fetch() as? SourceFetchResult ?: error("$data isn't a source")
     return result.source.use { it.source().readByteArray() }
 }
@@ -76,7 +76,7 @@ private fun LottieImage(
 ) {
     val composition by rememberLottieComposition(spec)
     val dynamicProperties = rememberLottieDynamicProperties(colors) {
-        colors.forEach { (keyPath, color) -> repaint(keyPath, color) }
+        colors.forEach { repaint(it.key, it.value) }
     }
     val properties = dynamicProperties.takeIf { colors.isNotEmpty() }
     Image(

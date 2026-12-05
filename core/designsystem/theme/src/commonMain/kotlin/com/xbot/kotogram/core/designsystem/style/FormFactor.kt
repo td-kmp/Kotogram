@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.LocalKotogramTheme
 import com.xbot.kotogram.core.designsystem.indicationOverrides
 import com.xbot.kotogram.core.designsystem.media.LocalUiMediaScope
 import com.xbot.kotogram.core.designsystem.media.UiMediaScope
@@ -27,7 +29,11 @@ fun ProvideFormFactor(
             typography = rememberKotogramTypography(laptop),
             shapes = MaterialTheme.shapes,
         ) {
-            CompositionLocalProvider(*indicationOverrides(), content = content)
+            CompositionLocalProvider(
+                *indicationOverrides(),
+                LocalKotogramTheme provides KotogramTheme.values,
+                content = content,
+            )
         }
     }
 }

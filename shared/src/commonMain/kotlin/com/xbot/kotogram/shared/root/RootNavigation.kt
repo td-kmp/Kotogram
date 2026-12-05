@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +26,7 @@ import com.xbot.kotogram.core.account.AccountSession
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.LocalImageLoader
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.navigation.DefaultNavigator
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.NavigationSuiteDisplay

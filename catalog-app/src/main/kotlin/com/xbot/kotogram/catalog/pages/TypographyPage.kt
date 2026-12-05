@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +14,7 @@ import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val TypographyPage = CatalogPage(
     id = "typography",
@@ -49,8 +49,7 @@ internal val TypographyPage = CatalogPage(
                 [FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold].forEach { weight ->
                     Text(
                         text = "${weightName(weight)} ${weight.weight} · $SAMPLE",
-                        style = KotogramTheme.typography.bodyLarge,
-                        fontWeight = weight,
+                        style = KotogramTheme.typography.bodyLarge.copy(fontWeight = weight),
                     )
                 }
             }
@@ -80,10 +79,11 @@ private fun TypeScale(
 ) {
     val spacing = KotogramTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-        roles.forEach { (name, style) ->
+        roles.forEach { role ->
+            val style = role.second
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "$name · ${size(style.fontSize.value)} ${weightName(style.fontWeight)}",
+                    text = "${role.first} · ${size(style.fontSize.value)} ${weightName(style.fontWeight)}",
                     style = KotogramTheme.typography.bodySmall,
                     color = KotogramTheme.colors.onSurfaceVariant,
                     modifier = Modifier.width(LabelWidth),

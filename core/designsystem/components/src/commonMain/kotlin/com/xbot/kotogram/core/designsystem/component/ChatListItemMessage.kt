@@ -1,20 +1,30 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,9 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
@@ -38,6 +55,8 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.VerticalAlignmentLine
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -51,9 +70,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.xbot.kotogram.core.designsystem.effect.SpoilerAreas
+import com.xbot.kotogram.core.designsystem.effect.SpoilerInk
+import com.xbot.kotogram.core.designsystem.effect.hiding
+import com.xbot.kotogram.core.designsystem.effect.invisibleInk
+import com.xbot.kotogram.core.designsystem.effect.spoilers
+import com.xbot.kotogram.core.designsystem.effect.withHiddenSlots
+import com.xbot.kotogram.core.designsystem.effect.withoutSpoilers
 import com.xbot.kotogram.core.designsystem.extensions.addRectStack
+import com.xbot.kotogram.core.designsystem.extensions.background
 import com.xbot.kotogram.core.designsystem.extensions.shownLineRight
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import kotlin.math.ceil
@@ -79,7 +107,7 @@ enum class MessageIcon {
 enum class MessageThumbnailType { Photo, Video, RoundVideo }
 
 @Immutable
-data class MessageThumbnail(
+class MessageThumbnail(
     val image: @Composable (blur: ImageBlur?) -> Unit,
     val type: MessageThumbnailType = MessageThumbnailType.Photo,
     val spoiler: Boolean = false,
@@ -95,7 +123,7 @@ sealed interface TopicIcon {
     ) : TopicIcon
 
     @Immutable
-    data class Emoji(
+    class Emoji(
         val content: @Composable () -> Unit,
     ) : TopicIcon
 }
@@ -119,8 +147,6 @@ data class ArchivedChat(
     val unread: Boolean = false,
 )
 
-const val SPOILER_ANNOTATION = "com.xbot.kotogram.spoiler"
-
 @Composable
 fun ChatListItemScope.Message(
     text: AnnotatedString,
@@ -131,6 +157,7 @@ fun ChatListItemScope.Message(
     topics: List<ForumTopic> = [],
     tags: List<FolderTag> = [],
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
+    onTopicClick: (() -> Unit)? = null,
 ) {
     val forum = topics.isNotEmpty() && tags.isEmpty()
     val inlineAuthor = author != null && (forum || tags.isNotEmpty())
@@ -147,6 +174,7 @@ fun ChatListItemScope.Message(
         thumbnails = thumbnails,
         inlineContent = inlineContent,
         modifier = modifier,
+        onTopicClick = onTopicClick,
     )
 }
 
@@ -214,6 +242,7 @@ private fun ChatListItemScope.TextBlock(
     thumbnails: List<MessageThumbnail>,
     inlineContent: Map<String, InlineTextContent>,
     modifier: Modifier = Modifier,
+    onTopicClick: (() -> Unit)? = null,
 ) {
     val leading = remember(icon, thumbnails.size) {
         buildList {
@@ -235,19 +264,21 @@ private fun ChatListItemScope.TextBlock(
     val highlight = remember { TopicHighlight() }
     val topics = (header as? HeaderContent.Topics)?.topics.orEmpty()
     val highlighted = topics.firstOrNull()?.unread == true
-    val highlightColor = style.topicHighlightColor
-    val dustColor = texts.text.color
+    val topicButton = onTopicClick.takeIf { highlighted }
+    val topicPress = rememberTopicPress(enabled = topicButton != null)
+    val content = rememberContentResolver()
+    val textColor = rememberContentColor(content, Color.Unspecified)
     val spoilerAreas = remember { SpoilerAreas() }
     val spoilerInk = with(LocalDensity.current) {
         remember(texts, this) { SpoilerInk(texts.textInk, SpoilerInset.toPx(), SpoilerTruncated.toPx()) }
     }
     Layout(
-        modifier = modifier.drawWithCache {
+        modifier = modifier.styleResolver(content).drawWithCache {
             val shape = highlight.shape?.takeIf { highlighted }
             val path = shape?.let {
                 Path().apply { addRectStack([it.top, it.bottom], radius = it.radius, snap = it.snap) }
             }
-            onDrawBehind { path?.let { drawPath(it, highlightColor) } }
+            onDrawBehind { path?.let { drawPath(it, topicHighlightColor(), alpha = topicPress.alpha.value) } }
         },
         content = {
             when (header) {
@@ -259,7 +290,11 @@ private fun ChatListItemScope.TextBlock(
                     modifier = Modifier.layoutId(BlockPart.Header),
                 )
 
-                is HeaderContent.Topics -> TopicsLine(header.topics, Modifier.layoutId(BlockPart.Header))
+                is HeaderContent.Topics -> TopicsLine(
+                    topics = header.topics,
+                    modifier = Modifier.layoutId(BlockPart.Header),
+                    firstTopicModifier = topicPress.dimmed,
+                )
 
                 null -> Unit
             }
@@ -276,23 +311,33 @@ private fun ChatListItemScope.TextBlock(
                 },
                 modifier = Modifier
                     .layoutId(BlockPart.Text)
+                    .then(topicPress.dimmed)
                     .then(
                         if (spoilers.isEmpty()) {
                             Modifier
                         } else {
                             Modifier
                                 .semantics { this.text = readText }
-                                .invisibleInk(dustColor) { spoilerAreas.rects }
+                                .invisibleInk(textColor) { spoilerAreas.rects }
                         },
                     ),
             )
             if (tags.isNotEmpty()) TagsLine(tags, Modifier.layoutId(BlockPart.Tags))
+            if (topicButton != null) {
+                TopicButton(
+                    highlight.shape,
+                    topics.first().title,
+                    topicPress,
+                    topicButton,
+                    Modifier.layoutId(TOPIC_BUTTON_ID),
+                )
+            }
             if (highlighted) {
                 Icon(
                     imageVector = KotogramIcons.DisclosureArrow,
                     contentDescription = null,
+                    tint = topicArrowColor,
                     modifier = Modifier.layoutId(TOPIC_ARROW_ID).size(TopicArrowSize),
-                    tint = style.topicArrowColor,
                 )
             }
         },
@@ -323,11 +368,20 @@ private class TextBlockMeasurePolicy(
         val height = maxOf(textY + text.height, tags?.let { tagsY + it.height } ?: 0)
         val firstBaseline = header?.baselineOr(textBaseline) ?: textBaseline
         val width = loose.maxWidth.takeIf { it != Constraints.Infinity } ?: text.width
-        val bottom = highlight.update(this, header, textY, text, textStyle.fontSize)?.bottom
+        val shape = highlight.update(this, header, textY, text, textStyle.fontSize)
+        val bottom = shape?.bottom
+        val buttonBounds = shape?.bounds()
+        val button = buttonBounds?.let { bounds ->
+            measurables.firstOrNull { it.layoutId == TOPIC_BUTTON_ID }
+                ?.measure(Constraints.fixed(bounds.width.roundToInt(), bounds.height.roundToInt()))
+        }
         return layout(width, height, mapOf(FirstBaseline to firstBaseline)) {
             header?.place(0, 0)
             text.place(0, textY)
             tags?.place(0, tagsY)
+            if (button != null && buttonBounds != null) {
+                button.place(buttonBounds.left.roundToInt(), buttonBounds.top.roundToInt())
+            }
             if (arrow != null && bottom != null) {
                 arrow.place(
                     (bottom.right - arrow.width).roundToInt(),
@@ -343,6 +397,8 @@ internal fun Placeable.baselineOr(fallback: Int): Int =
 
 private const val TOPIC_ARROW_ID = "chat-list-item:topic-arrow"
 
+private const val TOPIC_BUTTON_ID = "chat-list-item:topic-button"
+
 @Composable
 private fun ChatListItemScope.TagsLine(
     tags: List<FolderTag>,
@@ -350,24 +406,24 @@ private fun ChatListItemScope.TagsLine(
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(TagSpacing)) {
         tags.take(MAX_TAGS).forEach { tag ->
-            val color = style.tagColors.getOrNull(tag.colorIndex) ?: style.tagOverflowColor
-            Tag(tag.title.uppercase(), color)
+            Tag(tag.title.uppercase(), remember(this@TagsLine, tag.colorIndex) { tagColor(tag.colorIndex) })
         }
-        if (tags.size > MAX_TAGS) Tag("+${tags.size - MAX_TAGS}", style.tagOverflowColor)
+        if (tags.size > MAX_TAGS) Tag("+${tags.size - MAX_TAGS}", tagOverflowColor)
     }
 }
 
 @Composable
 private fun ChatListItemScope.Tag(
     text: String,
-    color: Color,
+    color: ColorProducer,
 ) {
+    val background = remember(color) { ColorProducer { color().copy(alpha = TAG_BACKGROUND_ALPHA) } }
     Box(
         Modifier
-            .background(color.copy(alpha = TAG_BACKGROUND_ALPHA), RoundedCornerShape(TagCorner))
+            .background(background, RoundedCornerShape(TagCorner))
             .padding(horizontal = TagPaddingX, vertical = TagPaddingY),
     ) {
-        Text(text, style = texts.smallLabel.merge(color = color), maxLines = 1)
+        Text(text, color = color, maxLines = 1, style = texts.smallLabel)
     }
 }
 
@@ -384,15 +440,15 @@ private fun ChatListItemScope.leadingContent(
             put(
                 ICON_SLOT,
                 InlineTextContent(placeholder) {
-                    Icon(look.icon, null, Modifier.offset(y = look.offset).size(look.size), tint = style.iconColor)
+                    Icon(look.icon, null, tint = iconColor, modifier = Modifier.offset(y = look.offset).size(look.size))
                 },
             )
         }
         thumbnails.forEachIndexed { index, thumbnail ->
             val gap = if (index == thumbnails.lastIndex) ThumbnailTrailing else ThumbnailSpacing
             val placeholder = Placeholder(
-                (style.thumbnailSize + gap).toSp(),
-                style.thumbnailSize.toSp(),
+                (sizes.thumbnailSize + gap).toSp(),
+                sizes.thumbnailSize.toSp(),
                 PlaceholderVerticalAlign.Top,
             )
             put("$THUMBNAIL_SLOT$index", InlineTextContent(placeholder) { Thumbnail(thumbnail) })
@@ -403,7 +459,7 @@ private fun ChatListItemScope.leadingContent(
 @Composable
 private fun ChatListItemScope.Thumbnail(thumbnail: MessageThumbnail) {
     val shape = if (thumbnail.type == MessageThumbnailType.RoundVideo) CircleShape else ThumbnailShape
-    Box(Modifier.size(style.thumbnailSize).clip(shape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(sizes.thumbnailSize).clip(shape), contentAlignment = Alignment.Center) {
         thumbnail.image(if (thumbnail.spoiler) ImageBlur.Spoiler else null)
         if (thumbnail.type != MessageThumbnailType.Photo) {
             Icon(KotogramIcons.ThumbnailPlay, null, Modifier.size(ThumbnailPlaySize), tint = Color.White)
@@ -499,12 +555,14 @@ private class TopicHighlight {
     }.also { shape = it }
 }
 
-private data class HighlightShape(
+internal data class HighlightShape(
     val top: Rect,
     val bottom: Rect,
     val radius: Float,
     val snap: Float,
-)
+) {
+    fun bounds() = Rect(minOf(top.left, bottom.left), top.top, maxOf(top.right, bottom.right), bottom.bottom)
+}
 
 internal val FirstTopicEnd = VerticalAlignmentLine(::minOf)
 private val TopicTextExtra = 15.dp

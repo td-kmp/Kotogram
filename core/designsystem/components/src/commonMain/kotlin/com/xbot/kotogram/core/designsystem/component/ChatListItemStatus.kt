@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -66,10 +67,6 @@ internal fun ChatListItemScope.MessageStatusIcon(
             else -> checks.snapTo(status.checks)
         }
     }
-    val pending = style.pendingColor
-    val checkColor = style.checkColor
-    val failed = style.failedColor
-    val failedContent = style.failedContentColor
     AnimatedContent(
         targetState = status.kind,
         modifier = modifier,
@@ -83,15 +80,19 @@ internal fun ChatListItemScope.MessageStatusIcon(
         },
     ) { kind ->
         when (kind) {
-            StatusKind.Clock -> Clock(pending)
-            StatusKind.Checks -> Canvas(Modifier.fillMaxSize()) { inBox { drawChecks(checks.value, checkColor) } }
-            StatusKind.Failed -> Canvas(Modifier.fillMaxSize()) { inBox { drawFailed(failed, failedContent) } }
+            StatusKind.Clock -> Clock(pendingColor)
+
+            StatusKind.Checks -> Canvas(Modifier.fillMaxSize()) { inBox { drawChecks(checks.value, checkColor()) } }
+
+            StatusKind.Failed -> Canvas(Modifier.fillMaxSize()) {
+                inBox { drawFailed(failedColor(), failedContentColor()) }
+            }
         }
     }
 }
 
 @Composable
-private fun Clock(color: Color) {
+private fun Clock(tint: ColorProducer) {
     val transition = rememberInfiniteTransition()
     val hour by transition.animateFloat(
         0f,
@@ -104,6 +105,7 @@ private fun Clock(color: Color) {
         infiniteRepeatable(tween(MINUTE_TURN_MILLIS, easing = LinearEasing)),
     )
     Canvas(Modifier.fillMaxSize()) {
+        val color = tint()
         val unit = size.width / STATUS_BOX
         val inset = floor((size.width - CLOCK * unit) / 2) / unit
         inBox {

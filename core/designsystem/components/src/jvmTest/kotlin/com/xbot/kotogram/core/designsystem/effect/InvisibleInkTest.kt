@@ -1,4 +1,4 @@
-package com.xbot.kotogram.core.designsystem.component
+package com.xbot.kotogram.core.designsystem.effect
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,8 +35,18 @@ class InvisibleInkTest {
     }
 }
 
-private val EmitterSpeeds = [0.1f to 0.65f, 0.25f to 1.63f, 0.5f to 3.54f, 0.75f to 5.78f, 0.9f to 7.55f]
+private val EmitterSpeeds = [
+    EmitterSpeed(
+        0.1f,
+        0.65f,
+    ), EmitterSpeed(0.25f, 1.63f), EmitterSpeed(0.5f, 3.54f), EmitterSpeed(0.75f, 5.78f), EmitterSpeed(0.9f, 7.55f),
+]
 private const val SEEDS = 20_000
 private const val SPEED_TOLERANCE = 0.25f
 private const val SHARE_TOLERANCE = 0.02f
 private const val ALPHA_TOLERANCE = 0.001f
+
+private data class EmitterSpeed(
+    val share: Float,
+    val speed: Float,
+)

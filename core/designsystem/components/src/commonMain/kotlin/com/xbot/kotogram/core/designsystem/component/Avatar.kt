@@ -1,8 +1,15 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -13,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
@@ -28,12 +36,8 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.extensions.glyphBounds
 import com.xbot.kotogram.core.designsystem.extensions.isDark
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolver
+import com.xbot.kotogram.core.designsystem.style.theme
 import com.xbot.kotogram.core.designsystem.theme.platformRoundedFontFamily
 import kotlin.math.floor
 
@@ -53,7 +57,6 @@ fun Avatar(
     blur: ImageBlur? = null,
     style: AvatarStyle = AvatarStyle,
 ) {
-    val avatarStyle = rememberStyle(::AvatarStyleScope, AvatarStyle.Default then style)
     if (photo != null || thumbnail != null) {
         NetworkImage(
             model = photo,
@@ -64,15 +67,17 @@ fun Avatar(
         )
         return
     }
-    val (light, dark) = avatarStyle.gradients[colorIndex.mod(avatarStyle.gradients.size)]
+    val resolver = rememberStyleResolver(AvatarStyle.Default, style, ::AvatarStyleScopeImpl)
     val measurer = rememberTextMeasurer()
     val blurred = blur != null
     Box(
         modifier = modifier
             .clip(shape.toShape())
+            .styleResolver(resolver)
             .drawWithCache {
+                val gradients = resolver.resolve { Gradients.value }
                 val gradient = Brush.linearGradient(
-                    colors = [light, dark],
+                    colors = gradients[colorIndex.mod(gradients.size)].toList(),
                     start = Offset.Zero,
                     end = Offset(0f, size.height),
                 )
@@ -81,7 +86,9 @@ fun Avatar(
                 }
                 val text = measurer.measure(
                     text = letters,
-                    style = avatarStyle.lettersTextStyle.copy(fontSize = (size.width * LETTERS_SCALE).toSp()),
+                    style = resolver.resolve {
+                        LettersTextStyle.value
+                    }.copy(fontSize = (size.width * LETTERS_SCALE).toSp()),
                 )
                 val ink = text.glyphBounds()
                 // Hack: as Telegram for iOS's AvatarNode, a lone B moves a point right to look centred.
@@ -108,21 +115,28 @@ fun Avatar(
     blur: ImageBlur? = null,
     style: AvatarStyle = AvatarStyle,
 ) {
-    val avatarStyle = rememberStyle(::AvatarStyleScope, AvatarStyle.Default then style)
-    val (top, bottom) = when (icon) {
-        Deleted -> avatarStyle.grayGradient
-        HiddenArchive -> avatarStyle.hiddenArchiveGradient
-        else -> avatarStyle.iconGradient
-    }
-    val tint = if (icon == HiddenArchive) avatarStyle.hiddenArchiveIconColor else avatarStyle.iconColor
+    val resolver = rememberStyleResolver(AvatarStyle.Default, style, ::AvatarStyleScopeImpl)
     val painter = rememberVectorPainter(icon.vector())
     val blurred = blur != null
     Box(
         modifier = modifier
             .clip(shape.toShape())
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .styleResolver(resolver)
             .drawWithCache {
-                val gradient = Brush.linearGradient([top, bottom], Offset.Zero, Offset(0f, size.height))
+                val colors = resolver.resolve {
+                    when (icon) {
+                        Deleted -> GrayGradient.value
+                        HiddenArchive -> HiddenArchiveGradient.value
+                        else -> IconGradient.value
+                    }
+                }
+                val tint = resolver.resolve {
+                    if (icon ==
+                        HiddenArchive
+                    ) HiddenArchiveIconColor.value else IconColor.value
+                }
+                val gradient = Brush.linearGradient(colors.toList(), Offset.Zero, Offset(0f, size.height))
                 val factor = size.width / IconAvatarSide.toPx()
                 val iconSize = painter.intrinsicSize * factor
                 val topLeft =
@@ -154,7 +168,7 @@ internal fun AvatarShape.toShape(): Shape = when (this) {
     RoundedRect -> ForumShape
 }
 
-fun interface AvatarStyle : ComponentStyle<AvatarStyleScope> {
+fun interface AvatarStyle : CustomStyle<AvatarStyleScope> {
     companion object : AvatarStyle {
         override fun AvatarStyleScope.applyStyle() {}
 
@@ -195,72 +209,42 @@ fun interface AvatarStyle : ComponentStyle<AvatarStyleScope> {
     }
 }
 
-infix fun AvatarStyle.then(other: AvatarStyle): AvatarStyle = when {
-    other === AvatarStyle -> this
+interface AvatarStyleScope : StyleScope {
+    fun gradients(value: List<Pair<Color, Color>>) = Gradients.provide(value)
 
-    this === AvatarStyle -> other
+    fun iconGradient(value: Pair<Color, Color>) = IconGradient.provide(value)
 
-    else -> AvatarStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
+    fun iconColor(value: Color) = IconColor.provide(value)
+
+    fun grayGradient(value: Pair<Color, Color>) = GrayGradient.provide(value)
+
+    fun hiddenArchiveGradient(value: Pair<Color, Color>) = HiddenArchiveGradient.provide(value)
+
+    fun hiddenArchiveIconColor(value: Color) = HiddenArchiveIconColor.provide(value)
+
+    fun lettersTextStyle(value: TextStyle) = LettersTextStyle.provide(value)
 }
 
-class AvatarStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<AvatarStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class AvatarStyleScopeImpl(
+    style: StyleScope,
+) : StyleScope by style,
+    AvatarStyleScope
 
-    var gradients: List<Pair<Color, Color>> = []
-        private set
-
-    var lettersTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var iconGradient: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var iconColor: Color = Color.Unspecified
-        private set
-
-    var grayGradient: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var hiddenArchiveGradient: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var hiddenArchiveIconColor: Color = Color.Unspecified
-        private set
-
-    fun gradients(colors: List<Pair<Color, Color>>) {
-        gradients = colors
-    }
-
-    fun lettersTextStyle(style: TextStyle) {
-        lettersTextStyle = style
-    }
-
-    fun iconGradient(colors: Pair<Color, Color>) {
-        iconGradient = colors
-    }
-
-    fun iconColor(color: Color) {
-        iconColor = color
-    }
-
-    fun grayGradient(colors: Pair<Color, Color>) {
-        grayGradient = colors
-    }
-
-    fun hiddenArchiveGradient(colors: Pair<Color, Color>) {
-        hiddenArchiveGradient = colors
-    }
-
-    fun hiddenArchiveIconColor(color: Color) {
-        hiddenArchiveIconColor = color
-    }
+private val Gradients = stylePropertyOf<List<Pair<Color, Color>>>("Avatar.Gradients") {
+    [
+        Color.Unspecified to
+            Color.Unspecified,
+    ]
 }
+private val IconGradient = stylePropertyOf("Avatar.IconGradient") { Color.Unspecified to Color.Unspecified }
+private val IconColor = stylePropertyOf("Avatar.IconColor", ::lerp) { Color.Unspecified }
+private val GrayGradient = stylePropertyOf("Avatar.GrayGradient") { Color.Unspecified to Color.Unspecified }
+private val HiddenArchiveGradient = stylePropertyOf("Avatar.HiddenArchiveGradient") {
+    Color.Unspecified to
+        Color.Unspecified
+}
+private val HiddenArchiveIconColor = stylePropertyOf("Avatar.HiddenArchiveIconColor", ::lerp) { Color.Unspecified }
+private val LettersTextStyle = stylePropertyOf("Avatar.LettersTextStyle") { TextStyle.Default }
 
 private const val LETTERS_SCALE = 26f / 60f
 private val IconAvatarSide = 60.dp

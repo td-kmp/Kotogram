@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +15,8 @@ import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.Icon
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 
 private val Common = [
@@ -161,8 +161,15 @@ private fun IconGrid(
         horizontalArrangement = Arrangement.spacedBy(spacing.large),
         verticalArrangement = Arrangement.spacedBy(spacing.large),
     ) {
-        icons.forEach { (name, icon) ->
-            IconSample(name, icon, if (size == Dp.Unspecified) icon.defaultWidth * scale else size, cellWidth)
+        icons.forEach {
+            IconSample(
+                it.first,
+                it.second,
+                if (size ==
+                    Dp.Unspecified
+                ) it.second.defaultWidth * scale else size,
+                cellWidth,
+            )
         }
     }
 }

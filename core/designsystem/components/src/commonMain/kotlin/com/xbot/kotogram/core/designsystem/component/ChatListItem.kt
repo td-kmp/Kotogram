@@ -1,13 +1,37 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.NestedStyleKey
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.StyleProperty
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.StyleState
+import androidx.compose.foundation.style.StyleStateKey
+import androidx.compose.foundation.style.animate
+import androidx.compose.foundation.style.border
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.selected
+import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
+import androidx.compose.foundation.style.toCommonStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -20,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
@@ -29,6 +54,9 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -36,14 +64,16 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleResolvers
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 import kotlin.math.roundToInt
 
 enum class MessageStatus { Sending, Sent, Read, Failed }
@@ -65,13 +95,54 @@ sealed interface TitleMark {
 @Stable
 class ChatListItemScope internal constructor(
     internal val texts: ChatListItemTexts,
-    internal val containerColor: ColorProducer,
+    internal val sizes: ChatListItemSizes,
+    private val style: StyleResolver,
 ) {
-    internal val style: ChatListItemStyleScope get() = texts.style
+    internal val containerColor = color(ContainerColor)
+    internal val iconColor = color(IconColor)
+    internal val checkColor = color(CheckColor)
+    internal val pendingColor = color(PendingColor)
+    internal val failedColor = color(FailedColor)
+    internal val failedContentColor = color(FailedContentColor)
+    internal val verifiedColor = color(VerifiedColor)
+    internal val verifiedContentColor = color(VerifiedContentColor)
+    internal val badgeColor = color(BadgeColor)
+    internal val mutedBadgeColor = color(MutedBadgeColor)
+    internal val reactionBadgeColor = color(ReactionBadgeColor)
+    internal val onlineColor = color(OnlineColor)
+    internal val voiceChatBarColor = color(VoiceChatBarColor)
+    internal val autoDeleteContentColor = color(AutoDeleteContentColor)
+    internal val subscriptionColor = color(SubscriptionColor)
+    internal val secretColor = color(SecretColor)
+    internal val premiumColor = color(PremiumColor)
+    internal val generalTopicColor = color(GeneralTopicColor)
+    internal val topicHighlightColor = color(TopicHighlightColor)
+    internal val topicArrowColor = color(TopicArrowColor)
+    internal val tagOverflowColor = color(TagOverflowColor)
+
+    internal fun tagColor(index: Int) = ColorProducer {
+        style.resolve { TagColors.value.getOrNull(index) ?: TagOverflowColor.value }
+    }
+
+    internal fun storyColors(
+        live: Boolean,
+        closeFriends: Boolean,
+    ): List<Color> = style.resolve {
+        when {
+            live -> [StoryLiveTop.value, StoryLiveBottom.value]
+            closeFriends -> [StoryCloseFriendsTop.value, StoryCloseFriendsBottom.value]
+            else -> [StoryUnseenTop.value, StoryUnseenBottom.value]
+        }
+    }
+
+    internal fun storySeenColor(): Color = style.resolve { StorySeenColor.value }
+
+    private fun color(property: StyleProperty<Color>) = ColorProducer { style.resolve { property.value } }
 }
 
 @Composable
 fun ChatListItem(
+    onClick: () -> Unit,
     avatar: @Composable ChatListItemScope.() -> Unit,
     title: @Composable ChatListItemScope.() -> Unit,
     text: @Composable ChatListItemScope.() -> Unit,
@@ -80,78 +151,173 @@ fun ChatListItem(
     badges: @Composable (ChatListItemScope.() -> Unit)? = null,
     pinned: Boolean = false,
     separator: ChatListItemSeparator = ChatListItemSeparator.Inset,
-    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     style: ChatListItemStyle = ChatListItemStyle,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::ChatListItemStyleScope, ChatListItemStyle.Adaptive then style)
-    val texts = rememberChatListItemTexts(style)
-    val container = animateColorAsState(
-        targetValue = if (pinned) style.pinnedContainerColor else style.containerColor,
-        animationSpec = tween(PIN_MILLIS, easing = EaseInOut),
-    )
-    val scope = remember(texts, container) { ChatListItemScope(texts) { container.value } }
-    val clickable = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = KotogramTheme.indication,
-            onClick = onClick,
-        )
-    } else {
-        Modifier
-    }
-    Layout(
-        modifier = modifier
-            .drawBehind { drawRect(container.value) }
-            .then(clickable)
-            .drawBehind {
-                val inset = separator == Inset
-                val start = if (inset) (style.avatarStart + style.avatarSize + AvatarGap).toPx() else 0f
-                val end = if (inset) style.separatorEnd.toPx() else 0f
-                drawRect(style.separatorColor, Offset(start, size.height - 1f), Size(size.width - start - end, 1f))
-            },
-        content = {
-            Box(Modifier.layoutId(Slot.Avatar).size(style.avatarSize), contentAlignment = Alignment.Center) {
-                scope.avatar()
-            }
-            Box(Modifier.layoutId(Slot.Title)) { scope.title() }
-            if (date != null) Box(Modifier.layoutId(Slot.Date)) { scope.date() }
-            Box(Modifier.layoutId(Slot.Text)) { scope.text() }
-            if (badges != null) Box(Modifier.layoutId(Slot.Badges)) { scope.badges() }
-        },
-        measurePolicy = remember(style) { ChatListItemMeasurePolicy(style) },
+    ChatListItemLayout(
+        selected = false,
+        onClick = onClick,
+        avatar = avatar,
+        title = title,
+        text = text,
+        modifier = modifier,
+        date = date,
+        badges = badges,
+        pinned = pinned,
+        separator = separator,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
+        style = style,
+        interactionSource = interactionSource,
+        semantics = {},
     )
 }
 
+@Composable
+fun ChatListItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    avatar: @Composable ChatListItemScope.() -> Unit,
+    title: @Composable ChatListItemScope.() -> Unit,
+    text: @Composable ChatListItemScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    date: @Composable (ChatListItemScope.() -> Unit)? = null,
+    badges: @Composable (ChatListItemScope.() -> Unit)? = null,
+    pinned: Boolean = false,
+    separator: ChatListItemSeparator = ChatListItemSeparator.Inset,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    style: ChatListItemStyle = ChatListItemStyle,
+    interactionSource: MutableInteractionSource? = null,
+) {
+    ChatListItemLayout(
+        selected = selected,
+        onClick = onClick,
+        avatar = avatar,
+        title = title,
+        text = text,
+        modifier = modifier,
+        date = date,
+        badges = badges,
+        pinned = pinned,
+        separator = separator,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
+        style = style,
+        interactionSource = interactionSource,
+        semantics = { this.selected = selected },
+    )
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun ChatListItemLayout(
+    selected: Boolean,
+    onClick: () -> Unit,
+    avatar: @Composable ChatListItemScope.() -> Unit,
+    title: @Composable ChatListItemScope.() -> Unit,
+    text: @Composable ChatListItemScope.() -> Unit,
+    date: @Composable (ChatListItemScope.() -> Unit)?,
+    badges: @Composable (ChatListItemScope.() -> Unit)?,
+    pinned: Boolean,
+    separator: ChatListItemSeparator,
+    onLongClick: (() -> Unit)?,
+    onLongClickLabel: String?,
+    style: ChatListItemStyle,
+    interactionSource: MutableInteractionSource?,
+    semantics: SemanticsPropertyReceiver.() -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberUpdatedStyleState(null) {
+        it.isSelected = selected
+        it[Pinned] = pinned
+    }
+    val resolvers = rememberStyleResolvers(ChatListItemStyle.Adaptive, style, ::ChatListItemStyleScopeImpl, state)
+    val properties = resolvers.properties
+    val sizes = if (mediaQueryInfo().isLaptop) LaptopSizes else TouchSizes
+    val texts = rememberChatListItemTexts(sizes)
+    val scope = remember(texts, sizes, properties) { ChatListItemScope(texts, sizes, properties) }
+    Layout(
+        modifier = modifier
+            .semantics(mergeDescendants = true, properties = semantics)
+            .styleResolvers(resolvers)
+            .drawBehind { drawRect(scope.containerColor()) }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = KotogramTheme.indication,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+                onClick = onClick,
+            )
+            .drawBehind {
+                val inset = separator == Inset
+                val avatarStart = properties.resolve { AvatarStart.value }
+                val start = if (inset) (avatarStart + sizes.avatarSize + AvatarGap).toPx() else 0f
+                val end = if (inset) properties.resolve { SeparatorEnd.value }.toPx() else 0f
+                val color = properties.resolve { SeparatorColor.value }
+                drawRect(color, Offset(start, size.height - 1f), Size(size.width - start - end, 1f))
+            },
+        content = {
+            Box(Modifier.layoutId(Slot.Avatar), contentAlignment = Alignment.Center) { scope.avatar() }
+            TextSlot(TitleSlot, state, texts.title, Modifier.layoutId(Slot.Title)) { scope.title() }
+            if (date != null) TextSlot(DateSlot, state, texts.date, Modifier.layoutId(Slot.Date)) { scope.date() }
+            TextSlot(TextLineSlot, state, texts.text, Modifier.layoutId(Slot.Text)) { scope.text() }
+            if (badges != null) Box(Modifier.layoutId(Slot.Badges)) { scope.badges() }
+        },
+        measurePolicy = remember(properties, sizes) { ChatListItemMeasurePolicy(properties, sizes) },
+    )
+}
+
+@Composable
+private fun TextSlot(
+    key: NestedStyleKey,
+    state: StyleState,
+    textStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val resolver = rememberNestedStyleResolver(key, state)
+    Box(modifier.styleResolver(resolver)) { ProvideTextStyle(textStyle, content) }
+}
+
 private class ChatListItemMeasurePolicy(
-    private val style: ChatListItemStyleScope,
+    private val style: StyleResolver,
+    private val sizes: ChatListItemSizes,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
         fun slot(slot: Slot) = measurables.firstOrNull { it.layoutId == slot }
+        val avatarStart = style.resolve { AvatarStart.value }
+        val contentEnd = style.resolve { ContentEnd.value }
+        val dateEnd = style.resolve { DateEnd.value }
+        val titleDateGap = style.resolve { TitleDateGap.value }
+        val badgeBottom = style.resolve { BadgeBottom.value }
+        val titleBaselinePx = style.resolve { TitleBaseline.value }.roundToPx()
+        val textBaselinePx = style.resolve { TextBaseline.value }.toPx()
+        val bottomPadding = style.resolve { BottomPadding.value }.toPx()
         val width = constraints.maxWidth
-        val contentLeft = (style.avatarStart + style.avatarSize + AvatarGap).roundToPx()
-        val contentRight = width - style.contentEnd.roundToPx()
+        val contentLeft = (avatarStart + sizes.avatarSize + AvatarGap).roundToPx()
+        val contentRight = width - contentEnd.roundToPx()
         val contentWidth = (contentRight - contentLeft).coerceAtLeast(0)
         val date = slot(Slot.Date)?.measure(Constraints())
         val badges = slot(Slot.Badges)?.measure(Constraints())
-        val dateReserve = date?.let { it.width + style.titleDateGap.roundToPx() } ?: 0
+        val dateReserve = date?.let { it.width + titleDateGap.roundToPx() } ?: 0
         val title = slot(Slot.Title)!!.measure(Constraints(maxWidth = (contentWidth - dateReserve).coerceAtLeast(0)))
         val badgeReserve = badges?.let { it.width + BadgeTextGap.roundToPx() } ?: 0
         val text = slot(Slot.Text)!!.measure(Constraints(maxWidth = (contentWidth - badgeReserve).coerceAtLeast(0)))
-        val avatar = slot(Slot.Avatar)!!.measure(Constraints())
-        val titleBaseline = style.titleBaseline.roundToPx()
-        val textBaseline = style.textBaseline.toPx()
-        val height = (textBaseline + style.textLineHeight.toPx() + style.bottomPadding.toPx()).roundToInt()
+        val avatarPx = sizes.avatarSize.roundToPx()
+        val avatar = slot(Slot.Avatar)!!.measure(Constraints.fixed(avatarPx, avatarPx))
+        val height = (textBaselinePx + sizes.textLineHeight.toPx() + bottomPadding).roundToInt()
         return layout(width, height) {
-            avatar.place(style.avatarStart.roundToPx(), (height - avatar.height) / 2)
-            title.place(contentLeft, titleBaseline - title.baseline())
-            date?.place(width - style.dateEnd.roundToPx() - date.width, titleBaseline - date.baseline())
-            text.place(contentLeft, textBaseline.roundToInt() - text.baseline())
-            badges?.place(contentRight - badges.width, height - style.badgeBottom.roundToPx() - badges.height)
+            avatar.place(avatarStart.roundToPx(), (height - avatar.height) / 2)
+            title.place(contentLeft, titleBaselinePx - title.baseline())
+            date?.place(width - dateEnd.roundToPx() - date.width, titleBaselinePx - date.baseline())
+            text.place(contentLeft, textBaselinePx.roundToInt() - text.baseline())
+            badges?.place(contentRight - badges.width, height - badgeBottom.roundToPx() - badges.height)
         }
     }
 
@@ -160,7 +326,6 @@ private class ChatListItemMeasurePolicy(
 
 @Immutable
 internal class ChatListItemTexts(
-    val style: ChatListItemStyleScope,
     val title: TextStyle,
     val date: TextStyle,
     val author: TextStyle,
@@ -168,31 +333,46 @@ internal class ChatListItemTexts(
     val text: TextStyle,
     val badge: TextStyle,
     val smallLabel: TextStyle,
+    val openApp: TextStyle,
     val ellipsisWidth: Float,
     val textInk: Float,
     val textEllipsis: Float,
 )
 
+@Immutable
+internal class ChatListItemSizes(
+    val avatarSize: Dp,
+    val textLineHeight: TextUnit,
+    val emojiStatusSize: Dp,
+    val verifiedSize: Dp,
+    val mutedIconSize: Dp,
+    val statusIconSize: Dp,
+    val badgeGap: Dp,
+    val thumbnailSize: Dp,
+)
+
 @Composable
-private fun rememberChatListItemTexts(style: ChatListItemStyleScope): ChatListItemTexts {
+private fun rememberChatListItemTexts(sizes: ChatListItemSizes): ChatListItemTexts {
     val measurer = rememberTextMeasurer()
-    return remember(style) {
+    val typography = KotogramTheme.typography
+    val colors = KotogramTheme.colors
+    return remember(typography, colors, sizes) {
         val lines = TextStyle(
-            lineHeight = style.textLineHeight,
+            lineHeight = sizes.textLineHeight,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None),
         )
         ChatListItemTexts(
-            style = style,
-            title = style.titleTextStyle,
-            date = style.dateTextStyle,
-            author = style.authorTextStyle.merge(lines),
-            draft = style.draftTextStyle.merge(lines),
-            text = style.textTextStyle.merge(lines),
-            badge = style.badgeTextStyle,
-            smallLabel = style.smallLabelTextStyle,
-            ellipsisWidth = measurer.measure("…", style.titleTextStyle).size.width.toFloat(),
-            textInk = measurer.measure(" ", style.textTextStyle).size.height.toFloat(),
-            textEllipsis = measurer.measure("…", style.textTextStyle).size.width.toFloat(),
+            title = typography.titleMedium,
+            date = typography.labelMedium,
+            author = typography.bodyMedium.merge(color = colors.onSurface).merge(lines),
+            draft = typography.bodyMedium.merge(color = colors.error).merge(lines),
+            text = typography.bodyMedium.merge(lines),
+            badge = typography.labelSmallEmphasized.merge(fontFeatureSettings = "tnum"),
+            smallLabel = typography.labelSmallEmphasized,
+            openApp = typography.titleSmall,
+            ellipsisWidth = measurer.measure("…", typography.titleMedium).size.width.toFloat(),
+            textInk = measurer.measure(" ", typography.bodyMedium).size.height.toFloat(),
+            textEllipsis = measurer.measure("…", typography.bodyMedium).size.width.toFloat(),
         )
     }
 }
@@ -200,59 +380,50 @@ private fun rememberChatListItemTexts(style: ChatListItemStyleScope): ChatListIt
 private enum class Slot { Avatar, Title, Date, Text, Badges }
 
 @Suppress("MagicNumber")
-fun interface ChatListItemStyle : ComponentStyle<ChatListItemStyleScope> {
+fun interface ChatListItemStyle : CustomStyle<ChatListItemStyleScope> {
     companion object : ChatListItemStyle {
         override fun ChatListItemStyleScope.applyStyle() {}
 
         val Default = ChatListItemStyle {
-            avatarSize(60.dp)
+            val colors = theme.colors
             avatarStart(16.dp)
             contentEnd(16.dp)
             dateEnd(16.667.dp)
             titleBaseline(23.333.sp)
             textBaseline(43.333.sp)
-            textLineHeight(20.sp)
             bottomPadding(12.667.sp)
             titleDateGap(10.dp)
-            emojiStatusSize(20.dp)
-            verifiedSize(16.dp)
-            mutedIconSize(24.dp)
-            statusIconSize(24.dp)
-            badgeGap(4.dp)
             badgeBottom(17.dp)
-            thumbnailSize(18.dp)
             separatorEnd(16.dp)
-            containerColor(theme.colors.surface)
-            pinnedContainerColor(theme.colors.surfaceContainerHigh)
-            separatorColor(theme.colors.outlineVariant)
-            iconColor(theme.colors.outline)
-            checkColor(theme.colors.primary)
-            pendingColor(theme.colors.onSurfaceVariant)
-            failedColor(theme.colors.error)
-            failedContentColor(theme.colors.onError)
-            verifiedColor(theme.colors.primary)
-            verifiedContentColor(theme.colors.onPrimary)
-            badgeColor(theme.colors.primary)
-            badgeContentColor(theme.colors.onPrimary)
-            mutedBadgeColor(theme.colors.outline)
-            mutedBadgeContentColor(theme.colors.surface)
-            reactionBadgeColor(theme.colors.error)
-            onlineColor(theme.colors.tertiary)
-            storyUnseenColors(theme.colors.tertiary to theme.colors.primary)
+            animate(tween(PIN_MILLIS, easing = EaseInOut)) {
+                containerColor(colors.surface)
+                state(Pinned) { containerColor(colors.surfaceContainerHigh) }
+                selected { containerColor(colors.secondaryContainer) }
+            }
+            separatorColor(colors.outlineVariant)
+            iconColor(colors.outline)
+            checkColor(colors.primary)
+            pendingColor(colors.onSurfaceVariant)
+            failedColor(colors.error)
+            failedContentColor(colors.onError)
+            verifiedColor(colors.primary)
+            verifiedContentColor(colors.onPrimary)
+            badgeColor(colors.primary)
+            mutedBadgeColor(colors.outline)
+            reactionBadgeColor(colors.error)
+            onlineColor(colors.tertiary)
+            storyUnseenColors(colors.tertiary, colors.primary)
             storyCloseFriendsColors(
-                lerp(theme.colors.tertiary, Color.White, LIGHTER) to lerp(theme.colors.tertiary, Color.Black, DARKER),
+                lerp(colors.tertiary, Color.White, LIGHTER),
+                lerp(colors.tertiary, Color.Black, DARKER),
             )
-            storyLiveColors(theme.colors.error to theme.colors.error)
-            storySeenColor(theme.colors.outline.copy(alpha = SEEN_ALPHA).compositeOver(theme.colors.surface))
-            voiceChatBarColor(theme.colors.onTertiary)
+            storyLiveColors(colors.error, colors.error)
+            storySeenColor(colors.outline.copy(alpha = SEEN_ALPHA).compositeOver(colors.surface))
+            voiceChatBarColor(colors.onTertiary)
             autoDeleteContentColor(Color.White)
             subscriptionColor(Color(0xFFFFB10D))
-            liveBadgeColor(theme.colors.error)
-            liveBadgeContentColor(theme.colors.onError)
-            secretColor(theme.colors.tertiary)
-            scamColor(theme.colors.error)
-            premiumColor(theme.colors.primary)
-            labelColor(theme.colors.onSurface.copy(alpha = LABEL_ALPHA))
+            secretColor(colors.tertiary)
+            premiumColor(colors.primary)
             tagColors(
                 [
                     Color(0xFFCC5049),
@@ -264,492 +435,252 @@ fun interface ChatListItemStyle : ComponentStyle<ChatListItemStyleScope> {
                     Color(0xFFC7508B),
                 ],
             )
-            tagOverflowColor(theme.colors.onSurfaceVariant)
-            generalTopicColor(theme.colors.outline)
-            openAppColor(theme.colors.primary)
-            openAppContentColor(theme.colors.onPrimary)
-            titleTextStyle(theme.typography.titleMedium.merge(color = theme.colors.onSurface))
-            textTextStyle(theme.typography.bodyMedium.merge(color = theme.colors.onSurfaceVariant))
-            authorTextStyle(theme.typography.bodyMedium.merge(color = theme.colors.onSurface))
-            draftTextStyle(theme.typography.bodyMedium.merge(color = theme.colors.error))
-            dateTextStyle(theme.typography.labelMedium.merge(color = theme.colors.onSurfaceVariant))
-            badgeTextStyle(theme.typography.labelSmallEmphasized.merge(fontFeatureSettings = "tnum"))
-            smallLabelTextStyle(theme.typography.labelSmallEmphasized)
-            openAppTextStyle(theme.typography.titleSmall)
-            topicHighlightColor(lerp(theme.colors.surfaceContainerHigh, theme.colors.outline, HIGHLIGHT_MIX))
-            topicArrowColor(theme.colors.outline.copy(alpha = TOPIC_ARROW_ALPHA))
+            tagOverflowColor(colors.onSurfaceVariant)
+            generalTopicColor(colors.outline)
+            topicHighlightColor(lerp(colors.surfaceContainerHigh, colors.outline, HIGHLIGHT_MIX))
+            topicArrowColor(colors.outline.copy(alpha = TOPIC_ARROW_ALPHA))
+            title { contentColor(colors.onSurface) }
+            date { contentColor(colors.onSurfaceVariant) }
+            text { contentColor(colors.onSurfaceVariant) }
+            countBadge {
+                shape(CircleShape)
+                background(colors.primary)
+                contentColor(colors.onPrimary)
+                state(MutedCountBadge) {
+                    background(colors.outline)
+                    contentColor(colors.surface)
+                }
+            }
+            openApp {
+                shape(RoundedCornerShape(percent = 50))
+                clip()
+                background(colors.primary)
+                contentColor(colors.onPrimary)
+            }
+            label {
+                val label = colors.onSurface.copy(alpha = LABEL_ALPHA)
+                shape(RoundedCornerShape(4.dp))
+                background(label.copy(alpha = label.alpha * LABEL_BACKGROUND))
+                contentColor(label)
+            }
+            warning {
+                shape(RoundedCornerShape(2.dp))
+                border(1.dp, colors.error)
+                contentColor(colors.error)
+            }
+            liveBadge {
+                shape(RoundedCornerShape(percent = 50))
+                background(colors.error)
+                contentColor(colors.onError)
+            }
         }
 
         val Adaptive = Default then ChatListItemStyle {
             laptop {
-                avatarSize(50.dp)
                 avatarStart(10.dp)
                 contentEnd(9.dp)
                 dateEnd(9.dp)
                 titleBaseline(21.333.sp)
                 textBaseline(40.sp)
-                textLineHeight(16.sp)
                 bottomPadding(14.sp)
                 titleDateGap(9.dp)
-                emojiStatusSize(16.dp)
-                verifiedSize(14.dp)
-                mutedIconSize(20.dp)
-                statusIconSize(20.dp)
-                badgeGap(9.dp)
                 badgeBottom(10.dp)
-                thumbnailSize(16.dp)
                 separatorEnd(0.dp)
             }
         }
     }
 }
 
-infix fun ChatListItemStyle.then(other: ChatListItemStyle): ChatListItemStyle = when {
-    other === ChatListItemStyle -> this
-
-    this === ChatListItemStyle -> other
-
-    else -> ChatListItemStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
-}
-
 @Suppress("TooManyFunctions")
-class ChatListItemStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<ChatListItemStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+interface ChatListItemStyleScope :
+    StyleScope,
+    NestedStyleProviderStyleScope {
+    fun avatarStart(value: Dp) = AvatarStart.provide(value)
 
-    var avatarSize: Dp = Dp.Unspecified
-        private set
+    fun contentEnd(value: Dp) = ContentEnd.provide(value)
 
-    var avatarStart: Dp = Dp.Unspecified
-        private set
+    fun dateEnd(value: Dp) = DateEnd.provide(value)
 
-    var contentEnd: Dp = Dp.Unspecified
-        private set
+    fun titleBaseline(value: TextUnit) = TitleBaseline.provide(value)
 
-    var dateEnd: Dp = Dp.Unspecified
-        private set
+    fun textBaseline(value: TextUnit) = TextBaseline.provide(value)
 
-    var titleBaseline: TextUnit = TextUnit.Unspecified
-        private set
+    fun bottomPadding(value: TextUnit) = BottomPadding.provide(value)
 
-    var textBaseline: TextUnit = TextUnit.Unspecified
-        private set
+    fun titleDateGap(value: Dp) = TitleDateGap.provide(value)
 
-    var textLineHeight: TextUnit = TextUnit.Unspecified
-        private set
+    fun badgeBottom(value: Dp) = BadgeBottom.provide(value)
 
-    var bottomPadding: TextUnit = TextUnit.Unspecified
-        private set
+    fun separatorEnd(value: Dp) = SeparatorEnd.provide(value)
 
-    var titleDateGap: Dp = Dp.Unspecified
-        private set
+    fun containerColor(value: Color) = ContainerColor.provide(value)
 
-    var emojiStatusSize: Dp = Dp.Unspecified
-        private set
+    fun separatorColor(value: Color) = SeparatorColor.provide(value)
 
-    var verifiedSize: Dp = Dp.Unspecified
-        private set
+    fun iconColor(value: Color) = IconColor.provide(value)
 
-    var mutedIconSize: Dp = Dp.Unspecified
-        private set
+    fun checkColor(value: Color) = CheckColor.provide(value)
 
-    var statusIconSize: Dp = Dp.Unspecified
-        private set
+    fun pendingColor(value: Color) = PendingColor.provide(value)
 
-    var badgeGap: Dp = Dp.Unspecified
-        private set
+    fun failedColor(value: Color) = FailedColor.provide(value)
 
-    var badgeBottom: Dp = Dp.Unspecified
-        private set
+    fun failedContentColor(value: Color) = FailedContentColor.provide(value)
 
-    var thumbnailSize: Dp = Dp.Unspecified
-        private set
+    fun verifiedColor(value: Color) = VerifiedColor.provide(value)
 
-    var separatorEnd: Dp = Dp.Unspecified
-        private set
+    fun verifiedContentColor(value: Color) = VerifiedContentColor.provide(value)
 
-    var containerColor: Color = Color.Unspecified
-        private set
+    fun badgeColor(value: Color) = BadgeColor.provide(value)
 
-    var pinnedContainerColor: Color = Color.Unspecified
-        private set
+    fun mutedBadgeColor(value: Color) = MutedBadgeColor.provide(value)
 
-    var separatorColor: Color = Color.Unspecified
-        private set
+    fun reactionBadgeColor(value: Color) = ReactionBadgeColor.provide(value)
 
-    var iconColor: Color = Color.Unspecified
-        private set
+    fun onlineColor(value: Color) = OnlineColor.provide(value)
 
-    var checkColor: Color = Color.Unspecified
-        private set
-
-    var pendingColor: Color = Color.Unspecified
-        private set
-
-    var failedColor: Color = Color.Unspecified
-        private set
-
-    var failedContentColor: Color = Color.Unspecified
-        private set
-
-    var verifiedColor: Color = Color.Unspecified
-        private set
-
-    var verifiedContentColor: Color = Color.Unspecified
-        private set
-
-    var badgeColor: Color = Color.Unspecified
-        private set
-
-    var badgeContentColor: Color = Color.Unspecified
-        private set
-
-    var mutedBadgeColor: Color = Color.Unspecified
-        private set
-
-    var mutedBadgeContentColor: Color = Color.Unspecified
-        private set
-
-    var reactionBadgeColor: Color = Color.Unspecified
-        private set
-
-    var onlineColor: Color = Color.Unspecified
-        private set
-
-    var storyUnseenColors: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var storyCloseFriendsColors: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var storyLiveColors: Pair<Color, Color> = Color.Unspecified to Color.Unspecified
-        private set
-
-    var storySeenColor: Color = Color.Unspecified
-        private set
-
-    var voiceChatBarColor: Color = Color.Unspecified
-        private set
-
-    var autoDeleteContentColor: Color = Color.Unspecified
-        private set
-
-    var subscriptionColor: Color = Color.Unspecified
-        private set
-
-    var liveBadgeColor: Color = Color.Unspecified
-        private set
-
-    var liveBadgeContentColor: Color = Color.Unspecified
-        private set
-
-    var secretColor: Color = Color.Unspecified
-        private set
-
-    var scamColor: Color = Color.Unspecified
-        private set
-
-    var premiumColor: Color = Color.Unspecified
-        private set
-
-    var labelColor: Color = Color.Unspecified
-        private set
-
-    var tagColors: List<Color> = []
-        private set
-
-    var tagOverflowColor: Color = Color.Unspecified
-        private set
-
-    var generalTopicColor: Color = Color.Unspecified
-        private set
-
-    var openAppColor: Color = Color.Unspecified
-        private set
-
-    var openAppContentColor: Color = Color.Unspecified
-        private set
-
-    var titleTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var textTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var authorTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var draftTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var dateTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var badgeTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var smallLabelTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var openAppTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var topicHighlightColor: Color = Color.Unspecified
-        private set
-
-    var topicArrowColor: Color = Color.Unspecified
-        private set
-
-    fun avatarSize(value: Dp) {
-        avatarSize = value
+    fun storyUnseenColors(
+        top: Color,
+        bottom: Color,
+    ) {
+        StoryUnseenTop.provide(top)
+        StoryUnseenBottom.provide(bottom)
     }
 
-    fun avatarStart(value: Dp) {
-        avatarStart = value
+    fun storyCloseFriendsColors(
+        top: Color,
+        bottom: Color,
+    ) {
+        StoryCloseFriendsTop.provide(top)
+        StoryCloseFriendsBottom.provide(bottom)
     }
 
-    fun contentEnd(value: Dp) {
-        contentEnd = value
+    fun storyLiveColors(
+        top: Color,
+        bottom: Color,
+    ) {
+        StoryLiveTop.provide(top)
+        StoryLiveBottom.provide(bottom)
     }
 
-    fun dateEnd(value: Dp) {
-        dateEnd = value
-    }
+    fun storySeenColor(value: Color) = StorySeenColor.provide(value)
 
-    fun titleBaseline(value: TextUnit) {
-        titleBaseline = value
-    }
+    fun voiceChatBarColor(value: Color) = VoiceChatBarColor.provide(value)
 
-    fun textBaseline(value: TextUnit) {
-        textBaseline = value
-    }
+    fun autoDeleteContentColor(value: Color) = AutoDeleteContentColor.provide(value)
 
-    fun textLineHeight(value: TextUnit) {
-        textLineHeight = value
-    }
+    fun subscriptionColor(value: Color) = SubscriptionColor.provide(value)
 
-    fun bottomPadding(value: TextUnit) {
-        bottomPadding = value
-    }
+    fun secretColor(value: Color) = SecretColor.provide(value)
 
-    fun titleDateGap(value: Dp) {
-        titleDateGap = value
-    }
+    fun premiumColor(value: Color) = PremiumColor.provide(value)
 
-    fun emojiStatusSize(value: Dp) {
-        emojiStatusSize = value
-    }
+    fun tagColors(value: List<Color>) = TagColors.provide(value)
 
-    fun verifiedSize(value: Dp) {
-        verifiedSize = value
-    }
+    fun tagOverflowColor(value: Color) = TagOverflowColor.provide(value)
 
-    fun mutedIconSize(value: Dp) {
-        mutedIconSize = value
-    }
+    fun generalTopicColor(value: Color) = GeneralTopicColor.provide(value)
 
-    fun statusIconSize(value: Dp) {
-        statusIconSize = value
-    }
+    fun topicHighlightColor(value: Color) = TopicHighlightColor.provide(value)
 
-    fun badgeGap(value: Dp) {
-        badgeGap = value
-    }
+    fun topicArrowColor(value: Color) = TopicArrowColor.provide(value)
 
-    fun badgeBottom(value: Dp) {
-        badgeBottom = value
-    }
+    fun title(style: Style) = provideNestedStyle(TitleSlot, style.toCommonStyle())
 
-    fun thumbnailSize(value: Dp) {
-        thumbnailSize = value
-    }
+    fun date(style: Style) = provideNestedStyle(DateSlot, style.toCommonStyle())
 
-    fun separatorEnd(value: Dp) {
-        separatorEnd = value
-    }
+    fun text(style: Style) = provideNestedStyle(TextLineSlot, style.toCommonStyle())
 
-    fun containerColor(value: Color) {
-        containerColor = value
-    }
+    fun countBadge(style: Style) = provideNestedStyle(CountBadgeKey, style.toCommonStyle())
 
-    fun pinnedContainerColor(value: Color) {
-        pinnedContainerColor = value
-    }
+    fun openApp(style: Style) = provideNestedStyle(OpenAppKey, style.toCommonStyle())
 
-    fun separatorColor(value: Color) {
-        separatorColor = value
-    }
+    fun label(style: Style) = provideNestedStyle(LabelKey, style.toCommonStyle())
 
-    fun iconColor(value: Color) {
-        iconColor = value
-    }
+    fun warning(style: Style) = provideNestedStyle(WarningKey, style.toCommonStyle())
 
-    fun checkColor(value: Color) {
-        checkColor = value
-    }
-
-    fun pendingColor(value: Color) {
-        pendingColor = value
-    }
-
-    fun failedColor(value: Color) {
-        failedColor = value
-    }
-
-    fun failedContentColor(value: Color) {
-        failedContentColor = value
-    }
-
-    fun verifiedColor(value: Color) {
-        verifiedColor = value
-    }
-
-    fun verifiedContentColor(value: Color) {
-        verifiedContentColor = value
-    }
-
-    fun badgeColor(value: Color) {
-        badgeColor = value
-    }
-
-    fun badgeContentColor(value: Color) {
-        badgeContentColor = value
-    }
-
-    fun mutedBadgeColor(value: Color) {
-        mutedBadgeColor = value
-    }
-
-    fun mutedBadgeContentColor(value: Color) {
-        mutedBadgeContentColor = value
-    }
-
-    fun reactionBadgeColor(value: Color) {
-        reactionBadgeColor = value
-    }
-
-    fun onlineColor(value: Color) {
-        onlineColor = value
-    }
-
-    fun storyUnseenColors(value: Pair<Color, Color>) {
-        storyUnseenColors = value
-    }
-
-    fun storyCloseFriendsColors(value: Pair<Color, Color>) {
-        storyCloseFriendsColors = value
-    }
-
-    fun storyLiveColors(value: Pair<Color, Color>) {
-        storyLiveColors = value
-    }
-
-    fun storySeenColor(value: Color) {
-        storySeenColor = value
-    }
-
-    fun voiceChatBarColor(value: Color) {
-        voiceChatBarColor = value
-    }
-
-    fun autoDeleteContentColor(value: Color) {
-        autoDeleteContentColor = value
-    }
-
-    fun subscriptionColor(value: Color) {
-        subscriptionColor = value
-    }
-
-    fun liveBadgeColor(value: Color) {
-        liveBadgeColor = value
-    }
-
-    fun liveBadgeContentColor(value: Color) {
-        liveBadgeContentColor = value
-    }
-
-    fun secretColor(value: Color) {
-        secretColor = value
-    }
-
-    fun scamColor(value: Color) {
-        scamColor = value
-    }
-
-    fun premiumColor(value: Color) {
-        premiumColor = value
-    }
-
-    fun labelColor(value: Color) {
-        labelColor = value
-    }
-
-    fun tagColors(value: List<Color>) {
-        tagColors = value
-    }
-
-    fun tagOverflowColor(value: Color) {
-        tagOverflowColor = value
-    }
-
-    fun generalTopicColor(value: Color) {
-        generalTopicColor = value
-    }
-
-    fun openAppColor(value: Color) {
-        openAppColor = value
-    }
-
-    fun openAppContentColor(value: Color) {
-        openAppContentColor = value
-    }
-
-    fun titleTextStyle(value: TextStyle) {
-        titleTextStyle = value
-    }
-
-    fun textTextStyle(value: TextStyle) {
-        textTextStyle = value
-    }
-
-    fun authorTextStyle(value: TextStyle) {
-        authorTextStyle = value
-    }
-
-    fun draftTextStyle(value: TextStyle) {
-        draftTextStyle = value
-    }
-
-    fun dateTextStyle(value: TextStyle) {
-        dateTextStyle = value
-    }
-
-    fun badgeTextStyle(value: TextStyle) {
-        badgeTextStyle = value
-    }
-
-    fun smallLabelTextStyle(value: TextStyle) {
-        smallLabelTextStyle = value
-    }
-
-    fun openAppTextStyle(value: TextStyle) {
-        openAppTextStyle = value
-    }
-
-    fun topicHighlightColor(value: Color) {
-        topicHighlightColor = value
-    }
-
-    fun topicArrowColor(value: Color) {
-        topicArrowColor = value
-    }
+    fun liveBadge(style: Style) = provideNestedStyle(LiveBadgeKey, style.toCommonStyle())
 }
 
+private class ChatListItemStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    ChatListItemStyleScope
+
+internal val MutedCountBadge = StyleStateKey(false)
+internal val CountBadgeKey = NestedStyleKey("ChatListItem.CountBadge")
+internal val OpenAppKey = NestedStyleKey("ChatListItem.OpenApp")
+internal val LabelKey = NestedStyleKey("ChatListItem.Label")
+internal val WarningKey = NestedStyleKey("ChatListItem.Warning")
+internal val LiveBadgeKey = NestedStyleKey("ChatListItem.LiveBadge")
+private val Pinned = StyleStateKey(false)
+private val TitleSlot = NestedStyleKey("ChatListItem.Title")
+private val DateSlot = NestedStyleKey("ChatListItem.Date")
+private val TextLineSlot = NestedStyleKey("ChatListItem.Text")
+private val AvatarStart = stylePropertyOf("ChatListItem.AvatarStart", ::lerp) { 0.dp }
+private val ContentEnd = stylePropertyOf("ChatListItem.ContentEnd", ::lerp) { 0.dp }
+private val DateEnd = stylePropertyOf("ChatListItem.DateEnd", ::lerp) { 0.dp }
+private val TitleBaseline = stylePropertyOf("ChatListItem.TitleBaseline", ::lerp) { 0.sp }
+private val TextBaseline = stylePropertyOf("ChatListItem.TextBaseline", ::lerp) { 0.sp }
+private val BottomPadding = stylePropertyOf("ChatListItem.BottomPadding", ::lerp) { 0.sp }
+private val TitleDateGap = stylePropertyOf("ChatListItem.TitleDateGap", ::lerp) { 0.dp }
+private val BadgeBottom = stylePropertyOf("ChatListItem.BadgeBottom", ::lerp) { 0.dp }
+private val SeparatorEnd = stylePropertyOf("ChatListItem.SeparatorEnd", ::lerp) { 0.dp }
+private val ContainerColor = colorKey("ContainerColor")
+private val SeparatorColor = colorKey("SeparatorColor")
+private val IconColor = colorKey("IconColor")
+private val CheckColor = colorKey("CheckColor")
+private val PendingColor = colorKey("PendingColor")
+private val FailedColor = colorKey("FailedColor")
+private val FailedContentColor = colorKey("FailedContentColor")
+private val VerifiedColor = colorKey("VerifiedColor")
+private val VerifiedContentColor = colorKey("VerifiedContentColor")
+private val BadgeColor = colorKey("BadgeColor")
+private val MutedBadgeColor = colorKey("MutedBadgeColor")
+private val ReactionBadgeColor = colorKey("ReactionBadgeColor")
+private val OnlineColor = colorKey("OnlineColor")
+private val StoryUnseenTop = colorKey("StoryUnseenTop")
+private val StoryUnseenBottom = colorKey("StoryUnseenBottom")
+private val StoryCloseFriendsTop = colorKey("StoryCloseFriendsTop")
+private val StoryCloseFriendsBottom = colorKey("StoryCloseFriendsBottom")
+private val StoryLiveTop = colorKey("StoryLiveTop")
+private val StoryLiveBottom = colorKey("StoryLiveBottom")
+private val StorySeenColor = colorKey("StorySeenColor")
+private val VoiceChatBarColor = colorKey("VoiceChatBarColor")
+private val AutoDeleteContentColor = colorKey("AutoDeleteContentColor")
+private val SubscriptionColor = colorKey("SubscriptionColor")
+private val SecretColor = colorKey("SecretColor")
+private val PremiumColor = colorKey("PremiumColor")
+private val TagColors = stylePropertyOf<List<Color>>("ChatListItem.TagColors") { [] }
+private val TagOverflowColor = colorKey("TagOverflowColor")
+private val GeneralTopicColor = colorKey("GeneralTopicColor")
+private val TopicHighlightColor = colorKey("TopicHighlightColor")
+private val TopicArrowColor = colorKey("TopicArrowColor")
+
+private fun colorKey(name: String) = stylePropertyOf("ChatListItem.$name", ::lerp) { Color.Unspecified }
+
+private val TouchSizes = ChatListItemSizes(
+    avatarSize = 60.dp,
+    textLineHeight = 20.sp,
+    emojiStatusSize = 20.dp,
+    verifiedSize = 16.dp,
+    mutedIconSize = 24.dp,
+    statusIconSize = 24.dp,
+    badgeGap = 4.dp,
+    thumbnailSize = 18.dp,
+)
+private val LaptopSizes = ChatListItemSizes(
+    avatarSize = 50.dp,
+    textLineHeight = 16.sp,
+    emojiStatusSize = 16.dp,
+    verifiedSize = 14.dp,
+    mutedIconSize = 20.dp,
+    statusIconSize = 20.dp,
+    badgeGap = 9.dp,
+    thumbnailSize = 16.dp,
+)
 private val AvatarGap = 10.dp
 private val BadgeTextGap = 5.dp
 private const val LIGHTER = 0.2f
@@ -758,5 +689,6 @@ private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 private const val DARKER = 0.15f
 private const val SEEN_ALPHA = 0.4f
 private const val LABEL_ALPHA = 0.4f
+private const val LABEL_BACKGROUND = 0.125f
 private const val HIGHLIGHT_MIX = 0.1f
 private const val TOPIC_ARROW_ALPHA = 0.56f

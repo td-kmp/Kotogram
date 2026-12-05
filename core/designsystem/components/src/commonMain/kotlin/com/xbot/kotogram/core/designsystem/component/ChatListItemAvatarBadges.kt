@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.AnimatedVisibility
@@ -25,10 +27,12 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.MutableStyleState
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.extensions.background
 import com.xbot.kotogram.core.designsystem.extensions.shown
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
 import kotlin.math.floor
 
 @Composable
@@ -70,7 +75,7 @@ internal fun ChatListItemScope.OnlineDot(visible: Boolean) {
                     .size(OnlineSize)
                     .background(containerColor, CircleShape)
                     .padding(OnlineRing)
-                    .background(style.onlineColor, CircleShape),
+                    .background(onlineColor, CircleShape),
             )
         }
     }
@@ -93,17 +98,20 @@ private fun ChatListItemScope.VoiceChatBars() {
     val transition = rememberInfiniteTransition()
     val side by transition.animateFloat(SIDE_BARS[0], SIDE_BARS[0], barsSpec(SIDE_BARS))
     val middle by transition.animateFloat(MIDDLE_BARS[0], MIDDLE_BARS[0], barsSpec(MIDDLE_BARS))
-    val barColor = style.voiceChatBarColor
     Canvas(
         Modifier
             .size(VoiceChatSize)
             .background(containerColor, CircleShape)
             .padding(OnlineRing)
-            .background(style.onlineColor, CircleShape),
+            .background(onlineColor, CircleShape),
     ) {
+        val barColor = voiceChatBarColor()
         val unit = 1.dp.toPx()
         val bar = BAR_WIDTH * unit
-        listOf(BAR_LEFT to side, BAR_MIDDLE to middle, BAR_RIGHT to side).forEach { (x, height) ->
+        fun drawBar(
+            x: Float,
+            height: Float,
+        ) {
             val h = height * unit
             drawRoundRect(
                 color = barColor,
@@ -112,6 +120,9 @@ private fun ChatListItemScope.VoiceChatBars() {
                 cornerRadius = CornerRadius(bar / 2),
             )
         }
+        drawBar(BAR_LEFT, side)
+        drawBar(BAR_MIDDLE, middle)
+        drawBar(BAR_RIGHT, side)
     }
 }
 
@@ -145,15 +156,15 @@ private fun ChatListItemScope.AutoDeleteContent(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val contentColor = style.autoDeleteContentColor
-    val family = style.titleTextStyle.fontFamily
+    val family = texts.title.fontFamily
     Box(Modifier.size(AutoDeleteSize).clip(CircleShape)) {
-        BlurredCorner(style.avatarSize, avatar)
+        BlurredCorner(sizes.avatarSize, avatar)
         Spacer(
             Modifier
                 .fillMaxSize()
                 .background(AutoDeleteShade)
                 .drawWithCache {
+                    val contentColor = autoDeleteContentColor()
                     val maxWidth = size.width - with(density) { AutoDeleteTextInset.toPx() } * 2
                     var fontSize = floor(AutoDeleteSize.value * AUTO_DELETE_TEXT_SCALE)
                     var layout = measurer.measure(text, autoDeleteText(fontSize, contentColor, family))
@@ -231,7 +242,7 @@ internal fun ChatListItemScope.SubscriptionStar() {
                 .background(containerColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(KotogramIcons.PremiumStar, null, Modifier.requiredSize(StarSize), tint = style.subscriptionColor)
+            Icon(KotogramIcons.PremiumStar, null, tint = subscriptionColor, modifier = Modifier.requiredSize(StarSize))
         }
     }
 }
@@ -239,19 +250,17 @@ internal fun ChatListItemScope.SubscriptionStar() {
 @Composable
 internal fun ChatListItemScope.LiveBadge(label: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val resolver = rememberNestedStyleResolver(LiveBadgeKey, remember { MutableStyleState(null) })
         Box(
             modifier = Modifier
                 .offset(y = LiveDrop + LiveOutline)
                 .background(containerColor, PillShape)
                 .padding(LiveOutline)
-                .background(style.liveBadgeColor, PillShape)
+                .styleResolver(resolver)
+                .styleAppearance(resolver)
                 .padding(horizontal = LivePaddingX, vertical = LivePaddingY),
         ) {
-            Text(
-                text = label,
-                style = style.smallLabelTextStyle.merge(color = style.liveBadgeContentColor),
-                maxLines = 1,
-            )
+            Text(text = label, style = texts.smallLabel, maxLines = 1)
         }
     }
 }

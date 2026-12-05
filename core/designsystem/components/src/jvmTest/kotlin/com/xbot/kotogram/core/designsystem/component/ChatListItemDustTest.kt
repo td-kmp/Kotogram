@@ -23,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Density
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.effect.addSpoiler
 import org.jetbrains.skia.Image
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +82,7 @@ class ChatListItemDustTest {
 @Composable
 private fun Row(text: AnnotatedString) {
     ChatListItem(
+        onClick = {},
         avatar = {
             ChatAvatar { blur -> Avatar(null, "P", 2, Modifier.fillMaxSize(), blur = blur) }
         },
@@ -95,7 +97,7 @@ private fun spoilerText(): AnnotatedString = buildAnnotatedString {
     append("The answer is ")
     val start = length
     append("forty-two, and the rest of this long message hides under the spoiler as well")
-    addStringAnnotation(SPOILER_ANNOTATION, "", start, length)
+    addSpoiler(start, length)
 }
 
 private class RecomposeCounter(

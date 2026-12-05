@@ -124,12 +124,12 @@ internal class DefaultLanguageRepository(
     }
 
     private suspend fun download(info: LanguagePackInfo): Either<Error, LanguagePack> {
-        val (pack, time) = measureTimedValue { client.languagePack(info) }
-        pack.fold(
+        val (value, duration) = measureTimedValue { client.languagePack(info) }
+        value.fold(
             ifLeft = { logger.e { "Can't get language pack ${info.id}: ${it.message}" } },
-            ifRight = { logger.d { "Language pack ${info.id}: ${it.strings.size} strings in $time" } },
+            ifRight = { logger.d { "Language pack ${info.id}: ${it.strings.size} strings in $duration" } },
         )
-        return pack
+        return value
     }
 
     private companion object {

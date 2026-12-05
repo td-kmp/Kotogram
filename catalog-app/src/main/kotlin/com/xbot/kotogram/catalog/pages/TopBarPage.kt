@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.IconButton
 import com.xbot.kotogram.core.designsystem.component.ListItem
 import com.xbot.kotogram.core.designsystem.component.SearchField
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
 import com.xbot.kotogram.core.designsystem.component.TopBarStyle
 import com.xbot.kotogram.core.designsystem.component.rememberTopBarScrollBehavior
@@ -71,25 +71,34 @@ internal val TopBarPage = CatalogPage(
             TopBar(
                 title = { Text("Country") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = {}) },
+                navigationIcon = { GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = {}) },
             )
         },
         CatalogExample("Screen: back, title and actions") {
             TopBar(
                 title = { Text("Contacts") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
                 actions = {
                     clickableItem(onClick = {}, icon = KotogramIcons.Search, label = "Search")
                     clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More")
                 },
             )
         },
+        CatalogExample("Chat: title and status") {
+            TopBar(
+                title = { Text("Grace Hopper") },
+                subtitle = { Text("last seen recently") },
+                modifier = Modifier.fillMaxWidth(),
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                actions = { clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More") },
+            )
+        },
         CatalogExample("Title at the start, as on Android") {
             TopBar(
                 title = { Text("Contacts") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
                 actions = { clickableItem(onClick = {}, icon = KotogramIcons.Search, label = "Search") },
                 style = TopBarStyle { centeredTitle(false) },
             )
@@ -104,7 +113,7 @@ internal val TopBarPage = CatalogPage(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
                 actions = { clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More") },
             )
         },

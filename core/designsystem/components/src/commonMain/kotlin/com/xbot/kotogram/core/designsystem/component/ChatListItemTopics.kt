@@ -1,30 +1,49 @@
 package com.xbot.kotogram.core.designsystem.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xbot.kotogram.core.designsystem.extensions.glyphBounds
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
@@ -37,10 +56,20 @@ import kotlin.math.roundToInt
 internal fun ChatListItemScope.TopicsLine(
     topics: List<ForumTopic>,
     modifier: Modifier = Modifier,
+    firstTopicModifier: Modifier = Modifier,
 ) {
     Layout(
         modifier = modifier,
-        content = { topics.forEach { TopicChip(it) } },
+        content = {
+            topics.forEachIndexed { index, topic ->
+                TopicChip(
+                    topic,
+                    if (index ==
+                        0
+                    ) firstTopicModifier else Modifier,
+                )
+            }
+        },
     ) { measurables, constraints ->
         var remaining = constraints.maxWidth
         val placeables = mutableListOf<Placeable>()
@@ -73,17 +102,21 @@ internal fun ChatListItemScope.TopicsLine(
 }
 
 @Composable
-private fun ChatListItemScope.TopicChip(topic: ForumTopic) {
+private fun ChatListItemScope.TopicChip(
+    topic: ForumTopic,
+    modifier: Modifier = Modifier,
+) {
     val titleStyle = if (topic.unread) texts.author else texts.text
     Layout(
+        modifier = modifier,
         content = {
             Text(topic.title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when (val icon = topic.icon) {
                 General -> Icon(
                     imageVector = KotogramIcons.GeneralTopic,
                     contentDescription = null,
+                    tint = generalTopicColor,
                     modifier = Modifier.size(TopicIconSize),
-                    tint = style.generalTopicColor,
                 )
 
                 is Bubble -> TopicBubble(topic.title, icon.color, Modifier.size(TopicIconSize))
@@ -193,16 +226,21 @@ private val TopicBubblePath: Path = PathParser().parsePathString(
 ).toPath()
 
 @Suppress("MagicNumber")
-private val TopicColors: Map<Int, Pair<List<Long>, List<Long>>> = mapOf(
-    0x6FB9F0 to ([0xFF6FB9F0, 0xFF0261E4] to [0xFF026CB5, 0xFF064BB7]),
-    0xFFD67E to ([0xFFFFD67E, 0xFFFC8601] to [0xFFDA9400, 0xFFFA5F00]),
-    0xCB86DB to ([0xFFCB86DB, 0xFF9338AF] to [0xFF812E98, 0xFF6F2B87]),
-    0x8EEE98 to ([0xFF8EEE98, 0xFF02B504] to [0xFF02A01B, 0xFF009716]),
-    0xFF93B2 to ([0xFFFF93B2, 0xFFE23264] to [0xFFFC447A, 0xFFC80C46]),
-    0xFB6F5F to ([0xFFFB6F5F, 0xFFD72615] to [0xFFDC1908, 0xFFB61506]),
+private val TopicColors: Map<Int, TopicPalette> = mapOf(
+    0x6FB9F0 to TopicPalette([0xFF6FB9F0, 0xFF0261E4], [0xFF026CB5, 0xFF064BB7]),
+    0xFFD67E to TopicPalette([0xFFFFD67E, 0xFFFC8601], [0xFFDA9400, 0xFFFA5F00]),
+    0xCB86DB to TopicPalette([0xFFCB86DB, 0xFF9338AF], [0xFF812E98, 0xFF6F2B87]),
+    0x8EEE98 to TopicPalette([0xFF8EEE98, 0xFF02B504], [0xFF02A01B, 0xFF009716]),
+    0xFF93B2 to TopicPalette([0xFFFF93B2, 0xFFE23264], [0xFFFC447A, 0xFFC80C46]),
+    0xFB6F5F to TopicPalette([0xFFFB6F5F, 0xFFD72615], [0xFFDC1908, 0xFFB61506]),
 )
 
 private val DefaultTopicColors = TopicColors.getValue(0x6FB9F0)
+
+private data class TopicPalette(
+    val fill: List<Long>,
+    val stroke: List<Long>,
+)
 
 private const val TOPIC_CANVAS = 32f
 
@@ -211,3 +249,62 @@ private const val TOPIC_SHIFT = 2f
 private const val TOPIC_LETTER = 15f
 
 private const val TOPIC_LETTER_RISE = 0.05f
+
+@Stable
+internal class TopicPress(
+    val interactions: MutableInteractionSource,
+    val alpha: State<Float>,
+    enabled: Boolean,
+) {
+    val dimmed: Modifier = if (enabled) Modifier.graphicsLayer { alpha = this@TopicPress.alpha.value } else Modifier
+}
+
+@Composable
+internal fun rememberTopicPress(enabled: Boolean): TopicPress {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val alpha = animateFloatAsState(
+        targetValue = if (pressed) TOPIC_PRESSED_ALPHA else 1f,
+        animationSpec = if (pressed) snap() else tween(TOPIC_RELEASE_MILLIS),
+    )
+    return remember(interactions, alpha, enabled) { TopicPress(interactions, alpha, enabled) }
+}
+
+@Composable
+internal fun TopicButton(
+    shape: HighlightShape?,
+    title: String,
+    press: TopicPress,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Spacer(
+        modifier
+            .clip(remember(shape) { shape?.let(::TopicButtonShape) ?: RectangleShape })
+            .clickable(interactionSource = press.interactions, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = title },
+    )
+}
+
+// Adapted from Telegram for iOS's ChatListItemNode.hitTest: a touch is the topic's when it falls in one of the highlight's two rects.
+private class TopicButtonShape(
+    private val highlight: HighlightShape,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val bounds = highlight.bounds()
+        val origin = Offset(bounds.left.roundToInt().toFloat(), bounds.top.roundToInt().toFloat())
+        val path = Path().apply {
+            addRect(highlight.top.translate(-origin))
+            addRect(highlight.bottom.translate(-origin))
+        }
+        return Outline.Generic(path)
+    }
+}
+
+// Adapted from Telegram for iOS's compound topic button: pressed, the highlight, the text and the first topic dim to 0.65.
+private const val TOPIC_PRESSED_ALPHA = 0.65f
+private const val TOPIC_RELEASE_MILLIS = 200

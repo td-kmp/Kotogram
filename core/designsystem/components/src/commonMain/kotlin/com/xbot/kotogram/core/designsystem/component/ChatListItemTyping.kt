@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 @file:Suppress("MatchingDeclarationName")
 
 package com.xbot.kotogram.core.designsystem.component
@@ -12,7 +14,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -53,12 +55,14 @@ fun ChatListItemScope.Typing(
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(look.durationMillis, easing = look.easing), RepeatMode.Restart),
     )
-    val color = texts.text.color.copy(alpha = texts.text.color.alpha * INDICATOR_ALPHA)
+    val content = rememberContentResolver()
+    val textColor = rememberContentColor(content, Color.Unspecified)
     Layout(
         modifier = modifier,
         content = {
             Text(text, style = texts.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Canvas(Modifier.size(IndicatorWidth, IndicatorHeight)) {
+            Canvas(Modifier.size(IndicatorWidth, IndicatorHeight).styleResolver(content)) {
+                val color = textColor().let { it.copy(alpha = it.alpha * INDICATOR_ALPHA) }
                 when (action) {
                     TypingAction.Typing -> drawTypingDots(progress, color)
                     TypingAction.RecordingVoice -> drawVoiceWaves(progress, color)
@@ -148,10 +152,11 @@ private fun DrawScope.drawVoiceWaves(
     val unit = 1.dp.toPx()
     val origin = Offset(WAVES_LEFT * unit, size.height / 2 + unit)
     val angle = WAVES_ANGLE
-    listOf(0f to WAVES_FIRST_POWER, 1f to WAVES_POWER, 2f to WAVES_POWER).forEach { (step, power) ->
+    for (step in 0..2) {
+        val power = if (step == 0) WAVES_FIRST_POWER else WAVES_POWER
         val radius = progress * WAVES_DELTA + step * WAVES_DELTA
         val alpha = 1 - cos(radius / (3 * WAVES_DELTA) * PI).pow(power).toFloat()
-        if (radius <= 0f) return@forEach
+        if (radius <= 0f) continue
         drawArc(
             color = color.copy(alpha = color.alpha * alpha.coerceIn(0f, 1f)),
             startAngle = -angle,

@@ -7,6 +7,7 @@ import com.xbot.kotogram.feature.auth.domain.model.LoginFlow
 import com.xbot.kotogram.feature.auth.domain.model.LoginMethod
 import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
 import com.xbot.kotogram.feature.auth.impl.extensions.toAuthStep
+import io.xbot.tdlib.api.AuthorizationState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -26,7 +27,7 @@ internal class AuthViewModel(
 
     override val container =
         orbitContainer<AuthScreenState, Nothing>(AuthScreenState(flow = flow)) {
-            combine(loginEntry.method, authRepository.authorizationState, dismissedStep, ::Triple)
+            combine(loginEntry.method, authRepository.authorizationState, dismissedStep, ::AuthInputs)
                 .collect { (method, authorizationState, dismissed) ->
                     val step = authorizationState.toAuthStep()
                     if (dismissed != null && step != dismissed) dismissedStep.value = null
@@ -76,3 +77,9 @@ internal class AuthViewModel(
         return listOfNotNull(entry, step?.takeUnless { it == dismissed })
     }
 }
+
+private data class AuthInputs(
+    val method: LoginMethod,
+    val authorizationState: AuthorizationState,
+    val dismissed: AuthStep?,
+)

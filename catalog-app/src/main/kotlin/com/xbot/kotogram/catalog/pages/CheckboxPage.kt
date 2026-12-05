@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.catalog.pages
 
 import androidx.compose.foundation.layout.Arrangement
@@ -5,7 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.Checkbox
 import com.xbot.kotogram.core.designsystem.component.CheckboxStyle
 import com.xbot.kotogram.core.designsystem.component.ListItem
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val CheckboxPage = CatalogPage(
     id = "checkbox",
@@ -72,8 +76,8 @@ internal val CheckboxPage = CatalogPage(
 
 private val MaterialCheckbox = CheckboxStyle {
     size(18.dp)
-    shape(RoundedCornerShape(2.dp))
-    borderWidth(2.dp)
+    boxShape(RoundedCornerShape(2.dp))
+    boxBorderWidth(2.dp)
     checkWidth(2.dp)
     checkCap(StrokeCap.Butt)
     checkmark(Offset(3.7f / 18, 9.3f / 18), Offset(7f / 18, 12.6f / 18), Offset(14.3f / 18, 5.3f / 18))

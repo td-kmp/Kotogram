@@ -86,7 +86,7 @@ import kotlin.test.fail
 class ChatListRowMappingTest {
     @Test
     fun rowsAreTheRecordedOnes() {
-        val actual = cases().joinToString("\n\n") { (name, entry) -> "## $name\n${entry.toRow().describe()}" } + "\n"
+        val actual = cases().joinToString("\n\n") { "## ${it.first}\n${it.second.toRow().describe()}" } + "\n"
         val recorded = java.io.File("src/jvmTest/resources/chat-list-rows.txt")
         if (System.getenv("RECORD_CHAT_ROWS") != null) {
             recorded.parentFile.mkdirs()

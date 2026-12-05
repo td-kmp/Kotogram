@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -13,6 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.animate
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.contentPadding
+import androidx.compose.foundation.style.focused
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.styleGraphicsLayer
+import androidx.compose.foundation.style.stylePlacement
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -20,12 +32,11 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.insert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -50,12 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolver
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 
 @Composable
 fun PhoneNumberField(
@@ -74,91 +84,67 @@ fun PhoneNumberField(
     style: PhoneNumberFieldStyle = PhoneNumberFieldStyle,
     countryMenu: @Composable () -> Unit = {},
 ) {
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::PhoneNumberFieldStyleScope, PhoneNumberFieldStyle.Adaptive then style)
-    val countryStyle = remember(style) { style.countryStyle() }
-    val numberStyle = remember(style) { style.numberStyle() }
     val format = remember(callingCodeLength, numberPattern) { PhoneNumberFormat(callingCodeLength, numberPattern) }
     val interactionSource = remember { MutableInteractionSource() }
+    // Workaround: the style's node starts listening after the first frame, and a focus requested earlier would be lost.
     val focused by interactionSource.collectIsFocusedAsState()
-    val containerColor = rememberUpdatedState(style.containerColor)
-    val indicatorColor = animateColorAsState(
-        targetValue = when {
-            isError -> style.errorIndicatorColor
-            focused -> style.focusedIndicatorColor
-            else -> Color.Transparent
-        },
-        animationSpec = style.colorAnimationSpec,
-    )
+    val cardState = rememberUpdatedStyleState(null) {
+        it.isFocused = focused
+        it[FieldError] = isError
+    }
+    val card = rememberStyleResolver(PhoneNumberFieldStyle.Adaptive, style, ::PhoneNumberFieldStyleScopeImpl, cardState)
+    val rows = rememberPhoneRows()
     Column(
         modifier
-            .width(style.width)
-            .textFieldContainer(style.shape, containerColor, indicatorColor, style.indicatorThickness)
-            .clip(style.shape),
+            .styleResolver(card)
+            .stylePlacement(card)
+            .fieldContainer(card)
+            .styleGraphicsLayer(card),
     ) {
         Box {
             ListItem(
                 headlineContent = {
                     Text(
                         text = country.ifEmpty { countryPlaceholder },
-                        color = if (country.isEmpty()) style.hintColor else Color.Unspecified,
+                        color = if (country.isEmpty()) rows.hintColor else Color.Unspecified,
+                        style = LocalTextStyle.current.merge(rows.countryTextStyle),
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                     )
                 },
                 modifier = Modifier.semantics { role = Role.DropdownList },
                 trailingContent = {
-                    Icon(KotogramIcons.ChevronRight, contentDescription = null, Modifier.size(style.chevronSize))
+                    Icon(KotogramIcons.ChevronRight, contentDescription = null, Modifier.size(rows.chevronSize))
                 },
                 onClick = onCountryClick.takeUnless { readOnly },
                 position = ListItemPosition.First,
-                style = countryStyle,
+                style = rows.countryStyle,
             )
             countryMenu()
         }
         TextField(
             state = state,
+            field = rememberFieldStyle(
+                TextFieldStyle.Adaptive,
+                rows.numberStyle,
+                ::TextFieldStyleScopeImpl,
+                enabled = true,
+                isError = isError,
+                interactionSource = interactionSource,
+            ),
+            texts = rememberNumberTexts(rows.numberTextStyle),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             readOnly = readOnly,
             placeholder = { Text(numberPlaceholder, maxLines = 1) },
-            mask = { Text(format.mask(state.text, numberPlaceholder), color = style.hintColor, maxLines = 1) },
+            mask = { Text(format.mask(state.text, numberPlaceholder), color = rows.hintColor, maxLines = 1) },
             isError = isError,
             inputTransformation = DigitsOnly,
             outputTransformation = format,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
             onKeyboardAction = { onSubmit() },
             lineLimits = TextFieldLineLimits.SingleLine,
-            style = numberStyle,
             interactionSource = interactionSource,
         )
-    }
-}
-
-private fun PhoneNumberFieldStyleScope.countryStyle(): ListItemStyle {
-    val field = this
-    return ListItemStyle {
-        minHeight(field.minRowHeight)
-        contentPadding(field.contentPadding)
-        groupShape(RoundedCornerShape(0.dp))
-        containerColor(Color.Transparent)
-        dividerColor(field.separatorColor)
-        headlineTextStyle(field.countryTextStyle)
-    }
-}
-
-private fun PhoneNumberFieldStyleScope.numberStyle(): TextFieldStyle {
-    val field = this
-    return TextFieldStyle {
-        minWidth(0.dp)
-        minHeight(field.minRowHeight)
-        shape(RectangleShape)
-        containerColor(Color.Transparent)
-        contentPadding(field.contentPadding)
-        textStyle(field.numberTextStyle)
-        placeholderTextStyle(field.numberTextStyle.copy(color = field.hintColor))
-        focusedIndicatorColor(Color.Transparent)
-        unfocusedIndicatorColor(Color.Transparent)
-        errorIndicatorColor(Color.Transparent)
     }
 }
 
@@ -213,158 +199,116 @@ private object DigitsOnly : InputTransformation {
 private const val MAX_DIGITS = 15
 private const val PLUS_AND_SPACE = 2
 
+@Immutable
+private class PhoneRows(
+    val countryStyle: ListItemStyle,
+    val numberStyle: TextFieldStyle,
+    val countryTextStyle: TextStyle,
+    val numberTextStyle: TextStyle,
+    val hintColor: Color,
+    val chevronSize: Dp,
+)
+
+@Composable
+private fun rememberPhoneRows(): PhoneRows {
+    val theme = KotogramTheme.values
+    val laptop = mediaQueryInfo().isLaptop
+    return remember(theme, laptop) {
+        val height = if (laptop) 40.dp else 50.dp
+        val padding = if (laptop) PaddingValues(
+            theme.spacing.small,
+        ) else PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+        val separator = theme.colors.outline.copy(alpha = SEPARATOR_ALPHA)
+        val hint = theme.colors.onSurfaceVariant
+        PhoneRows(
+            countryStyle = ListItemStyle {
+                minHeight(height)
+                contentPadding(padding)
+                groupShape(RoundedCornerShape(0.dp))
+                background(Color.Transparent)
+                dividerColor(separator)
+            },
+            numberStyle = TextFieldStyle {
+                minWidth(0.dp)
+                containerMinHeight(height)
+                containerShape(RectangleShape)
+                containerColor(Color.Transparent)
+                fieldPadding(padding)
+                placeholder { contentColor(hint) }
+                indicatorColor(Color.Transparent)
+                focused { indicatorColor(Color.Transparent) }
+                state(FieldError) { indicatorColor(Color.Transparent) }
+            },
+            countryTextStyle = theme.typography.bodyLarge.merge(color = theme.colors.onSurface),
+            numberTextStyle = theme.typography.bodyLarge.merge(
+                fontFamily = FontFamily.Monospace,
+                color = theme.colors.onSurface,
+            ),
+            hintColor = hint,
+            chevronSize = if (laptop) 20.dp else 24.dp,
+        )
+    }
+}
+
 @Suppress("MagicNumber")
-fun interface PhoneNumberFieldStyle : ComponentStyle<PhoneNumberFieldStyleScope> {
+fun interface PhoneNumberFieldStyle : CustomStyle<PhoneNumberFieldStyleScope> {
     companion object : PhoneNumberFieldStyle {
         override fun PhoneNumberFieldStyleScope.applyStyle() {}
 
         val Default = PhoneNumberFieldStyle {
             width(280.dp)
-            minRowHeight(50.dp)
-            shape(theme.shapes.medium)
-            contentPadding(PaddingValues(horizontal = 16.dp, vertical = 12.dp))
+            containerShape(theme.shapes.medium)
+            clip()
             containerColor(theme.colors.surfaceContainerHighest)
-            separatorColor(theme.colors.outline.copy(alpha = 0.12f))
-            hintColor(theme.colors.onSurfaceVariant)
-            chevronSize(24.dp)
-            countryTextStyle(theme.typography.bodyLarge.merge(color = theme.colors.onSurface))
-            numberTextStyle(
-                theme.typography.bodyLarge.merge(
-                    fontFamily = FontFamily.Monospace,
-                    color = theme.colors.onSurface,
-                ),
-            )
             indicatorThickness(2.dp)
-            focusedIndicatorColor(theme.colors.primary)
-            errorIndicatorColor(theme.colors.error)
-            colorAnimationSpec(tween(150))
+            animate(tween(150)) {
+                indicatorColor(Color.Transparent)
+                focused { indicatorColor(theme.colors.primary) }
+                state(FieldError) { indicatorColor(theme.colors.error) }
+            }
         }
 
         val Adaptive = Default then PhoneNumberFieldStyle {
             laptop {
-                minRowHeight(40.dp)
-                contentPadding(PaddingValues(theme.spacing.small))
-                chevronSize(20.dp)
-                focusedIndicatorColor(Color.Transparent)
-                errorIndicatorColor(Color.Transparent)
+                animate(tween(150)) {
+                    focused { indicatorColor(Color.Transparent) }
+                    state(FieldError) { indicatorColor(Color.Transparent) }
+                }
             }
         }
     }
 }
 
-infix fun PhoneNumberFieldStyle.then(other: PhoneNumberFieldStyle): PhoneNumberFieldStyle = when {
-    other === PhoneNumberFieldStyle -> this
-
-    this === PhoneNumberFieldStyle -> other
-
-    else -> PhoneNumberFieldStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
+interface PhoneNumberFieldStyleScope : StyleScope {
+    fun containerShape(value: Shape) {
+        FieldContainerShape.provide(value)
+        shape(value)
     }
+
+    fun containerColor(value: Color) = FieldContainerColor.provide(value)
+
+    fun indicatorThickness(value: Dp) = FieldIndicatorThickness.provide(value)
+
+    fun indicatorColor(value: Color) = FieldIndicatorColor.provide(value)
 }
 
-@Suppress("TooManyFunctions")
-class PhoneNumberFieldStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<PhoneNumberFieldStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class PhoneNumberFieldStyleScopeImpl(
+    style: StyleScope,
+) : StyleScope by style,
+    PhoneNumberFieldStyleScope
 
-    var width: Dp = Dp.Unspecified
-        private set
+private const val SEPARATOR_ALPHA = 0.12f
 
-    var minRowHeight: Dp = Dp.Unspecified
-        private set
-
-    var shape: Shape = RectangleShape
-        private set
-
-    var contentPadding: PaddingValues = PaddingValues()
-        private set
-
-    var containerColor: Color = Color.Unspecified
-        private set
-
-    var separatorColor: Color = Color.Unspecified
-        private set
-
-    var hintColor: Color = Color.Unspecified
-        private set
-
-    var chevronSize: Dp = Dp.Unspecified
-        private set
-
-    var countryTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var numberTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var indicatorThickness: Dp = Dp.Unspecified
-        private set
-
-    var focusedIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var errorIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var colorAnimationSpec: AnimationSpec<Color> = snap()
-        private set
-
-    fun width(width: Dp) {
-        this.width = width
-    }
-
-    fun minRowHeight(height: Dp) {
-        minRowHeight = height
-    }
-
-    fun shape(shape: Shape) {
-        this.shape = shape
-    }
-
-    fun contentPadding(padding: PaddingValues) {
-        contentPadding = padding
-    }
-
-    fun containerColor(color: Color) {
-        containerColor = color
-    }
-
-    fun separatorColor(color: Color) {
-        separatorColor = color
-    }
-
-    fun hintColor(color: Color) {
-        hintColor = color
-    }
-
-    fun chevronSize(size: Dp) {
-        chevronSize = size
-    }
-
-    fun countryTextStyle(style: TextStyle) {
-        countryTextStyle = style
-    }
-
-    fun numberTextStyle(style: TextStyle) {
-        numberTextStyle = style
-    }
-
-    fun indicatorThickness(thickness: Dp) {
-        indicatorThickness = thickness
-    }
-
-    fun focusedIndicatorColor(color: Color) {
-        focusedIndicatorColor = color
-    }
-
-    fun errorIndicatorColor(color: Color) {
-        errorIndicatorColor = color
-    }
-
-    fun colorAnimationSpec(spec: AnimationSpec<Color>) {
-        colorAnimationSpec = spec
+@Composable
+private fun rememberNumberTexts(textStyle: TextStyle): TextFieldTexts {
+    val texts = rememberTextFieldTexts()
+    return remember(texts, textStyle) {
+        TextFieldTexts(
+            text = textStyle,
+            placeholder = textStyle.copy(color = Color.Unspecified),
+            title = texts.title,
+            suggestion = texts.suggestion,
+            supporting = texts.supporting,
+        )
     }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.background
@@ -9,13 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.MutableStyleState
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
@@ -43,10 +47,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.xbot.kotogram.core.designsystem.extensions.shownLineRight
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -61,12 +67,19 @@ fun ChatListItemScope.Title(
     emojiStatus: @Composable (() -> Unit)? = null,
     botVerification: @Composable (() -> Unit)? = null,
 ) {
-    val titleStyle = if (secret) texts.title.merge(color = style.secretColor) else texts.title
     val measurer = rememberTextMeasurer()
+    val content = rememberContentResolver()
+    val inherited = rememberContentColor(content, Color.Unspecified)
+    val titleColor = if (secret) secretColor else inherited
     Layout(
         modifier = modifier,
         content = {
-            Spacer(Modifier.layoutId(TitlePart.Text).titleText(text, titleStyle, measurer, texts.ellipsisWidth))
+            Spacer(
+                Modifier
+                    .layoutId(TitlePart.Text)
+                    .styleResolver(content)
+                    .titleText(text, texts.title, titleColor, measurer, texts.ellipsisWidth),
+            )
             if (botVerification != null) {
                 Box(Modifier.layoutId(TitlePart.BotVerification).size(BotVerificationSize), Alignment.Center) {
                     botVerification()
@@ -76,12 +89,12 @@ fun ChatListItemScope.Title(
                 Icon(
                     imageVector = KotogramIcons.SecretLock,
                     contentDescription = null,
+                    tint = secretColor,
                     modifier = Modifier.layoutId(TitlePart.Secret),
-                    tint = style.secretColor,
                 )
             }
             if (emojiStatus != null) {
-                Box(Modifier.layoutId(TitlePart.EmojiStatus).size(style.emojiStatusSize), Alignment.Center) {
+                Box(Modifier.layoutId(TitlePart.EmojiStatus).size(sizes.emojiStatusSize), Alignment.Center) {
                     emojiStatus()
                 }
             }
@@ -90,36 +103,42 @@ fun ChatListItemScope.Title(
                 Icon(
                     imageVector = KotogramIcons.SpeakerOff,
                     contentDescription = null,
-                    modifier = Modifier.layoutId(TitlePart.Muted).size(style.mutedIconSize),
-                    tint = style.iconColor,
+                    tint = iconColor,
+                    modifier = Modifier.layoutId(TitlePart.Muted).size(sizes.mutedIconSize),
                 )
             }
             if (label != null) TitleLabel(label, Modifier.layoutId(TitlePart.Label))
         },
-        measurePolicy = remember(style, texts, mark) { TitleMeasurePolicy(style, texts.title.fontSize, mark) },
+        measurePolicy = remember(sizes, texts, mark) {
+            TitleMeasurePolicy(sizes.mutedIconSize, texts.title.fontSize, mark)
+        },
     )
 }
 
 private fun Modifier.titleText(
     title: String,
     style: TextStyle,
+    color: ColorProducer,
     measurer: TextMeasurer,
     ellipsis: Float,
-): Modifier = this then TitleTextElement(title, style, measurer, ellipsis)
+): Modifier = this then TitleTextElement(title, style, color, measurer, ellipsis)
 
 private data class TitleTextElement(
     val title: String,
     val style: TextStyle,
+    val color: ColorProducer,
     val measurer: TextMeasurer,
     val ellipsis: Float,
 ) : ModifierNodeElement<TitleTextNode>() {
-    override fun create() = TitleTextNode(title, style, measurer, ellipsis)
+    override fun create() = TitleTextNode(title, style, color, measurer, ellipsis)
 
     override fun update(node: TitleTextNode) {
         node.title = title
         node.style = style
+        node.color = color
         node.measurer = measurer
         node.ellipsis = ellipsis
+        node.invalidateDraw()
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -131,6 +150,7 @@ private data class TitleTextElement(
 private class TitleTextNode(
     var title: String,
     var style: TextStyle,
+    var color: ColorProducer,
     var measurer: TextMeasurer,
     var ellipsis: Float,
 ) : Modifier.Node(),
@@ -156,7 +176,8 @@ private class TitleTextNode(
             textLayout = result
             invalidateDraw()
         }
-        val (width, height) = result.size
+        val width = result.size.width
+        val height = result.size.height
         val end = ceil(result.shownLineRight(0, ellipsis)).toInt()
         val placeable = measurable.measure(Constraints.fixed(width, height))
         val lines = mapOf(FirstBaseline to result.firstBaseline.roundToInt(), TitleTextEnd to end)
@@ -164,7 +185,7 @@ private class TitleTextNode(
     }
 
     override fun ContentDrawScope.draw() {
-        textLayout?.let { drawText(it) }
+        textLayout?.let { drawText(it, color = color()) }
         drawContent()
     }
 
@@ -181,33 +202,29 @@ private fun ChatListItemScope.TitleMarkIcon(
     modifier: Modifier = Modifier,
 ) {
     when (mark) {
-        TitleMark.Verified -> VerifiedBadge(
-            style.verifiedColor,
-            style.verifiedContentColor,
-            modifier.size(style.verifiedSize),
-        )
+        TitleMark.Verified -> VerifiedBadge(verifiedColor, verifiedContentColor, modifier.size(sizes.verifiedSize))
 
-        TitleMark.Premium -> Box(modifier.size(style.emojiStatusSize), Alignment.Center) {
+        TitleMark.Premium -> Box(modifier.size(sizes.emojiStatusSize), Alignment.Center) {
             Icon(
                 imageVector = KotogramIcons.PremiumStar,
                 contentDescription = null,
-                modifier = Modifier.size(style.emojiStatusSize * PREMIUM_STAR_SCALE),
-                tint = style.premiumColor,
+                tint = premiumColor,
+                modifier = Modifier.size(sizes.emojiStatusSize * PREMIUM_STAR_SCALE),
             )
         }
 
-        is TitleMark.Warning -> Box(
-            modifier = modifier
-                .height(WarningHeight)
-                .border(WarningBorder, style.scamColor, RoundedCornerShape(WarningCorner))
-                .padding(horizontal = WarningPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = mark.label,
-                style = texts.smallLabel.merge(color = style.scamColor),
-                maxLines = 1,
-            )
+        is TitleMark.Warning -> {
+            val resolver = rememberNestedStyleResolver(WarningKey, remember { MutableStyleState(null) })
+            Box(
+                modifier = modifier
+                    .height(WarningHeight)
+                    .styleResolver(resolver)
+                    .styleAppearance(resolver)
+                    .padding(horizontal = WarningPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = mark.label, style = texts.smallLabel, maxLines = 1)
+            }
         }
     }
 }
@@ -217,24 +234,21 @@ private fun ChatListItemScope.TitleLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val background = style.labelColor.copy(alpha = style.labelColor.alpha * LABEL_BACKGROUND)
+    val resolver = rememberNestedStyleResolver(LabelKey, remember { MutableStyleState(null) })
     Box(
         modifier = modifier
-            .background(background, RoundedCornerShape(LabelCorner))
+            .styleResolver(resolver)
+            .styleAppearance(resolver)
             .padding(horizontal = LabelPaddingX, vertical = LabelPaddingY),
     ) {
-        Text(
-            text = text,
-            style = texts.smallLabel.merge(color = style.labelColor),
-            maxLines = 1,
-        )
+        Text(text = text, style = texts.smallLabel, maxLines = 1)
     }
 }
 
 private enum class TitlePart { Text, BotVerification, Secret, EmojiStatus, Mark, Muted, Label }
 
 private class TitleMeasurePolicy(
-    private val style: ChatListItemStyleScope,
+    private val mutedIconSize: Dp,
     private val fontSize: TextUnit,
     private val mark: TitleMark?,
 ) : MeasurePolicy {
@@ -243,7 +257,7 @@ private class TitleMeasurePolicy(
         constraints: Constraints,
     ): MeasureResult {
         val parts = measurables.associateBy { it.layoutId as TitlePart }
-        val icons = parts.filterKeys { it != TitlePart.Text }.mapValues { (_, it) -> it.measure(Constraints()) }
+        val icons = parts.filterKeys { it != TitlePart.Text }.mapValues { it.value.measure(Constraints()) }
         val leading = if (icons[TitlePart.BotVerification] != null) BotVerificationOffset.roundToPx() else 0
         val textStart = leading + (icons[TitlePart.Secret]?.let { it.width + SecretGap.roundToPx() } ?: 0)
         val labelReserve = icons[TitlePart.Label]?.let { it.width + LabelReserve.roundToPx() } ?: 0
@@ -304,7 +318,7 @@ private class TitleMeasurePolicy(
             val gap = if (reserve == 0) TitleIconsFirstReserve else TitleIconsNextReserve
             reserve += gap.roundToPx() + width
         }
-        if (placeables[TitlePart.Muted] != null) add(style.mutedIconSize.roundToPx())
+        if (placeables[TitlePart.Muted] != null) add(mutedIconSize.roundToPx())
         placeables[TitlePart.Secret]?.let { reserve += it.width + SecretReserve.roundToPx() }
         placeables[TitlePart.Mark]?.let { icon ->
             add(if (mark is TitleMark.Warning) icon.width else MarkReserve.roundToPx())
@@ -322,13 +336,13 @@ private class PlacedIcon(
 
 @Composable
 private fun VerifiedBadge(
-    color: Color,
-    contentColor: Color,
+    color: ColorProducer,
+    contentColor: ColorProducer,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
-        Icon(KotogramIcons.VerifiedBadge, null, Modifier.fillMaxSize(), tint = color)
-        Icon(KotogramIcons.VerifiedCheck, null, Modifier.fillMaxSize(), tint = contentColor)
+        Icon(KotogramIcons.VerifiedBadge, null, tint = color, modifier = Modifier.fillMaxSize())
+        Icon(KotogramIcons.VerifiedCheck, null, tint = contentColor, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -366,20 +380,12 @@ private const val PREMIUM_STAR_SCALE = 36f / 44
 
 private val WarningHeight = 16.dp
 
-private val WarningBorder = 1.dp
-
-private val WarningCorner = 2.dp
-
 private val WarningPadding = 4.5.dp
 
 private val LabelReserve = 8.dp
 
 private val LabelStart = 7.dp
 
-private val LabelCorner = 4.dp
-
 private val LabelPaddingX = 4.dp
 
 private val LabelPaddingY = 1.5.dp
-
-private const val LABEL_BACKGROUND = 0.125f

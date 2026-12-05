@@ -15,7 +15,9 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.xbot.kotogram"
     compileSdk {
-        version = release(libs.versions.android.compilesdk.get().toInt())
+        version = release(libs.versions.android.compilesdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+        }
     }
 
     defaultConfig {

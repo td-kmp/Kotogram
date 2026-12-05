@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSNotificationName
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
@@ -20,14 +21,15 @@ internal actual fun rememberAppForeground(): State<Boolean> {
     }
     DisposableEffect(Unit) {
         val center = NSNotificationCenter.defaultCenter
-        val changes = [
-            UIApplicationDidBecomeActiveNotification to true,
-            UIApplicationWillResignActiveNotification to false,
-            UIApplicationDidEnterBackgroundNotification to false,
+        fun observe(
+            name: NSNotificationName,
+            isActive: Boolean,
+        ) = center.addObserverForName(name, null, NSOperationQueue.mainQueue) { active.value = isActive }
+        val observers = [
+            observe(UIApplicationDidBecomeActiveNotification, true),
+            observe(UIApplicationWillResignActiveNotification, false),
+            observe(UIApplicationDidEnterBackgroundNotification, false),
         ]
-        val observers = changes.map { (name, value) ->
-            center.addObserverForName(name, null, NSOperationQueue.mainQueue) { active.value = value }
-        }
         onDispose { observers.forEach(center::removeObserver) }
     }
     return active

@@ -81,18 +81,15 @@ private fun ChatListItemScope.StoryRingCanvas(
     stories: StoryRing,
     shape: AvatarShape,
 ) {
-    val unseenColors = when {
-        stories is StoryRing.Live -> style.storyLiveColors
-        stories is StoryRing.Stories && stories.closeFriends -> style.storyCloseFriendsColors
-        else -> style.storyUnseenColors
-    }
-    val seenColors = style.storySeenColor to style.storySeenColor
+    val live = stories is StoryRing.Live
+    val closeFriends = stories is StoryRing.Stories && stories.closeFriends
     Spacer(
         Modifier
             .fillMaxSize()
             .drawWithCache {
-                val active = Brush.verticalGradient([unseenColors.first, unseenColors.second])
-                val seen = Brush.verticalGradient([seenColors.first, seenColors.second])
+                val active = Brush.verticalGradient(storyColors(live, closeFriends))
+                val seenColor = storySeenColor()
+                val seen = Brush.verticalGradient([seenColor, seenColor])
                 onDrawBehind { drawStoryRing(stories, shape, active, seen) }
             },
     )

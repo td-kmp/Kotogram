@@ -2,12 +2,12 @@ package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.xbot.kotogram.core.designsystem.component.ProgressIndicator
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.extensions.title
 import com.xbot.kotogram.core.resources.peerlist_title_chats

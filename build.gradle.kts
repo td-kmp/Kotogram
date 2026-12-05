@@ -41,7 +41,7 @@ subprojects {
                 "-Xcollection-literals",
                 "-Xcontext-sensitive-resolution",
                 "-Xexplicit-context-arguments",
-                "-Xname-based-destructuring=only-syntax",
+                "-Xname-based-destructuring=name-mismatch",
                 "-Xreturn-value-checker=check",
             )
         }

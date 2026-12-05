@@ -2,7 +2,6 @@ package com.xbot.kotogram.feature.chats.impl.component
 
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -15,7 +14,8 @@ import androidx.compose.ui.unit.TextUnit
 import com.xbot.kotogram.core.designsystem.component.LottieImage
 import com.xbot.kotogram.core.designsystem.component.NetworkImage
 import com.xbot.kotogram.core.designsystem.component.NetworkImageStyle
-import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
+import com.xbot.kotogram.core.designsystem.component.Text
+import com.xbot.kotogram.core.designsystem.effect.addSpoiler
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.Sticker
 import io.xbot.tdlib.api.StickerFormatTgs
@@ -78,7 +78,7 @@ internal fun FormattedText.toPreviewString(): AnnotatedString = buildAnnotatedSt
     entities.forEach { entity ->
         val start = entity.offset.coerceIn(0, flat.length)
         val end = (entity.offset + entity.length).coerceIn(start, flat.length)
-        if (entity.type is TextEntityTypeSpoiler && start < end) addStringAnnotation(SPOILER_ANNOTATION, "", start, end)
+        if (entity.type is TextEntityTypeSpoiler && start < end) addSpoiler(start, end)
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.dp
+import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.FastScrollerOverride
 import com.xbot.kotogram.core.designsystem.component.FastScrollerOverrideScope
 import com.xbot.kotogram.core.designsystem.extensions.toUIColor
@@ -41,7 +42,7 @@ internal object TableIndexFastScrollerOverride : FastScrollerOverride {
             }
         }
         val titles = remember(sections) { sections.map { it.title } }
-        val tint = style.indexColor.toUIColor()
+        val tint = KotogramTheme.colors.primary.toUIColor()
         OverlayView(
             factory = {
                 UITableView(CGRectMake(0.0, 0.0, 0.0, 0.0), UITableViewStyle.UITableViewStylePlain).also { table ->

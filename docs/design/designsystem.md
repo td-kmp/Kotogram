@@ -175,7 +175,42 @@ Two questions go to them, apart:
 A styled component or screen:
 - **Where:** a screen's style is `XScreenStyle.kt` next to it, in its package; a component's is at the bottom of its file.
 - **What:** only what Google's Style API treats as style (developer.android.com/develop/ui/compose/styles: visual appearance, item sizing, themeable properties): colours, a typography role, shapes, and the sizes and paddings that differ between the looks or that a caller would change. Geometry that is the same in every look (icon offsets, reserves, glyph boxes, strokes of drawn marks), icon catalogues and constants of behaviour are `private val`s at the bottom of the file; text sizes come from the typography, not from the style. No `XDefaults` or `XTokens` objects. Older styles still carry such constants (`CodeField`'s springs, `TopBar`'s edge blur) until they're cleaned up.
-- **Shape:** `fun interface XStyle : ComponentStyle<XStyleScope>` whose `companion object : XStyle` is the empty style and holds `Default` (touch screens) and `Adaptive = Default then XStyle { laptop { … } }`, with a top-level `infix fun XStyle.then`. `XStyleScope(theme, mediaQueryInfo)` has a property and a setter per value, `AdaptiveStyleScope<XStyleScope>` and `StyleResolver by DefaultStyleResolver()`. As M3's styled components in progress (`ButtonStyle` and `Button(onClick, style, …)` in aosp/4375293, progress indicators in aosp/4348772): the empty companion, `then` passing it through, and the component's style applied over its default.
+- **Shape:** `fun interface XStyle : ComponentStyle<XStyleScope>` whose `companion object : XStyle` is the empty style and holds `Default` (touch screens) and `Adaptive = Default then XStyle { laptop { … } }`; `then` is the one generic function of `style/ComponentStyles`.
+  - **Since 2026-12-05, foundation's own styles (CMP 1.13.0)**, as the developer chose ("как в официальном апи"):
+    - `fun interface XStyle : CustomStyle<XStyleScope>`;
+    - `interface XStyleScope : StyleScope` with its own one-line setters over private keys,
+      `fun thumbSize(value: Dp) = ThumbSize.provide(value)`;
+    - built-in properties (`size`, `shape`, `background`, `border…`) and states (`checked {}`, `pressed {}`,
+      `disabled {}`) live in the style;
+    - `style/StyleScopes.kt` gives styles `theme` and `laptop {}` (both read through `currentValue`; the theme is
+      `LocalKotogramTheme`), one generic `then`, and `toCommonStyle(::XStyleScopeImpl)`. That helper wraps the
+      `StyleScope` that `Style.toCommonStyle` makes, because foundation's own properties are internal.
+  - **The component:**
+    - remembers its resolver with `rememberStyleResolver(XStyle.Adaptive, style, ::XStyleScopeImpl, state)`, the state
+      from `rememberUpdatedStyleState(…)`;
+    - applies it with foundation's `Modifier.styleable(resolver)`: the binding and the chain foundation itself builds
+      (external padding, graphics layer, placement, appearance, border and content padding);
+    - reads its own keys in layout and draw (`resolver.resolve { ThumbSize.value }`). A resolver can't be read in
+      composition before its node binds, so sizes that composition needs (a ripple's radius) are constants. Foundation
+      reads back only `contentColor`, `contentBrush` and `contentFill`: what a component draws itself (the checkbox's
+      box, the avatar's gradients, the fast scroller's bubble) has its own keys;
+    - a part that is drawn without its own node takes the parent's resolver (`ScrollIndicatorBar`); a scope inherits
+      another's setters as M3's markers do (`FastScrollerStyleScope : ScrollIndicatorStyleScope`);
+    - native views (UIKit's switch and glass buttons, AppKit's glass button, UIKit's section index) take the theme's
+      colours directly.
+  - **Nested styles** are how a component styles its parts (`ListItemStyle { headline { contentColor(…) } }`). They
+    are broken in CMP 1.13.0, so a component resolves them through the shim in `style/StyleScopes.kt`
+    (`rememberStyleResolvers`, `Modifier.styleResolvers`, and `rememberNestedStyleResolver` for each slot, sharing the
+    component's state) until aosp/4443804 ships ([research](../research/m3-style-api.md#nested-styles-are-broken-in-1130)).
+  - **Text and icons:** the design system's `Text` and `Icon` (Material 3's, coloured in draw from the nearest styled
+    ancestor; detekt forbids M3's outside `core:designsystem`). Text roles come from the theme in composition.
+  - **Migrated:** `Switch`, `ScrollIndicator`, `QrCode`, `NetworkImage`, `Avatar`, `IconButton` with
+    `GlassIconButton`, `FastScroller`, `Checkbox`, `ListItem`, `ChatListItem`, `TextField`, `SecureTextField`,
+    `SearchField`, `PhoneNumberField`, `CodeField`; `RichText` has no style left (its spans take the theme's colours).
+    Material 3's wrappers, `OptionPicker` and the screens' styles keep the old scheme.
+    States: `checked {}` (the checkbox holds it until its exit animation ends, as before), `disabled {}`, `pressed {}`
+    (the fast scroller's dragged thumb, as `android.widget.FastScroller` presses its thumb). The other styles still
+    keep a property and a setter per value, resolved in composition. As M3's styled components in progress (`ButtonStyle` and `Button(onClick, style, …)` in aosp/4375293, progress indicators in aosp/4348772): the empty companion, `then` passing it through, and the component's style applied over its default.
 - **Parameters:** a component takes state and content, and one `style: XStyle = XStyle` for its look, applied over `XStyle.Adaptive` (or `Default` where a laptop doesn't differ): `ProgressIndicator(style = ProgressIndicatorStyle { color(theme.colors.onPrimary) })` changes only the colour. No `colors`, `shape`, `contentPadding` or `textStyle` parameters.
 - **Theme:** styles read `theme`, a `KotogramTheme.Values` (colours, typography, shapes, spacing), as M3's read `MaterialTheme.Values`.
 - **Use:** `val style = rememberStyle(::XStyleScope, XStyle.Adaptive)` (own design: M3 resolves on every composition), then `context(style) { … }`: the parts of the component or screen take it as a context parameter, `context(style: XStyleScope)`, instead of passing it on. Remembered per theme and `MediaQueryInfo`, so the parts skip.

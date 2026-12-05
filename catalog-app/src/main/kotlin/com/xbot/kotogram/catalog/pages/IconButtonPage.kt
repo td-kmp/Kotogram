@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.catalog.pages
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +13,7 @@ import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.IconButton
 import com.xbot.kotogram.core.designsystem.component.IconButtonStyle
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
+import com.xbot.kotogram.core.designsystem.style.theme
 
 internal val IconButtonPage = CatalogPage(
     id = "icon-button",
@@ -23,7 +26,7 @@ internal val IconButtonPage = CatalogPage(
     examples = [
         CatalogExample("Standard") { Icons(style = IconButtonStyle) },
         CatalogExample("With a container") {
-            Icons(style = IconButtonStyle { containerColor(theme.colors.surfaceContainerHigh) })
+            Icons(style = IconButtonStyle { background(theme.colors.surfaceContainerHigh) })
         },
         CatalogExample("Disabled") { Icons(style = IconButtonStyle, enabled = false) },
         CatalogExample("GlassIconButton") { GlassIcons(enabled = true) },

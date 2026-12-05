@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 internal fun FontWeight?.appleWeight(): Double {
     val weight = (this ?: FontWeight.Normal).weight
-    return AppleWeights.minBy { (fontWeight, _) -> abs(fontWeight.weight - weight) }.second
+    return AppleWeights.minBy { abs(it.first.weight - weight) }.second
 }
 
 @Suppress("MagicNumber")

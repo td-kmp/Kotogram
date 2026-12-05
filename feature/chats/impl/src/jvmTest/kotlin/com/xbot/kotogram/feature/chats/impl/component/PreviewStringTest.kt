@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.chats.impl.component
 
-import com.xbot.kotogram.core.designsystem.component.SPOILER_ANNOTATION
+import com.xbot.kotogram.core.designsystem.effect.spoilers
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.TextEntity
 import io.xbot.tdlib.api.TextEntityTypeBold
@@ -19,7 +19,7 @@ class PreviewStringTest {
             ],
         )
 
-        val spoilers = text.toPreviewString().getStringAnnotations(SPOILER_ANNOTATION, 0, text.text.length)
+        val spoilers = text.toPreviewString().spoilers()
 
         assertEquals([14 to 23], spoilers.map { it.start to it.end })
     }
@@ -31,7 +31,7 @@ class PreviewStringTest {
             entities = [TextEntity(offset = 3, length = 30, type = TextEntityTypeSpoiler)],
         )
 
-        val spoilers = text.toPreviewString().getStringAnnotations(SPOILER_ANNOTATION, 0, text.text.length)
+        val spoilers = text.toPreviewString().spoilers()
 
         assertEquals([3 to 6], spoilers.map { it.start to it.end })
     }

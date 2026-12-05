@@ -3,7 +3,6 @@ package com.xbot.kotogram.catalog.pages
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +18,7 @@ import com.xbot.kotogram.core.designsystem.component.Button
 import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.ListItem
 import com.xbot.kotogram.core.designsystem.component.SearchField
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 
@@ -42,7 +42,7 @@ private fun SheetOnPress() {
             TopBar(
                 title = { Text("Country") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = {
+                navigationIcon = {
                     GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = ::dismiss)
                 },
             )

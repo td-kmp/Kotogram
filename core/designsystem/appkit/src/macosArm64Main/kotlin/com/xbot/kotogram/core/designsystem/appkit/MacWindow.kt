@@ -41,8 +41,9 @@ class MacWindow(
         }
         val flipped = view.flipped
         val height = view.bounds.useContents { size.height }
-        val (mouseX, mouseY) = view.convertPoint(window.mouseLocationOutsideOfEventStream, fromView = null)
-            .useContents { x to y }
+        val mouse = view.convertPoint(window.mouseLocationOutsideOfEventStream, fromView = null)
+        val mouseX = mouse.useContents { x }
+        val mouseY = mouse.useContents { y }
         val pointerY = if (flipped) mouseY else height - mouseY
         val inAnchor = mouseX >= anchor.left && mouseX < anchor.right &&
             pointerY >= anchor.top && pointerY < anchor.bottom

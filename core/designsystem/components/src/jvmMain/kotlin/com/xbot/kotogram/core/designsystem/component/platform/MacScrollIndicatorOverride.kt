@@ -23,8 +23,8 @@ internal object MacScrollIndicatorOverride : ScrollIndicatorOverride {
         val dark = KotogramTheme.colors.surface.isDark()
         LaunchedEffect(scroller, state) {
             launch {
-                snapshotFlow { state.positionFraction to state.sizeFraction }.collect { (position, size) ->
-                    scroller.update(position.toDouble(), size.toDouble())
+                snapshotFlow { state.positionFraction to state.sizeFraction }.collect {
+                    scroller.update(it.first.toDouble(), it.second.toDouble())
                 }
             }
             scroller.positions().collect { state.scrollToFraction(it.toFloat()) }

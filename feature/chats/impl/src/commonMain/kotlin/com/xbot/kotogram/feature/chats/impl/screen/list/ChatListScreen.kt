@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +32,7 @@ import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
 import com.xbot.kotogram.core.designsystem.component.FloatingActionButton
 import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
 import com.xbot.kotogram.core.designsystem.component.ProgressIndicator
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
 import com.xbot.kotogram.core.designsystem.component.TopBarDefaults
 import com.xbot.kotogram.core.designsystem.component.TopBarScrollBehavior
@@ -173,7 +173,7 @@ private fun ChatListTopBar(
     TopBar(
         modifier = modifier,
         title = { ChatListTitle(connection) },
-        navigation = if (TopBarDefaults.editInBar) {
+        navigationIcon = if (TopBarDefaults.editInBar) {
             { EditButton(onClick = { onAction(ChatListScreenAction.OnEditClick) }) }
         } else {
             null
@@ -241,7 +241,7 @@ private fun ChatList(
             info.totalItemsCount to (last >= info.totalItemsCount - END_THRESHOLD)
         }
             .distinctUntilChanged()
-            .filter { (_, isNearEnd) -> isNearEnd }
+            .filter { it.second }
             .collect { currentOnLoadMore() }
     }
     LazyColumn(

@@ -1,23 +1,38 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.NestedStyleKey
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.StyleState
+import androidx.compose.foundation.style.StyleStateKey
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.contentPadding
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.styleContentPadding
+import androidx.compose.foundation.style.styleGraphicsLayer
+import androidx.compose.foundation.style.stylePlacement
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
+import androidx.compose.foundation.style.toCommonStyle
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,29 +41,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
+import com.xbot.kotogram.core.designsystem.component.ListItemPosition.First
+import com.xbot.kotogram.core.designsystem.component.ListItemPosition.Last
+import com.xbot.kotogram.core.designsystem.component.ListItemPosition.Middle
+import com.xbot.kotogram.core.designsystem.component.ListItemPosition.Single
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
-import androidx.compose.material3.Icon as MaterialIcon
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleResolvers
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 
 enum class ListItemPosition { Single, First, Middle, Last }
 
@@ -66,103 +82,90 @@ fun ListItem(
     style: ListItemStyle = ListItemStyle,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::ListItemStyleScope, ListItemStyle.Adaptive then style)
-    val hasDivider = position == First || position == Middle
     val twoLine = supportingContent != null || overlineContent != null
-    val padding = if (twoLine) style.twoLineContentPadding else style.contentPadding
-    // Hack: the padding may sit lower than it sits high, as UIKit's two-line cell; what flanks the text stays centred in the row.
-    val centring = (padding.calculateBottomPadding() - padding.calculateTopPadding()) / 2
+    val state = rememberUpdatedStyleState(null) {
+        it.isEnabled = enabled
+        it[TwoLine] = twoLine
+        it[GroupSingle] = position == Single
+        it[GroupFirst] = position == First
+        it[GroupLast] = position == Last
+    }
+    val resolvers = rememberStyleResolvers(ListItemStyle.Adaptive, style, ::ListItemStyleScopeImpl, state)
+    val resolver = resolvers.properties
+    val hasDivider = position == First || position == Middle
+    val lineGap = if (mediaQueryInfo().isLaptop) LaptopLineGap else LineGap
+    val typography = KotogramTheme.typography
     var rowStart by remember { mutableFloatStateOf(0f) }
     var textStart by remember { mutableFloatStateOf(0f) }
-    context(style) {
-        Row(
-            modifier = modifier
-                .clip(style.groupShape.at(position))
-                .background(if (enabled) style.containerColor else style.disabledContainerColor)
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = KotogramTheme.indication,
-                            enabled = enabled,
-                            onClick = onClick,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .onPlaced { rowStart = it.positionInRoot().x }
-                .drawBehind {
-                    if (hasDivider) {
-                        val y = size.height - style.dividerThickness.toPx() / 2
-                        drawLine(
-                            color = style.dividerColor,
-                            start = Offset(textStart - rowStart, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = style.dividerThickness.toPx(),
-                        )
-                    }
+    Row(
+        modifier = modifier
+            .styleResolvers(resolvers)
+            .styleGraphicsLayer(resolver)
+            .stylePlacement(resolver)
+            .styleAppearance(resolver)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = KotogramTheme.indication,
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .onPlaced { rowStart = it.positionInRoot().x }
+            .drawBehind {
+                if (hasDivider) {
+                    val y = size.height - DividerThickness.toPx() / 2
+                    drawLine(
+                        color = resolver.resolve { DividerColor.value },
+                        start = Offset(textStart - rowStart, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = DividerThickness.toPx(),
+                    )
                 }
-                .heightIn(min = if (twoLine) style.twoLineMinHeight else style.minHeight)
-                .padding(padding),
-            verticalAlignment = Alignment.CenterVertically,
+            }
+            .styleContentPadding(resolver),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leadingContent != null) {
+            Slot(LeadingSlot, state, typography.bodyLarge, Modifier.padding(end = LeadingGap), leadingContent)
+        }
+        val text = rememberNestedStyleResolver(TextSlot, state)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .onPlaced { textStart = it.positionInRoot().x }
+                .styleResolver(text)
+                .styleContentPadding(text),
+            verticalArrangement = Arrangement.spacedBy(lineGap),
         ) {
-            if (leadingContent != null) {
-                Box(
-                    Modifier.offset(y = centring).padding(end = style.leadingGap),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ProvideContent(style.leadingColor.of(enabled), style.headlineTextStyle, leadingContent)
-                }
+            if (overlineContent != null) Slot(OverlineSlot, state, typography.labelSmall, content = overlineContent)
+            Slot(HeadlineSlot, state, typography.bodyLarge, content = headlineContent)
+            if (supportingContent != null) {
+                Slot(SupportingSlot, state, typography.bodyMedium, content = supportingContent)
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .onPlaced { textStart = it.positionInRoot().x },
-                verticalArrangement = Arrangement.spacedBy(style.lineGap),
-            ) {
-                if (overlineContent != null) {
-                    ProvideContent(style.overlineColor.of(enabled), style.overlineTextStyle, overlineContent)
-                }
-                ProvideContent(style.headlineColor.of(enabled), style.headlineTextStyle, headlineContent)
-                if (supportingContent != null) {
-                    ProvideContent(style.supportingColor.of(enabled), style.supportingTextStyle, supportingContent)
-                }
-            }
-            if (trailingContent != null) {
-                Box(
-                    Modifier.offset(y = centring).padding(start = style.trailingGap),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ProvideContent(style.trailingColor.of(enabled), style.headlineTextStyle, trailingContent)
-                }
-            }
+        }
+        if (trailingContent != null) {
+            Slot(TrailingSlot, state, typography.bodyLarge, Modifier.padding(start = TrailingGap), trailingContent)
         }
     }
 }
 
-private fun CornerBasedShape.at(position: ListItemPosition?): Shape = when (position) {
-    null, ListItemPosition.Middle -> RectangleShape
-    Single -> this
-    First -> copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
-    Last -> copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
-}
-
-context(style: ListItemStyleScope)
-private fun Color.of(enabled: Boolean): Color = if (enabled) this else style.disabledContentColor
-
 @Composable
-private fun ProvideContent(
-    color: Color,
-    style: TextStyle,
+private fun Slot(
+    key: NestedStyleKey,
+    state: StyleState,
+    textStyle: TextStyle,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(
-        LocalContentColor provides color,
-        LocalTextStyle provides LocalTextStyle.current.merge(style),
-        content = content,
-    )
+    val resolver = rememberNestedStyleResolver(key, state)
+    Box(modifier.styleResolver(resolver), contentAlignment = Alignment.Center, propagateMinConstraints = true) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(textStyle), content = content)
+    }
 }
 
 @PreviewKotogram
@@ -171,15 +174,15 @@ private fun ListItemPreview() {
     Column(Modifier.padding(KotogramTheme.spacing.large)) {
         ListItem(
             headlineContent = { Text("Notifications") },
-            leadingContent = { MaterialIcon(KotogramIcons.Bell, contentDescription = null) },
-            trailingContent = { MaterialIcon(KotogramIcons.ChevronRight, contentDescription = null) },
+            leadingContent = { Icon(KotogramIcons.Bell, contentDescription = null) },
+            trailingContent = { Icon(KotogramIcons.ChevronRight, contentDescription = null) },
             onClick = {},
             position = ListItemPosition.First,
         )
         ListItem(
             headlineContent = { Text("Language") },
             supportingContent = { Text("English") },
-            leadingContent = { MaterialIcon(KotogramIcons.Globe, contentDescription = null) },
+            leadingContent = { Icon(KotogramIcons.Globe, contentDescription = null) },
             onClick = {},
             position = ListItemPosition.Middle,
         )
@@ -196,209 +199,89 @@ private fun ListItemPreview() {
 private fun ListItemLaptopPreview() = ListItemPreview()
 
 @Suppress("MagicNumber")
-fun interface ListItemStyle : ComponentStyle<ListItemStyleScope> {
+fun interface ListItemStyle : CustomStyle<ListItemStyleScope> {
     companion object : ListItemStyle {
         override fun ListItemStyleScope.applyStyle() {}
 
         val Default = ListItemStyle {
             minHeight(52.dp)
-            contentPadding(PaddingValues(horizontal = 20.dp, vertical = 9.dp))
-            twoLineMinHeight(62.dp)
-            twoLineContentPadding(PaddingValues(start = 20.dp, top = 9.dp, end = 20.dp, bottom = 11.67.dp))
-            lineGap(3.dp)
+            contentPadding(horizontal = 20.dp, vertical = 9.dp)
+            background(theme.colors.surface)
             groupShape(RoundedCornerShape(26.dp))
-            leadingGap(12.dp)
-            trailingGap(10.dp)
-            dividerThickness(1.dp)
             dividerColor(theme.colors.outlineVariant)
-            containerColor(theme.colors.surface)
-            disabledContainerColor(theme.colors.surface)
-            headlineColor(theme.colors.onSurface)
-            overlineColor(theme.colors.onSurfaceVariant)
-            supportingColor(theme.colors.onSurfaceVariant)
-            leadingColor(theme.colors.onSurfaceVariant)
-            trailingColor(theme.colors.onSurfaceVariant)
-            disabledContentColor(theme.colors.onSurface.copy(alpha = 0.38f))
-            overlineTextStyle(theme.typography.labelSmall)
-            headlineTextStyle(theme.typography.bodyLarge)
-            supportingTextStyle(theme.typography.bodyMedium)
+            state(TwoLine) { minHeight(62.dp) }
+            textColumn { state(TwoLine) { contentPaddingBottom(2.67.dp) } }
+            headline { slotColor(theme.colors.onSurface) }
+            overline { slotColor(theme.colors.onSurfaceVariant) }
+            supporting { slotColor(theme.colors.onSurfaceVariant) }
+            leading { slotColor(theme.colors.onSurfaceVariant) }
+            trailing { slotColor(theme.colors.onSurfaceVariant) }
         }
 
         val Adaptive = Default then ListItemStyle {
             laptop {
                 minHeight(44.dp)
-                contentPadding(PaddingValues(horizontal = 14.dp, vertical = 12.dp))
-                twoLineMinHeight(44.dp)
-                twoLineContentPadding(PaddingValues(horizontal = 14.dp, vertical = 12.dp))
-                lineGap(2.dp)
+                contentPadding(horizontal = 14.dp, vertical = 12.dp)
+                state(TwoLine) { minHeight(44.dp) }
+                textColumn { state(TwoLine) { contentPaddingBottom(0.dp) } }
                 groupShape(theme.shapes.medium)
             }
         }
     }
 }
 
-infix fun ListItemStyle.then(other: ListItemStyle): ListItemStyle = when {
-    other === ListItemStyle -> this
-
-    this === ListItemStyle -> other
-
-    else -> ListItemStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
+interface ListItemStyleScope :
+    StyleScope,
+    NestedStyleProviderStyleScope {
+    fun groupShape(value: CornerBasedShape) {
+        shape(RectangleShape)
+        clip()
+        state(GroupSingle) { shape(value) }
+        state(GroupFirst) { shape(value.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)) }
+        state(GroupLast) { shape(value.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)) }
     }
+
+    fun dividerColor(value: Color) = DividerColor.provide(value)
+
+    fun headline(style: Style) = provideNestedStyle(HeadlineSlot, style.toCommonStyle())
+
+    fun overline(style: Style) = provideNestedStyle(OverlineSlot, style.toCommonStyle())
+
+    fun supporting(style: Style) = provideNestedStyle(SupportingSlot, style.toCommonStyle())
+
+    fun leading(style: Style) = provideNestedStyle(LeadingSlot, style.toCommonStyle())
+
+    fun trailing(style: Style) = provideNestedStyle(TrailingSlot, style.toCommonStyle())
 }
 
-@Suppress("TooManyFunctions")
-class ListItemStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<ListItemStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class ListItemStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    ListItemStyleScope
 
-    var minHeight: Dp = Dp.Unspecified
-        private set
+private fun ListItemStyleScope.textColumn(style: Style) = provideNestedStyle(TextSlot, style.toCommonStyle())
 
-    var contentPadding: PaddingValues = PaddingValues()
-        private set
-
-    var twoLineMinHeight: Dp = Dp.Unspecified
-        private set
-
-    var twoLineContentPadding: PaddingValues = PaddingValues()
-        private set
-
-    var leadingGap: Dp = Dp.Unspecified
-        private set
-
-    var trailingGap: Dp = Dp.Unspecified
-        private set
-
-    var lineGap: Dp = Dp.Unspecified
-        private set
-
-    var groupShape: CornerBasedShape = RoundedCornerShape(0.dp)
-        private set
-
-    var dividerThickness: Dp = Dp.Unspecified
-        private set
-
-    var dividerColor: Color = Color.Unspecified
-        private set
-
-    var containerColor: Color = Color.Unspecified
-        private set
-
-    var disabledContainerColor: Color = Color.Unspecified
-        private set
-
-    var headlineColor: Color = Color.Unspecified
-        private set
-
-    var overlineColor: Color = Color.Unspecified
-        private set
-
-    var supportingColor: Color = Color.Unspecified
-        private set
-
-    var leadingColor: Color = Color.Unspecified
-        private set
-
-    var trailingColor: Color = Color.Unspecified
-        private set
-
-    var disabledContentColor: Color = Color.Unspecified
-        private set
-
-    var headlineTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var overlineTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var supportingTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    fun minHeight(height: Dp) {
-        minHeight = height
-    }
-
-    fun contentPadding(padding: PaddingValues) {
-        contentPadding = padding
-    }
-
-    fun twoLineMinHeight(height: Dp) {
-        twoLineMinHeight = height
-    }
-
-    fun twoLineContentPadding(padding: PaddingValues) {
-        twoLineContentPadding = padding
-    }
-
-    fun leadingGap(gap: Dp) {
-        leadingGap = gap
-    }
-
-    fun trailingGap(gap: Dp) {
-        trailingGap = gap
-    }
-
-    fun lineGap(gap: Dp) {
-        lineGap = gap
-    }
-
-    fun groupShape(shape: CornerBasedShape) {
-        groupShape = shape
-    }
-
-    fun dividerThickness(thickness: Dp) {
-        dividerThickness = thickness
-    }
-
-    fun dividerColor(color: Color) {
-        dividerColor = color
-    }
-
-    fun containerColor(color: Color) {
-        containerColor = color
-    }
-
-    fun disabledContainerColor(color: Color) {
-        disabledContainerColor = color
-    }
-
-    fun headlineColor(color: Color) {
-        headlineColor = color
-    }
-
-    fun overlineColor(color: Color) {
-        overlineColor = color
-    }
-
-    fun supportingColor(color: Color) {
-        supportingColor = color
-    }
-
-    fun leadingColor(color: Color) {
-        leadingColor = color
-    }
-
-    fun trailingColor(color: Color) {
-        trailingColor = color
-    }
-
-    fun disabledContentColor(color: Color) {
-        disabledContentColor = color
-    }
-
-    fun headlineTextStyle(style: TextStyle) {
-        headlineTextStyle = style
-    }
-
-    fun overlineTextStyle(style: TextStyle) {
-        overlineTextStyle = style
-    }
-
-    fun supportingTextStyle(style: TextStyle) {
-        supportingTextStyle = style
-    }
+private fun StyleScope.slotColor(color: Color) {
+    contentColor(color)
+    disabled { contentColor(theme.colors.onSurface.copy(alpha = DISABLED_ALPHA)) }
 }
+
+private val TwoLine = StyleStateKey(false)
+private val GroupSingle = StyleStateKey(false)
+private val GroupFirst = StyleStateKey(false)
+private val GroupLast = StyleStateKey(false)
+private val HeadlineSlot = NestedStyleKey("ListItem.Headline")
+private val OverlineSlot = NestedStyleKey("ListItem.Overline")
+private val SupportingSlot = NestedStyleKey("ListItem.Supporting")
+private val LeadingSlot = NestedStyleKey("ListItem.Leading")
+private val TrailingSlot = NestedStyleKey("ListItem.Trailing")
+private val TextSlot = NestedStyleKey("ListItem.Text")
+private val DividerColor = stylePropertyOf("ListItem.DividerColor", ::lerp) { Color.Unspecified }
+private val DividerThickness = 1.dp
+private val LeadingGap = 12.dp
+private val TrailingGap = 10.dp
+private val LineGap = 3.dp
+private val LaptopLineGap = 2.dp
+private const val DISABLED_ALPHA = 0.38f
