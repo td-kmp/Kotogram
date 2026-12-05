@@ -2,8 +2,9 @@ package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import androidx.lifecycle.ViewModel
 import com.xbot.kotogram.core.designsystem.component.AvatarShape
+import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.network.NetworkRepository
-import com.xbot.kotogram.feature.chats.domain.repository.ChatRepository
+import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
 import com.xbot.kotogram.feature.chats.impl.extensions.delayedAfterReady
 import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
 import io.xbot.tdlib.api.ChatList
@@ -25,7 +26,8 @@ import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class ChatListViewModel(
-    private val repository: ChatRepository,
+    private val chatListRepository: ChatListRepository,
+    private val folderRepository: ChatFolderRepository,
     private val customEmojiRepository: CustomEmojiRepository,
     private val networkRepository: NetworkRepository,
 ) : ViewModel(),
@@ -39,18 +41,20 @@ internal class ChatListViewModel(
         repeatOnSubscription {
             coroutineScope {
                 launch {
-                    repository.folderTabs().collect { tabs -> reduce { state.copy(tabs = tabs) } }
+                    folderRepository.folders.collect { folders ->
+                        reduce { state.copy(tabs = folders?.entries.orEmpty()) }
+                    }
                 }
                 launch {
-                    repository.archive().collect { archive -> reduce { state.copy(archive = archive) } }
+                    chatListRepository.archive().collect { archive -> reduce { state.copy(archive = archive) } }
                 }
                 launch {
                     networkRepository.networkState.delayedAfterReady().collect { connection ->
                         reduce { state.copy(connection = connection) }
                     }
                 }
-                launch { repository.loadMore(ChatListArchive) }
-                launch { repository.loadStories() }
+                launch { chatListRepository.loadMore(ChatListArchive) }
+                launch { chatListRepository.loadStories() }
                 val latestRows = Channel<List<ChatListRow>>(Channel.CONFLATED)
                 launch {
                     for (rows in latestRows) {
@@ -61,7 +65,10 @@ internal class ChatListViewModel(
                 selected
                     .flatMapLatest { list ->
                         val mapper = ChatListRowMapper()
-                        repository.chatList(list).map(mapper::map).distinctUntilChanged { old, new -> old === new }
+                        chatListRepository.chatList(list).map(mapper::map).distinctUntilChanged { old, new ->
+                            old ===
+                                new
+                        }
                     }
                     .flowOn(Dispatchers.Default)
                     .conflate()
@@ -93,7 +100,7 @@ internal class ChatListViewModel(
         for (row in rows) {
             val isForum = row.avatar.shape == RoundedRect
             if (isForum && row.topics.isEmpty() && requestedTopics.add(row.chatId)) {
-                repository.loadForumTopics(row.chatId)
+                chatListRepository.loadMoreForumTopics(row.chatId)
             }
         }
     }
@@ -115,7 +122,7 @@ internal class ChatListViewModel(
         if (state.isLoading || state.isComplete) return@intent
         val list = state.selected
         reduce { state.copy(isLoading = true, loadFailed = false) }
-        repository.loadMore(list).fold(
+        chatListRepository.loadMore(list).fold(
             ifLeft = { reduce { state.copy(isLoading = false, loadFailed = true) } },
             ifRight = { hasMore -> reduce { state.copy(isLoading = false, isComplete = !hasMore) } },
         )

@@ -28,17 +28,19 @@ import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chatlist_filter_all
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.chats.domain.model.ChatFolderTab
+import com.xbot.kotogram.core.telegram.peers.ChatFolderEntry
 import com.xbot.kotogram.feature.chats.impl.component.customEmojiContent
 import com.xbot.kotogram.feature.chats.impl.component.toPreviewString
 import com.xbot.kotogram.feature.chats.impl.extensions.customEmojiIds
+import com.xbot.kotogram.feature.chats.impl.extensions.hasUnmutedUnread
+import com.xbot.kotogram.feature.chats.impl.extensions.unreadCount
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.Sticker
 
 @Composable
 context(style: ChatListScreenStyleScope)
 internal fun FolderTabs(
-    tabs: List<ChatFolderTab>,
+    tabs: List<ChatFolderEntry>,
     selected: ChatList,
     customEmoji: Map<Long, Sticker>,
     onSelect: (ChatList) -> Unit,
@@ -69,7 +71,7 @@ internal fun FolderTabs(
 @Composable
 context(style: ChatListScreenStyleScope)
 private fun Tab(
-    tab: ChatFolderTab,
+    tab: ChatFolderEntry,
     isSelected: Boolean,
     customEmoji: Map<Long, Sticker>,
     onClick: () -> Unit,
@@ -84,7 +86,7 @@ private fun Tab(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val name = tab.folder?.name?.text
+        val name = tab.info?.name?.text
         val emojiSize = with(LocalDensity.current) { style.tabEmojiSize.toSp() }
         val title = remember(name) { name?.toPreviewString() }
         val inlineContent = remember(name, customEmoji, emojiSize) {

@@ -13,6 +13,7 @@ Stages:
 1. Accounts and TDLib instances: done ([01-accounts.md](../research/core-telegram/01-accounts.md)).
 2. Connection, presence and proxies: done ([02-connection.md](../research/core-telegram/02-connection.md)).
 3. Localization and countries: done ([03-localization.md](../research/core-telegram/03-localization.md)).
+4. The account's store, the chat list, folders, forums and topics: done ([04-chat-list.md](../research/core-telegram/04-chat-list.md)).
 
 Decided on 2026-12-05, after how Telegram for iOS splits it:
 

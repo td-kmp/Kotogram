@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
-import com.xbot.kotogram.feature.chats.domain.model.ChatListEntry
+import com.xbot.kotogram.core.telegram.messages.ChatListEntry
 import com.xbot.kotogram.feature.chats.impl.component.MemoizingRowMapper
 import com.xbot.kotogram.feature.chats.impl.component.RowMapper
 import com.xbot.kotogram.feature.chats.impl.extensions.hasEqualItemsAs
@@ -19,6 +19,7 @@ private fun hasSameInputs(
     old: ChatListEntry,
     new: ChatListEntry,
 ): Boolean = old.chat === new.chat &&
+    old.topic === new.topic &&
     old.position === new.position &&
     old.senderUser === new.senderUser &&
     old.senderChat === new.senderChat &&
@@ -33,5 +34,5 @@ private fun hasSameInputs(
     old.mentionedUsers.hasSameItemsAs(new.mentionedUsers) &&
     old.typing.hasSameItemsAs(new.typing) { it.action } &&
     old.typing.hasSameItemsAs(new.typing) { it.user } &&
-    old.topics.hasSameItemsAs(new.topics) { it.info } &&
-    old.topics.hasEqualItemsAs(new.topics) { it.isUnread }
+    old.topForumTopics.hasSameItemsAs(new.topForumTopics) { it.info } &&
+    old.topForumTopics.hasEqualItemsAs(new.topForumTopics) { it.isUnread }

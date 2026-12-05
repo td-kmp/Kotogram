@@ -7,8 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
 import arrow.core.getOrElse
-import com.xbot.kotogram.feature.chats.domain.repository.ChatRepository
-import com.xbot.kotogram.feature.chats.domain.repository.ChatSearchRepository
+import com.xbot.kotogram.core.telegram.messages.ChatListRepository
+import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRowMapper
 import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
@@ -29,7 +29,7 @@ import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class ChatSearchViewModel(
     savedStateHandle: SavedStateHandle,
-    private val repository: ChatRepository,
+    private val repository: ChatListRepository,
     private val searchRepository: ChatSearchRepository,
     private val customEmojiRepository: CustomEmojiRepository,
 ) : ViewModel(),
@@ -47,7 +47,7 @@ internal class ChatSearchViewModel(
                 .flatMapLatest(::found)
                 .flatMapLatest { found ->
                     val mapper = ChatListRowMapper()
-                    repository.chats(found.chatIds).map { Shown(mapper.map(it), found.isRecent) }
+                    repository.chatListEntries(found.chatIds).map { Shown(mapper.map(it), found.isRecent) }
                 }
                 .flowOn(Dispatchers.Default)
                 .conflate()

@@ -22,7 +22,7 @@ import com.xbot.kotogram.core.designsystem.media.UiMediaScope.ViewingDistance
 import com.xbot.kotogram.core.designsystem.media.UiMediaScope.WindowPosture
 import com.xbot.kotogram.core.designsystem.style.LocalMediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.feature.chats.domain.model.ChatFolderTab
+import com.xbot.kotogram.core.telegram.peers.ChatFolderEntry
 import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreenContent
 import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreenState
 import io.xbot.tdlib.api.ChatFolderIcon
@@ -31,6 +31,7 @@ import io.xbot.tdlib.api.ChatFolderName
 import io.xbot.tdlib.api.ChatListFolder
 import io.xbot.tdlib.api.ChatListMain
 import io.xbot.tdlib.api.FormattedText
+import io.xbot.tdlib.api.UpdateUnreadChatCount
 import org.jetbrains.skia.Color
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
@@ -110,8 +111,20 @@ private fun sampleState(): ChatListScreenState {
     val photos = [0xFF6D4C41, 0xFF1E88E5, 0xFF37474F, 0xFFC62828, 0xFF2E7D32, 0xFFF9A825, 0xFF455A64]
     return ChatListScreenState(
         tabs = [
-            ChatFolderTab(ChatListMain, folder = null, unreadCount = 0, hasUnmutedUnread = false),
-            ChatFolderTab(ChatListFolder(chatFolderId = 1), personal, unreadCount = 8, hasUnmutedUnread = true),
+            ChatFolderEntry(ChatListMain, info = null, unreadChatCount = null, unreadMessageCount = null),
+            ChatFolderEntry(
+                chatList = ChatListFolder(chatFolderId = 1),
+                info = personal,
+                unreadChatCount = UpdateUnreadChatCount(
+                    chatList = ChatListFolder(chatFolderId = 1),
+                    totalCount = 20,
+                    unreadCount = 8,
+                    unreadUnmutedCount = 8,
+                    markedAsUnreadCount = 0,
+                    markedAsUnreadUnmutedCount = 0,
+                ),
+                unreadMessageCount = null,
+            ),
         ],
         rows = SampleRows.mapIndexed { index, row ->
             row.withPhoto(if (index == 6) null else photo(photos[index]))

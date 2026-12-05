@@ -1,10 +1,10 @@
 package com.xbot.kotogram.feature.chats.impl.extensions
 
 import com.xbot.kotogram.core.resources.StringResource
-import com.xbot.kotogram.feature.chats.domain.model.ChatListEntry
-import com.xbot.kotogram.feature.chats.domain.model.ChatTyping
-import com.xbot.kotogram.feature.chats.domain.model.ForumTopicEntry
-import com.xbot.kotogram.feature.chats.domain.model.SpecialChat
+import com.xbot.kotogram.core.telegram.messages.ChatListEntry
+import com.xbot.kotogram.core.telegram.messages.ChatTyping
+import com.xbot.kotogram.core.telegram.messages.ForumTopicEntry
+import com.xbot.kotogram.core.telegram.messages.SpecialChat
 import com.xbot.kotogram.feature.chats.impl.screen.list.AuthorName
 import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarBadgeModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
@@ -320,7 +320,7 @@ class ChatListRowMappingTest {
         typing = typing,
         stories = stories,
         scopeSettings = scopeSettings,
-        topics = topics,
+        topForumTopics = topics,
         tags = tags,
         mentionedUsers = mentionedUsers,
         special = special,

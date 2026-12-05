@@ -3,5 +3,5 @@ package com.xbot.kotogram.core.telegram.di
 import org.koin.dsl.module
 
 val telegramImplModule = module {
-    includes(accountModule, networkModule, localizationModule)
+    includes(accountModule, networkModule, localizationModule, peersModule, messagesModule)
 }

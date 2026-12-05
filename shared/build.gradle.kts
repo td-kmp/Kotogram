@@ -62,7 +62,6 @@ kotlin {
             implementation(projects.feature.auth.data)
             implementation(projects.feature.auth.impl)
             implementation(projects.feature.chats.api)
-            implementation(projects.feature.chats.data)
             implementation(projects.feature.chats.impl)
             implementation(projects.feature.settings.api)
             implementation(projects.feature.settings.impl)

@@ -64,6 +64,7 @@ kotlin {
         implementation(libs.okio)
         implementation(libs.kermit)
         implementation(libs.kotlinx.serialization.json)
+        implementation(libs.kotlinx.collections.immutable)
     }
 
     sourceSets {

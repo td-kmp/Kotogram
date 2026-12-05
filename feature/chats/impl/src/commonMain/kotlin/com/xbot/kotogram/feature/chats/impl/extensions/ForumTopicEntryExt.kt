@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.chats.impl.extensions
 
-import com.xbot.kotogram.feature.chats.domain.model.ForumTopicEntry
+import com.xbot.kotogram.core.telegram.messages.ForumTopicEntry
 import com.xbot.kotogram.feature.chats.impl.screen.list.TopicIconModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.TopicModel
 

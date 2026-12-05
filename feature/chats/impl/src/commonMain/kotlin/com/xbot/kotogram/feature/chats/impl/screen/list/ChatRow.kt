@@ -48,15 +48,17 @@ import com.xbot.kotogram.core.resources.peer_repliesnotifications
 import com.xbot.kotogram.core.resources.peer_savedmessages
 import com.xbot.kotogram.core.resources.relativeDateString
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.chats.domain.model.ArchiveSummary
+import com.xbot.kotogram.core.telegram.messages.ArchiveSummary
 import com.xbot.kotogram.feature.chats.impl.component.CustomEmoji
 import com.xbot.kotogram.feature.chats.impl.component.customEmojiContent
 import com.xbot.kotogram.feature.chats.impl.component.toPreviewString
 import com.xbot.kotogram.feature.chats.impl.extensions.action
 import com.xbot.kotogram.feature.chats.impl.extensions.chatText
+import com.xbot.kotogram.feature.chats.impl.extensions.hasUnmutedUnread
 import com.xbot.kotogram.feature.chats.impl.extensions.multiText
 import com.xbot.kotogram.feature.chats.impl.extensions.resolved
 import com.xbot.kotogram.feature.chats.impl.extensions.shortTimerString
+import com.xbot.kotogram.feature.chats.impl.extensions.unreadCount
 import com.xbot.kotogram.feature.chats.impl.extensions.userText
 import io.xbot.tdlib.api.Sticker
 

@@ -19,6 +19,7 @@ import com.xbot.kotogram.core.telegram.account.SelfUserOptions
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.account.TdlibInstances
 import com.xbot.kotogram.core.telegram.account.UnusedAccountDirectories
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.TdLib
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +78,7 @@ internal val accountModule = module {
     single<AppClient> { DefaultAppClient(context = get()) }
 
     scope(AccountScope) {
+        scopedOf(::AccountStore) { bind<ManagedOperation>() }
         scopedOf(::SelfUserOptions) { bind<ManagedOperation>() }
         scopedOf(::FutureLoginTokens) { bind<ManagedOperation>() }
     }

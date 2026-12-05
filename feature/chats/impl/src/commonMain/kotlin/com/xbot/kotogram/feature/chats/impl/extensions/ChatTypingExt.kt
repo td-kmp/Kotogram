@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.chats.impl.extensions
 
-import com.xbot.kotogram.feature.chats.domain.model.ChatTyping
+import com.xbot.kotogram.core.telegram.messages.ChatTyping
 import com.xbot.kotogram.feature.chats.impl.screen.list.TypingKind
 import io.xbot.tdlib.api.ChatActionChoosingContact
 import io.xbot.tdlib.api.ChatActionChoosingLocation

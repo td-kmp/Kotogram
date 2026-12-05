@@ -12,6 +12,8 @@ import io.xbot.tdlib.api.AuthorizationStateLoggingOut
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.AuthorizationStateWaitTdlibParameters
+import io.xbot.tdlib.api.ChatList
+import io.xbot.tdlib.api.ChatListMain
 import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.ConnectionState
 import io.xbot.tdlib.api.Countries
@@ -19,7 +21,11 @@ import io.xbot.tdlib.api.CountryInfo
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.DisableProxy
 import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.ForumTopic
+import io.xbot.tdlib.api.ForumTopics
 import io.xbot.tdlib.api.GetCountries
+import io.xbot.tdlib.api.GetForumTopic
+import io.xbot.tdlib.api.GetForumTopics
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.GetLanguagePackStrings
 import io.xbot.tdlib.api.GetLocalizationTargetInfo
@@ -28,6 +34,7 @@ import io.xbot.tdlib.api.GetProxies
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
 import io.xbot.tdlib.api.LanguagePackStrings
+import io.xbot.tdlib.api.LoadChats
 import io.xbot.tdlib.api.LocalizationTargetInfo
 import io.xbot.tdlib.api.LogOut
 import io.xbot.tdlib.api.Ok
@@ -75,6 +82,12 @@ internal class FakeTdLib : TdLib {
 
     @Volatile
     var countries: List<CountryInfo> = emptyList()
+
+    val chatListPages = ConcurrentHashMap<ChatList, Int>()
+
+    val forumTopicPages = ConcurrentHashMap<Long, ArrayDeque<ForumTopics>>()
+
+    val forumTopics = ConcurrentHashMap<Pair<Long, Int>, ForumTopic>()
 
     fun clientOf(databaseDirectory: String): Int? = databases.entries.firstOrNull { it.value == databaseDirectory }?.key
 
@@ -139,8 +152,12 @@ internal class FakeTdLib : TdLib {
     private fun resultOf(
         clientId: Int,
         function: TdFunction<*>,
+    ): TdObject = localizationResultOf(function) ?: chatListResultOf(function) ?: proxyResultOf(clientId, function)
+
+    private fun proxyResultOf(
+        clientId: Int,
+        function: TdFunction<*>,
     ): TdObject {
-        localizationResultOf(function)?.let { return it }
         val proxies = proxyList(clientId)
         return synchronized(proxies) {
             when (function) {
@@ -182,6 +199,29 @@ internal class FakeTdLib : TdLib {
             countryCallingCode = "",
             formattedPhoneNumber = function.phoneNumberPrefix,
         )
+
+        else -> null
+    }
+
+    private fun chatListResultOf(function: TdFunction<*>): TdObject? = when (function) {
+        is LoadChats -> {
+            val list = function.chatList ?: ChatListMain
+            val left = chatListPages[list] ?: 0
+            if (left > 0) Ok.also { chatListPages[list] = left - 1 } else NOT_FOUND
+        }
+
+        is GetForumTopics -> synchronized(forumTopicPages) {
+            forumTopicPages[function.chatId]?.removeFirstOrNull()
+        }
+            ?: ForumTopics(
+                totalCount = 0,
+                topics = [],
+                nextOffsetDate = 0,
+                nextOffsetMessageId = 0,
+                nextOffsetForumTopicId = 0,
+            )
+
+        is GetForumTopic -> forumTopics[function.chatId to function.forumTopicId] ?: Error(400, "Topic not found")
 
         else -> null
     }

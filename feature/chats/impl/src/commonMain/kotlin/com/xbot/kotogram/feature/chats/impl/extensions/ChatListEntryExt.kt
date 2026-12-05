@@ -13,10 +13,10 @@ import com.xbot.kotogram.core.resources.chatlist_secretchat_exkeys
 import com.xbot.kotogram.core.resources.chatlist_secretchat_joined
 import com.xbot.kotogram.core.resources.chatlist_secretchat_terminated
 import com.xbot.kotogram.core.resources.chatlist_you
-import com.xbot.kotogram.feature.chats.domain.model.ChatListEntry
-import com.xbot.kotogram.feature.chats.domain.model.ChatTyping
-import com.xbot.kotogram.feature.chats.domain.model.ForumTopicEntry
-import com.xbot.kotogram.feature.chats.domain.model.SpecialChat
+import com.xbot.kotogram.core.telegram.messages.ChatListEntry
+import com.xbot.kotogram.core.telegram.messages.ChatTyping
+import com.xbot.kotogram.core.telegram.messages.ForumTopicEntry
+import com.xbot.kotogram.core.telegram.messages.SpecialChat
 import com.xbot.kotogram.feature.chats.impl.screen.list.AuthorName
 import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarBadgeModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarModel
@@ -135,7 +135,7 @@ internal fun ChatListEntry.toRow(): ChatListRow {
         author = if (draft == null && (preview as? ChatPreview.Message)?.hideAuthor != true) author() else null,
         preview = preview,
         typing = typing(),
-        topics = if (draft == null) topics.map { it.toModel() } else [],
+        topics = if (draft == null) topForumTopics.map { it.toModel() } else [],
         tags = tags.map { TagModel(it.name.text.text, it.colorId) },
         hasOpenAppButton = (user?.type as? UserTypeBot)?.hasMainWebApp == true &&
             chat.unreadCount == 0 &&

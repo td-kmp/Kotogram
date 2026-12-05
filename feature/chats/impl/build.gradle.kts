@@ -35,7 +35,6 @@ kotlin {
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
-        implementation(projects.feature.chats.domain)
         implementation(projects.feature.media.domain)
         implementation(projects.core.telegram.api)
         implementation(projects.feature.chats.api)

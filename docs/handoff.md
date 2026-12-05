@@ -79,6 +79,15 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
+**2026-12-05, night: `core:telegram`, stage 4 (the store and the chat list)**, committed
+([research/core-telegram/04-chat-list.md](research/core-telegram/04-chat-list.md)):
+- **The developer's decisions:** the store written anew; iOS's parts (`ChatListRepository`, `ChatFolderRepository`,
+  `ForumRepository`, `PeerRepository`, `ChatSearchRepository`); one row type for chats and topics; every uncounted list
+  loaded once after sign-in.
+- **What moved:** `feature:chats:{domain,data}` are gone; `AccountStore` lives in `core:telegram:impl`.
+- **New:** a forum's whole topic list, kept from pages and updates as iOS and Desktop do; folder and topic commands.
+- **Next:** stage 5, messages (history and sending).
+
 **2026-12-05: chat folders and badges in the navigation**, research only:
 - **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.
 - **What was read:** Telegram Desktop, Telegram for macOS and Telegram X, with a proposal:

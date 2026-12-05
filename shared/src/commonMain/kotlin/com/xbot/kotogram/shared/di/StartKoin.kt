@@ -7,7 +7,6 @@ import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.di.telegramImplModule
 import com.xbot.kotogram.feature.auth.data.di.authDataModule
 import com.xbot.kotogram.feature.auth.impl.di.authImplModule
-import com.xbot.kotogram.feature.chats.data.di.chatsDataModule
 import com.xbot.kotogram.feature.chats.impl.di.chatsImplModule
 import com.xbot.kotogram.feature.media.data.di.mediaDataModule
 import com.xbot.kotogram.feature.settings.impl.di.settingsImplModule
@@ -28,7 +27,6 @@ fun initKoin(
             telegramImplModule,
             authDataModule,
             authImplModule,
-            chatsDataModule,
             chatsImplModule,
             settingsImplModule,
             mediaDataModule,

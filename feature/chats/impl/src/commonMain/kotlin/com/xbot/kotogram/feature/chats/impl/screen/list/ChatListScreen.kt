@@ -49,8 +49,8 @@ import com.xbot.kotogram.core.resources.navigation_edit
 import com.xbot.kotogram.core.resources.searchfield_search
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.touchbarlabel_newchat
-import com.xbot.kotogram.feature.chats.domain.model.ArchiveSummary
-import com.xbot.kotogram.feature.chats.domain.model.ChatFolderTab
+import com.xbot.kotogram.core.telegram.messages.ArchiveSummary
+import com.xbot.kotogram.core.telegram.peers.ChatFolderEntry
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListMain
@@ -157,7 +157,7 @@ internal fun ChatListScreenContent(
 context(style: ChatListScreenStyleScope)
 private fun ChatListTopBar(
     connection: ConnectionState?,
-    tabs: List<ChatFolderTab>,
+    tabs: List<ChatFolderEntry>,
     selected: ChatList,
     customEmoji: Map<Long, Sticker>,
     primaryInBar: Boolean,
