@@ -32,13 +32,16 @@ internal class DefaultProxyRepository(
     private val preferences: DataStore<Preferences>,
     private val appClient: AppClient,
     override val areProxiesSupported: Boolean,
-    override val areWebProxiesSupported: Boolean,
+    private val webProxyCarrierHost: WebProxyCarrierHost?,
 ) : ProxyRepository {
     val current: StateFlow<ProxySettings?> = preferences.data
         .map { decode(it[PROXY_SETTINGS]) }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
     override val proxySettings: Flow<ProxySettings> = current.filterNotNull()
+
+    override suspend fun areWebProxiesSupported(): Boolean =
+        areProxiesSupported && webProxyCarrierHost?.isSupported() == true
 
     override suspend fun updateProxySettings(transform: (ProxySettings) -> ProxySettings) {
         preferences.edit {

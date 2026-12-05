@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
 import com.xbot.kotogram.core.telegram.di.telegramImplModule
 import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
+import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.NetworkType
@@ -69,6 +70,7 @@ internal fun runTelegram(
     root: String,
     options: Map<String, OptionValue> = emptyMap(),
     networkType: NetworkType = NetworkTypeWiFi,
+    webProxyCarrierHost: WebProxyCarrierHost? = null,
     before: AccountManagerModifier.() -> Unit = {},
     test: suspend TelegramTestRuntime.() -> Unit,
 ) = runTest {
@@ -83,7 +85,7 @@ internal fun runTelegram(
                         single<TdLib> { tdLib }
                         single(TelegramDataDirectory) { root }
                         single { testArguments }
-                        single { ApplicationBindings(foreground) }
+                        single { ApplicationBindings(foreground, webProxyCarrierHost) }
                         single { NetworkTypeManager(get(AppCoroutineScope), networkTypes) }
                         scope(AccountScope) {
                             scoped<TdlibOptions> { TestOptions(options) }

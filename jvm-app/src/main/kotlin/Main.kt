@@ -1,3 +1,5 @@
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -16,6 +18,8 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.shared.App
 import com.xbot.kotogram.shared.di.closeAccounts
 import com.xbot.kotogram.shared.di.initKoin
+import com.xbot.kotogram.shared.webproxy.DesktopWebProxyCarrierHost
+import com.xbot.kotogram.shared.webproxy.WebProxyCarriers
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import kotlinx.coroutines.runBlocking
@@ -26,7 +30,8 @@ private val MinimumWindowSize = DpSize(576.dp, 480.dp)
 
 fun main(args: Array<String>) {
     val foreground = ApplicationForeground()
-    initKoin(ApplicationBindings(foreground.inForeground))
+    val webProxyCarriers = DesktopWebProxyCarrierHost()
+    initKoin(ApplicationBindings(foreground.inForeground, webProxyCarriers))
     Runtime.getRuntime().addShutdownHook(
         Thread {
             runBlocking { closeAccounts() }
@@ -59,7 +64,12 @@ fun main(args: Array<String>) {
                         foreground.onInput()
                         false
                     },
-            ) { App() }
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    App()
+                    WebProxyCarriers(webProxyCarriers)
+                }
+            }
         }
     }
 }

@@ -54,9 +54,14 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - 31 JVM tests in `core:telegram:impl`, green under full CPU load;
   - spotless, detekt, `KoinGraphTest` on real TDLib, iOS, wasm, Android and the desktop compile.
   - Not run on a device.
-- **Next:**
-  - web proxies (the carrier, §10): researched, waiting for the developer;
-  - then stage 3, localization.
+- **Web proxies (the carrier, §10), uncommitted:**
+  - `core:telegram`'s `ManagedWebProxyCarriers` does the TDLib side;
+  - `shared` hosts the web views: Android `WebView`, iOS `WKWebView`, desktop Nucleus `composewebview`, each with the
+    relay's hardening;
+  - on this Mac the desktop carrier went both ways on a real HTTPS page;
+  - Android and iOS compile only;
+  - a whole connection needs a relay.
+- **Next:** stage 3, localization.
 
 **2026-12-05: chat folders and badges in the navigation**, research only:
 - **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.

@@ -41,6 +41,12 @@ kotlin {
     jvmToolchain(25)
 
     sourceSets {
+        androidMain.dependencies {
+            implementation(libs.androidx.webkit)
+        }
+        jvmMain.dependencies {
+            implementation(libs.nucleus.composewebview)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
@@ -80,6 +86,7 @@ kotlin {
             implementation(libs.koin.compose.navigation3)
             implementation(libs.kermit)
             implementation(libs.kermit.koin)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

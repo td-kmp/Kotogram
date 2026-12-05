@@ -77,6 +77,11 @@ internal class FakeTdLib : TdLib {
         state: ConnectionState,
     ) = update(clientId, UpdateConnectionState(state))
 
+    fun sendUpdate(
+        clientId: Int,
+        update: Update,
+    ) = update(clientId, update)
+
     fun requestsOf(clientId: Int): List<TdFunction<*>> =
         synchronized(requests) { requests.filter { it.first == clientId }.map { it.second } }
 

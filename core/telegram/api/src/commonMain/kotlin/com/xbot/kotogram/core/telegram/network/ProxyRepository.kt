@@ -5,8 +5,9 @@ import kotlinx.coroutines.flow.Flow
 
 interface ProxyRepository {
     val areProxiesSupported: Boolean
-    val areWebProxiesSupported: Boolean
     val proxySettings: Flow<ProxySettings>
+
+    suspend fun areWebProxiesSupported(): Boolean
 
     suspend fun updateProxySettings(transform: (ProxySettings) -> ProxySettings)
 

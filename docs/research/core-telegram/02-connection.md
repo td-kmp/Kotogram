@@ -297,3 +297,61 @@ own transport (`submodules/WebProxyTransport`).
 - **Both** skip web proxies in availability checks (inactive rows say "not tested"), rotation and calls.
 - **The URL, capability and nonce are never logged or shown.**
 
+The developer's answers on the carrier (2026-12-05, night):
+
+- **One web view per TDLib instance**, as TDLib requires.
+- **Checked by its plumbing only.** No relay to test against yet.
+- **The web views live in the shell, not in `core:telegram`.**
+  - The references keep their carrier in their network layer:
+    - iOS's `submodules/WebProxyTransport`;
+    - Android's `WebProxyTransport.java` in `org.telegram.messenger`;
+    - Desktop's `mtproto/web_proxy/web_proxy_webview.cpp`.
+  - There the carrier replaces a socket the client owns. Kotogram's TDLib owns the protocol and only asks for a page.
+    That page is the shell's work, as iOS's `TelegramUI` hosts the view.
+  - `core:telegram` keeps the TDLib side: `ManagedWebProxyCarriers`, which refuses a ping's carrier, refuses with no
+    host, pauses in the background, keeps the order, and reports errors.
+  - `shared` implements `WebProxyCarrierHost`, handed over in `ApplicationBindings`:
+    - Android: `android.webkit.WebView` with androidx.webkit;
+    - iOS: `WKWebView` in the Compose root view;
+    - desktop: Nucleus's `composewebview`.
+- **The desktop takes part.** Kotogram's earlier "no WebView on the desktop" came from calf-webview needing AWT.
+  - Nucleus has its own `composewebview` 1.0.3: native WKWebView, WebView2 or WebKitGTK, built on
+    `decorated-window-tao`, no AWT.
+  - Telegram Desktop carries web proxies in a hidden web view window
+    (`mtproto/web_proxy/web_proxy_webview.cpp:131-142`).
+
+**Checked on this Mac (2026-12-05):**
+
+- **`composewebview`'s `initScript`** runs at document start, in the page's own world, before the page's scripts:
+  - `document.scripts.length` was 0 and `readyState` `loading`;
+  - the page's script saw the script's marker;
+  - a CSP meta it inserted blocked a later `fetch` to another origin with a `connect-src` violation.
+- **The library runs** with Nucleus 3.0.0-dev and CMP 1.13.
+- **The desktop carrier, end to end on `https://example.com`** standing in for a relay page:
+  - the policy and `TelegramWebProxy` were in place;
+  - the page's text and bytes reached Kotlin in order;
+  - Kotlin's bytes reached the page's `onmessage` as `ArrayBuffer`s in order;
+  - the close message went out, and the view went 205 ms later.
+- **Android and iOS** compile. Nothing ran on a device; a whole connection needs a relay.
+
+**What `composewebview` 1.0.3 imposes on the desktop:**
+
+- It reads the page's messages by polling every 50 ms (`WebViewDesktopKt`, `ActualWebView`), so data from the relay to
+  TDLib waits up to 50 ms. Each poll drains the whole queue, so throughput doesn't suffer. An event-driven IPC
+  callback would be a request to Nucleus.
+- The first load reaches the request interceptor twice and is flagged as a redirect, so only the bridge address
+  decides (a `Workaround:` in `DesktopWebProxyCarrierPage`).
+- It parses the page's messages as its own bridge's JSON (`methodName`, `params`), so the bridge speaks that format
+  through `window.ipc`.
+
+**iOS's carrier is one class, as Telegram for iOS's `WebProxyWebViewCarrier`** (`NSObject` with its WebKit delegates).
+A thin `IosWebProxyCarrierPage` wraps it, because Kotlin/Native can't give a Kotlin class both an Objective-C
+superclass and a Kotlin interface:
+
+- the backend rejects it, with no flag (`SpecialBackendChecksTraversal.kt:290-298` on Kotlin's main);
+- an interface extending `ObjCProtocol` is rejected as well (`:274-276`);
+- the issue has been open since 2019 ([kotlin-native#2725](https://github.com/JetBrains/kotlin-native/issues/2725)).
+
+Only Swift classes can implement Kotlin interfaces. The developer chose the wrapper over a carrier written in Swift or
+a page made of closures (2026-12-05).
+

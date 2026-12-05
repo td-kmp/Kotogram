@@ -1,0 +1,91 @@
+package com.xbot.kotogram.core.telegram.network
+
+import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.ApplicationBindings
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.request
+import io.xbot.tdlib.api.ProcessWebProxyCarrierMessage
+import io.xbot.tdlib.api.ReportWebProxyCarrierError
+import io.xbot.tdlib.api.TdFunction
+import io.xbot.tdlib.api.UpdateWebProxyCarrierClosed
+import io.xbot.tdlib.api.UpdateWebProxyCarrierData
+import io.xbot.tdlib.api.UpdateWebProxyCarrierOpened
+import io.xbot.tdlib.api.WebProxyCarrier
+import io.xbot.tdlib.api.WebProxyCarrierError
+import io.xbot.tdlib.api.WebProxyCarrierErrorPaused
+import io.xbot.tdlib.api.WebProxyCarrierErrorRefused
+import io.xbot.tdlib.api.WebProxyCarrierErrorUnsupported
+import io.xbot.tdlib.api.WebProxyCarrierMessage
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+
+// Adapted from Telegram for iOS's WebProxyTransport: TDLib frames the streams and asks the app only for the page.
+internal class ManagedWebProxyCarriers(
+    private val bindings: ApplicationBindings,
+    private val wakeupManager: SharedWakeupManager,
+) : ManagedOperation {
+    override fun start(instance: TdlibInstance) {
+        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val pages = HashMap<Int, WebProxyCarrierPage>()
+            try {
+                instance.client.updates.collect { update ->
+                    when (update) {
+                        is UpdateWebProxyCarrierOpened -> {
+                            pages.remove(update.carrier.id)?.close()
+                            open(instance, update.carrier)?.let { pages[update.carrier.id] = it }
+                        }
+
+                        is UpdateWebProxyCarrierData -> pages[update.carrierId]?.deliver(update.data)
+
+                        is UpdateWebProxyCarrierClosed -> pages.remove(update.carrierId)?.close()
+
+                        else -> Unit
+                    }
+                }
+            } finally {
+                pages.values.forEach(WebProxyCarrierPage::close)
+            }
+        }
+    }
+
+    private suspend fun open(
+        instance: TdlibInstance,
+        carrier: WebProxyCarrier,
+    ): WebProxyCarrierPage? {
+        val host = bindings.webProxyCarrierHost ?: UnsupportedWebProxyCarrierHost
+        // Adapted from the relay's IOS.md and ANDROID.md: no carrier for a ping, and none in the background.
+        val refusal = when {
+            carrier.isTemporary -> WebProxyCarrierErrorRefused
+            !host.isSupported() -> WebProxyCarrierErrorUnsupported
+            !wakeupManager.inForeground.value -> WebProxyCarrierErrorPaused
+            else -> null
+        }
+        if (refusal != null) {
+            send(instance, ReportWebProxyCarrierError(carrierId = carrier.id, error = refusal))
+            return null
+        }
+        return host.open(carrier, Events(instance, carrier.id))
+    }
+
+    // Workaround: TDLib takes a carrier's messages in the page's order, so they are queued in order, not awaited.
+    private fun send(
+        instance: TdlibInstance,
+        function: TdFunction<*>,
+    ) {
+        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            instance.client.request(function).onLeft { Logger.e { "A web proxy carrier request failed: $it" } }
+        }
+    }
+
+    private inner class Events(
+        private val instance: TdlibInstance,
+        private val carrierId: Int,
+    ) : WebProxyCarrierEvents {
+        override fun onMessage(message: WebProxyCarrierMessage) =
+            send(instance, ProcessWebProxyCarrierMessage(carrierId = carrierId, message = message))
+
+        override fun onFailure(error: WebProxyCarrierError) =
+            send(instance, ReportWebProxyCarrierError(carrierId = carrierId, error = error))
+    }
+}
