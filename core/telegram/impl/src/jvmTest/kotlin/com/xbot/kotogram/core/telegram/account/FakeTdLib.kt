@@ -14,15 +14,27 @@ import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.AuthorizationStateWaitTdlibParameters
 import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.ConnectionState
+import io.xbot.tdlib.api.Countries
+import io.xbot.tdlib.api.CountryInfo
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.DisableProxy
 import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.GetCountries
+import io.xbot.tdlib.api.GetLanguagePackInfo
+import io.xbot.tdlib.api.GetLanguagePackStrings
+import io.xbot.tdlib.api.GetLocalizationTargetInfo
+import io.xbot.tdlib.api.GetPhoneNumberInfo
 import io.xbot.tdlib.api.GetProxies
+import io.xbot.tdlib.api.LanguagePackInfo
+import io.xbot.tdlib.api.LanguagePackString
+import io.xbot.tdlib.api.LanguagePackStrings
+import io.xbot.tdlib.api.LocalizationTargetInfo
 import io.xbot.tdlib.api.LogOut
 import io.xbot.tdlib.api.Ok
 import io.xbot.tdlib.api.OptionValueBoolean
 import io.xbot.tdlib.api.OptionValueInteger
 import io.xbot.tdlib.api.OptionValueString
+import io.xbot.tdlib.api.PhoneNumberInfo
 import io.xbot.tdlib.api.PingProxy
 import io.xbot.tdlib.api.RemoveProxy
 import io.xbot.tdlib.api.Seconds
@@ -58,6 +70,11 @@ internal class FakeTdLib : TdLib {
     private val states = ConcurrentHashMap<Int, AuthorizationState>()
     private val proxyLists = ConcurrentHashMap<Int, MutableList<AddedProxy>>()
     private val lastProxyId = AtomicInteger()
+
+    val languagePacks = ConcurrentHashMap<String, Pack>()
+
+    @Volatile
+    var countries: List<CountryInfo> = emptyList()
 
     fun clientOf(databaseDirectory: String): Int? = databases.entries.firstOrNull { it.value == databaseDirectory }?.key
 
@@ -123,6 +140,7 @@ internal class FakeTdLib : TdLib {
         clientId: Int,
         function: TdFunction<*>,
     ): TdObject {
+        localizationResultOf(function)?.let { return it }
         val proxies = proxyList(clientId)
         return synchronized(proxies) {
             when (function) {
@@ -146,6 +164,26 @@ internal class FakeTdLib : TdLib {
                 else -> Ok
             }
         }
+    }
+
+    private fun localizationResultOf(function: TdFunction<*>): TdObject? = when (function) {
+        is GetLanguagePackInfo -> languagePacks[function.languagePackId]?.info ?: NOT_FOUND
+
+        is GetLanguagePackStrings -> languagePacks[function.languagePackId]?.let { pack ->
+            LanguagePackStrings(pack.strings.filter { function.keys.isEmpty() || it.key in function.keys })
+        } ?: NOT_FOUND
+
+        is GetLocalizationTargetInfo -> LocalizationTargetInfo(languagePacks.values.map { it.info })
+
+        is GetCountries -> Countries(countries)
+
+        is GetPhoneNumberInfo -> PhoneNumberInfo(
+            country = null,
+            countryCallingCode = "",
+            formattedPhoneNumber = function.phoneNumberPrefix,
+        )
+
+        else -> null
     }
 
     private fun proxyList(clientId: Int): MutableList<AddedProxy> = proxyLists.getOrPut(clientId) { mutableListOf() }
@@ -232,7 +270,13 @@ internal class FakeTdLib : TdLib {
     companion object {
         const val UNREACHABLE = "unreachable.example"
         const val PING = 0.05
+        private val NOT_FOUND = Error(404, "Not Found")
     }
+
+    data class Pack(
+        val info: LanguagePackInfo,
+        val strings: List<LanguagePackString>,
+    )
 
     data class Session(
         val userId: Long,

@@ -7,11 +7,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
+import com.xbot.kotogram.core.telegram.localization.CountryRepository
 import com.xbot.kotogram.feature.auth.domain.LoginEntry
 import com.xbot.kotogram.feature.auth.domain.extensions.acceptsPhoneNumber
 import com.xbot.kotogram.feature.auth.domain.model.EnteredPhoneNumber
 import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
-import com.xbot.kotogram.feature.auth.domain.repository.CountryRepository
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.CountryInfo
@@ -68,7 +68,7 @@ internal class PhoneViewModel(
     }
 
     private suspend fun Syntax<PhoneScreenState, PhoneScreenSideEffect>.loadCountries() {
-        val countries = countryRepository.getCountries().getOrNull().orEmpty()
+        val countries = countryRepository.getCountriesList().getOrNull().orEmpty()
             .filterNot { it.isHidden }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         reduce { state.copy(countries = countries) }

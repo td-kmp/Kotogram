@@ -4,8 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
 import com.xbot.kotogram.core.navigation.NavKey
-import com.xbot.kotogram.core.resources.BundledLocalization
-import com.xbot.kotogram.core.resources.LocalizationSource
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.AppClient
@@ -13,6 +11,8 @@ import com.xbot.kotogram.core.telegram.account.InitializationArguments
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
+import com.xbot.kotogram.core.telegram.localization.LanguageState
+import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatRoute
@@ -65,7 +65,10 @@ class KoinGraphTest {
                 try {
                     val auth = checkNotNull(context.active.first { it.currentAuth != null }.currentAuth)
                     auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
-                    assertEquals(BundledLocalization, koin.get<LocalizationSource>().localization.first { it != null })
+                    assertEquals(
+                        LanguageState.Bundled,
+                        koin.get<LocalizationRepository>().state.first { it != LanguageState.Loading },
+                    )
                     assertEquals(
                         OptionValueString("$root/langpack"),
                         koin.get<AppClient>().send(GetOption(name = "language_pack_database_path")).getOrNull(),

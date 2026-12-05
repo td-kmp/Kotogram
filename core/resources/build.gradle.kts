@@ -42,6 +42,7 @@ kotlin {
     dependencies {
         api(libs.compose.resources)
         api(libs.compose.ui)
+        api(projects.core.telegram.api)
         api(libs.tdlib.client)
         api(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)

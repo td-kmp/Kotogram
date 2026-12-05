@@ -63,7 +63,21 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - a whole connection needs a relay.
 - **The sign-in in progress is back inside `SharedAccountContext`, as on iOS.** A linter never reshapes an entity
   (`CLAUDE.md`).
-- **Next:** stage 3, localization.
+- **Next:** stage 3, localization (below).
+
+**2026-12-05, late night: `core:telegram`, stage 3 (localization)**, committed
+([research/core-telegram/03-localization.md](research/core-telegram/03-localization.md)):
+- **The developer's decisions:** build all of iOS's `TelegramEngine.Localization` (the settings' list, preview and
+  removal, and the data of the after-login offer; screens later); "seen" once for the app, as Telegram X; a root
+  `LocalizationRepository` plus scoped `SuggestedLocalizationRepository` and `CountryRepository` with iOS's method
+  names; `LanguagePack` and `LanguageState` kept.
+- **What moved:** `feature:language:*` is gone. The language, the suggestion and the countries live in
+  `core:telegram`'s `localization` package; `core:resources` maps `LanguageState` to `Localization` itself; the
+  `LocalizationSource` port is gone.
+- **Behaviour** stays as decided in November ([design/localization.md](design/localization.md)); a tap on
+  "Continue in …" now also marks the suggestion seen, as iOS's splash.
+- **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
+  progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
 **2026-12-05: chat folders and badges in the navigation**, research only:
 - **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.

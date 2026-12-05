@@ -20,7 +20,6 @@ import com.xbot.kotogram.feature.auth.impl.screen.phone.PhoneScreenContent
 import com.xbot.kotogram.feature.auth.impl.screen.phone.PhoneScreenState
 import com.xbot.kotogram.feature.auth.impl.screen.qr.QrScreenContent
 import com.xbot.kotogram.feature.auth.impl.screen.qr.QrScreenState
-import com.xbot.kotogram.feature.language.domain.model.LanguageSuggestion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -99,7 +98,9 @@ private fun PhoneScreen(footer: @Composable () -> Unit) {
 @Composable
 private fun Suggestion() {
     LanguageSuggestionContent(
-        state = LanguageSuggestionState(suggestion = LanguageSuggestion(languagePackId = "ru", text = SUGGESTION)),
+        state = LanguageSuggestionState(
+            suggestion = LanguageSuggestionState.Suggestion(languagePackId = "ru", text = SUGGESTION),
+        ),
         onAction = {},
     )
 }

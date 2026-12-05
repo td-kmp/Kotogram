@@ -64,8 +64,6 @@ kotlin {
             implementation(projects.feature.chats.api)
             implementation(projects.feature.chats.data)
             implementation(projects.feature.chats.impl)
-            implementation(projects.feature.language.data)
-            implementation(projects.feature.language.impl)
             implementation(projects.feature.settings.api)
             implementation(projects.feature.settings.impl)
             implementation(libs.compose.runtime)

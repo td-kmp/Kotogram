@@ -19,7 +19,6 @@ import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextButton
 import com.xbot.kotogram.core.designsystem.component.TextButtonStyle
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
-import com.xbot.kotogram.feature.language.domain.model.LanguageSuggestion
 import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
@@ -89,7 +88,7 @@ private fun LanguageSuggestionPreview(
 }
 
 private class LanguageSuggestionStateProvider : PreviewParameterProvider<LanguageSuggestionState> {
-    private val russian = LanguageSuggestion(languagePackId = "ru", text = "Продолжить на русском")
+    private val russian = LanguageSuggestionState.Suggestion(languagePackId = "ru", text = "Продолжить на русском")
 
     override val values = sequenceOf(
         LanguageSuggestionState(suggestion = russian),
