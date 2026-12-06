@@ -7,6 +7,7 @@ kotlin {
     jvm()
     linuxX64 {
         compilations.getByName("main").cinterops.create("netlink")
+        compilations.getByName("main").cinterops.create("secret")
     }
 
     jvmToolchain(25)

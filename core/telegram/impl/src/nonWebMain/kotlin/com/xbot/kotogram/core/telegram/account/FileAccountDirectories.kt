@@ -10,6 +10,11 @@ internal class FileAccountDirectories(
 
     override fun files(id: AccountRecordId): String = "${directory(id)}/files"
 
+    override fun storage(
+        id: AccountRecordId,
+        name: String,
+    ): String = "${directory(id)}/$name"
+
     override suspend fun existing(): Set<AccountRecordId> {
         val root = Path(root)
         if (!SystemFileSystem.exists(root)) return emptySet()

@@ -1,10 +1,16 @@
 package com.xbot.kotogram.core.telegram.di
 
+import com.xbot.kotogram.core.telegram.AppCoroutineScope
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.StorageCipher
+import com.xbot.kotogram.core.telegram.messages.AccountBotStorages
+import com.xbot.kotogram.core.telegram.messages.AppSecureStorage
+import com.xbot.kotogram.core.telegram.messages.BotStorageRepository
 import com.xbot.kotogram.core.telegram.messages.ChatListFill
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultBotStorageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatListRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatSearchRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultInlineBotRepository
@@ -47,6 +53,9 @@ import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
 
 internal val messagesModule = module {
+    single<StorageCipher> { platformStorageCipher() }
+    single { AppSecureStorage(get(), platformSecureStorageLocation(), get(AppCoroutineScope)) }
+
     scope(AccountScope) {
         scopedOf(::DefaultChatListRepository) { bind<ChatListRepository>() }
         scopedOf(::DefaultChatSearchRepository) { bind<ChatSearchRepository>() }
@@ -70,5 +79,7 @@ internal val messagesModule = module {
         scopedOf(::DefaultStoryRepository) { bind<StoryRepository>() }
         scopedOf(::DefaultStoryListRepository) { bind<StoryListRepository>() }
         scopedOf(::DefaultStoryInteractionRepository) { bind<StoryInteractionRepository>() }
+        scopedOf(::AccountBotStorages)
+        scopedOf(::DefaultBotStorageRepository) { bind<BotStorageRepository>() }
     }
 }

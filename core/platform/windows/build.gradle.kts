@@ -7,6 +7,7 @@ kotlin {
     jvm()
     mingwX64 {
         compilations.getByName("main").cinterops.create("netlistmgr")
+        compilations.getByName("main").cinterops.create("wincred")
     }
 
     jvmToolchain(25)

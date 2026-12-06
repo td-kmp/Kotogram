@@ -103,6 +103,7 @@ internal fun runTelegram(
                         single { testArguments }
                         single { ApplicationBindings(foreground, webProxyCarrierHost, notificationToken) }
                         single { NetworkTypeManager(get(AppCoroutineScope), networkTypes) }
+                        single<StorageCipher> { FakeStorageCipher() }
                         scope(AccountScope) {
                             scoped<TdlibOptions> { TestOptions(options) }
                         }
