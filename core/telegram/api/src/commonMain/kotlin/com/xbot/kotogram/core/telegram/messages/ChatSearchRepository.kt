@@ -18,6 +18,8 @@ interface ChatSearchRepository {
 
     fun recommendedChats(): Flow<List<Long>>
 
+    fun botSimilarBots(botUserId: Long): Flow<PagedList<Long>>
+
     fun groupsInCommon(userId: Long): Flow<PagedList<Long>>
 
     suspend fun loadMoreGroupsInCommon(userId: Long): Either<TelegramError, Boolean>
@@ -60,5 +62,15 @@ interface ChatSearchRepository {
     suspend fun openChatSimilarChat(
         chatId: Long,
         openedChatId: Long,
+    ): Either<TelegramError, Unit>
+
+    suspend fun getBotSimilarBotCount(
+        botUserId: Long,
+        returnLocal: Boolean,
+    ): Either<TelegramError, Int>
+
+    suspend fun openBotSimilarBot(
+        botUserId: Long,
+        openedBotUserId: Long,
     ): Either<TelegramError, Unit>
 }

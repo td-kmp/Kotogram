@@ -10,11 +10,22 @@ internal class ChatSearchState(
     val topChatIds: PersistentMap<TopChatCategory, List<Long>> = persistentMapOf(),
     val similarChats: PersistentMap<Long, PagedList<Long>> = persistentMapOf(),
     val recommendedChatIds: List<Long> = [],
+    val similarBots: PersistentMap<Long, PagedList<Long>> = persistentMapOf(),
+    val recentInlineBotIds: List<Long> = [],
 ) {
     fun copy(
         recentlyFoundChatIds: List<Long> = this.recentlyFoundChatIds,
         topChatIds: PersistentMap<TopChatCategory, List<Long>> = this.topChatIds,
         similarChats: PersistentMap<Long, PagedList<Long>> = this.similarChats,
         recommendedChatIds: List<Long> = this.recommendedChatIds,
-    ) = ChatSearchState(recentlyFoundChatIds, topChatIds, similarChats, recommendedChatIds)
+        similarBots: PersistentMap<Long, PagedList<Long>> = this.similarBots,
+        recentInlineBotIds: List<Long> = this.recentInlineBotIds,
+    ) = ChatSearchState(
+        recentlyFoundChatIds,
+        topChatIds,
+        similarChats,
+        recommendedChatIds,
+        similarBots,
+        recentInlineBotIds,
+    )
 }

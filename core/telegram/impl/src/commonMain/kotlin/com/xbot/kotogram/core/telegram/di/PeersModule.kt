@@ -2,12 +2,14 @@ package com.xbot.kotogram.core.telegram.di
 
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.peers.AddressNameRepository
+import com.xbot.kotogram.core.telegram.peers.BotInfoRepository
 import com.xbot.kotogram.core.telegram.peers.ChatCreationRepository
 import com.xbot.kotogram.core.telegram.peers.ChatEventLogRepository
 import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
 import com.xbot.kotogram.core.telegram.peers.ChatMemberRepository
 import com.xbot.kotogram.core.telegram.peers.ChatSettingsRepository
 import com.xbot.kotogram.core.telegram.peers.DefaultAddressNameRepository
+import com.xbot.kotogram.core.telegram.peers.DefaultBotInfoRepository
 import com.xbot.kotogram.core.telegram.peers.DefaultChatCreationRepository
 import com.xbot.kotogram.core.telegram.peers.DefaultChatEventLogRepository
 import com.xbot.kotogram.core.telegram.peers.DefaultChatFolderRepository
@@ -41,6 +43,7 @@ internal val peersModule = module {
         scopedOf(::DefaultNotificationSettingsRepository) { bind<NotificationSettingsRepository>() }
         scopedOf(::DefaultSecretChatRepository) { bind<SecretChatRepository>() }
         scopedOf(::DefaultPeerInfoRepository) { bind<PeerInfoRepository>() }
+        scopedOf(::DefaultBotInfoRepository) { bind<BotInfoRepository>() }
         scopedOf(::DefaultChatSettingsRepository) { bind<ChatSettingsRepository>() }
         scopedOf(::DefaultChatMemberRepository) { bind<ChatMemberRepository>() }
         scopedOf(::DefaultInviteLinkRepository) { bind<InviteLinkRepository>() }

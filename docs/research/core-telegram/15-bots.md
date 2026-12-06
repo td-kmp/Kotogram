@@ -109,3 +109,16 @@ The roadmap's stage 15, after iOS's bot files in TelegramCore.
   search, the placeholder, data and custom requests, file downloads, the theme's JSON, prepared messages and
   buttons, the emoji status permission, whether a bot may write (`canBotSendMessages` gives false for TDLib's 404),
   the attachment menu.
+
+## 8. Built: part 3, bots
+
+- `peers.BotInfoRepository` (iOS's `UpdateBotInfo.swift`, `BotUsernames.swift`, `InviteUsersToBot.swift`,
+  `BotPreviewStoryListContext`): this user's bots as a store view (a created bot asks for the list again), creating a
+  managed bot, usernames and their Premium suffixes (`updateAllowedBotUsernamePremiumSuffixes`), name, descriptions,
+  photo, settings, inviting users, verification; a bot's media previews and those of a language as store views.
+  TDLib names a preview by any file of its media (`get_fake_input_media`), so adding, editing, reordering and deleting
+  edit them in place.
+- `InlineBotRepository`: the recent inline bots as a store view, `sendBotStartMessage`, `shareUsersWithBot` and
+  `shareChatWithBot`.
+- `ChatSearchRepository`: a bot's similar bots as a store view, as similar chats are, with their count and
+  `openBotSimilarBot`.

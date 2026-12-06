@@ -12,12 +12,15 @@ import com.xbot.kotogram.core.telegram.store.PagedListLoader
 import io.xbot.tdlib.api.AddRecentlyFoundChat
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ClearRecentlyFoundChats
+import io.xbot.tdlib.api.GetBotSimilarBotCount
+import io.xbot.tdlib.api.GetBotSimilarBots
 import io.xbot.tdlib.api.GetChatSimilarChatCount
 import io.xbot.tdlib.api.GetChatSimilarChats
 import io.xbot.tdlib.api.GetGroupsInCommon
 import io.xbot.tdlib.api.GetRecentlyOpenedChats
 import io.xbot.tdlib.api.GetRecommendedChats
 import io.xbot.tdlib.api.GetTopChats
+import io.xbot.tdlib.api.OpenBotSimilarBot
 import io.xbot.tdlib.api.OpenChatSimilarChat
 import io.xbot.tdlib.api.RemoveRecentlyFoundChat
 import io.xbot.tdlib.api.RemoveTopChat
@@ -69,6 +72,14 @@ internal class DefaultChatSearchRepository(
             client.request(GetChatSimilarChats(chatId = chatId)).onRight { found ->
                 val similar = PagedList(found.chatIds, found.totalCount, isLoaded = true, canLoadMore = false)
                 editSearch { it.copy(similarChats = it.similarChats.putting(chatId, similar)) }
+            }
+        }
+
+    override fun botSimilarBots(botUserId: Long): Flow<PagedList<Long>> =
+        refreshed({ it.chatSearch.similarBots[botUserId] ?: PagedList() }) {
+            client.request(GetBotSimilarBots(botUserId = botUserId)).onRight { found ->
+                val similar = PagedList(found.userIds, found.totalCount, isLoaded = true, canLoadMore = false)
+                editSearch { it.copy(similarBots = it.similarBots.putting(botUserId, similar)) }
             }
         }
 
@@ -143,6 +154,18 @@ internal class DefaultChatSearchRepository(
         openedChatId: Long,
     ): Either<TelegramError, Unit> =
         client.request(OpenChatSimilarChat(chatId = chatId, openedChatId = openedChatId)).map { }
+
+    override suspend fun getBotSimilarBotCount(
+        botUserId: Long,
+        returnLocal: Boolean,
+    ): Either<TelegramError, Int> =
+        client.request(GetBotSimilarBotCount(botUserId = botUserId, returnLocal = returnLocal)).map { it.count }
+
+    override suspend fun openBotSimilarBot(
+        botUserId: Long,
+        openedBotUserId: Long,
+    ): Either<TelegramError, Unit> =
+        client.request(OpenBotSimilarBot(botUserId = botUserId, openedBotUserId = openedBotUserId)).map { }
 
     private fun <T> refreshed(
         read: (AccountState) -> T,
