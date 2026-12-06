@@ -1,12 +1,23 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package com.xbot.kotogram.core.telegram.account
 
-import kotlinx.browser.localStorage
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.await
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.JsArray
+import kotlin.js.JsException
+import kotlin.js.JsString
+import kotlin.js.Promise
+import kotlin.js.js
 
 // Workaround: TDLib's Web Worker owns these files, so the page only names them; destroy and logOut delete them.
 internal class WorkerAccountDirectories(
     private val root: String,
 ) : AccountDirectories {
-    private val storagePrefix = "kotogram/${root.substringAfterLast('/')}/account-"
+    // Workaround: DataStore keeps a web storage as a file in the OPFS root, whose names can't hold a slash.
+    private val storagePrefix = "kotogram-${root.substringAfterLast('/')}-account-"
 
     override fun database(id: AccountRecordId): String = "$root/account-${id.value}/db"
 
@@ -15,16 +26,40 @@ internal class WorkerAccountDirectories(
     override fun storage(
         id: AccountRecordId,
         name: String,
-    ): String = "$storagePrefix${id.value}/$name"
+    ): String = "$storagePrefix${id.value}-$name"
 
-    override suspend fun existing(): Set<AccountRecordId> = storageKeys()
-        .mapNotNull { it.removePrefix(storagePrefix).substringBefore('/').toLongOrNull() }
+    override suspend fun existing(): Set<AccountRecordId> = storageFiles()
+        .mapNotNull { it.removePrefix(storagePrefix).substringBefore('-').toLongOrNull() }
         .mapTo(HashSet(), ::AccountRecordId)
 
     override suspend fun delete(id: AccountRecordId) {
-        storageKeys().filter { it.startsWith("$storagePrefix${id.value}/") }.forEach(localStorage::removeItem)
+        for (name in storageFiles().filter { it.startsWith("$storagePrefix${id.value}-") }) {
+            try {
+                removeOpfsFile(name).await<JsAny?>()
+            } catch (e: JsException) {
+                Logger.e(e) { "An account's storage wasn't deleted" }
+            }
+        }
     }
 
-    private fun storageKeys(): List<String> =
-        (0 until localStorage.length).mapNotNull { localStorage.key(it) }.filter { it.startsWith(storagePrefix) }
+    private suspend fun storageFiles(): List<String> = try {
+        val names = opfsFileNames().await<JsArray<JsString>>()
+        (0 until names.length).mapNotNull { names[it]?.toString() }.filter { it.startsWith(storagePrefix) }
+    } catch (e: JsException) {
+        Logger.w(e) { "The OPFS can't be listed" }
+        emptyList()
+    }
 }
+
+private fun opfsFileNames(): Promise<JsArray<JsString>> = js(
+    """(async () => {
+        const root = await navigator.storage.getDirectory();
+        const names = [];
+        for await (const name of root.keys()) names.push(name);
+        return names;
+    })()""",
+)
+
+@Suppress("UnusedParameter")
+private fun removeOpfsFile(name: String): Promise<JsAny?> =
+    js("navigator.storage.getDirectory().then((root) => root.removeEntry(name))")

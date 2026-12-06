@@ -95,10 +95,11 @@ The roadmap's stage 15, after iOS's bot files in TelegramCore.
 - `StorageCipher` per platform: `KeystoreStorageCipher` (Android), `KeychainStorageCipher` (iOS), `DesktopStorageCipher`
   with `MacKeychain`, `WindowsCredentials` (`wincred.h` through cinterop) and `LinuxSecretService` (libsecret through
   `dlopen`, C glue in `secret.def`) in `core:platform:*` over NNA, `WebCryptoStorageCipher` (web).
-- On the web an account's storage is a set of `localStorage` keys; `WorkerAccountDirectories` now lists and deletes
-  them, so `UnusedAccountDirectories` clears a removed account's.
-- Open: the web's `localStorage` has a quota for the whole origin of about the size one bot may use; DataStore 1.3.0
-  also has `WebOpfsStorage` (the Origin Private File System), which would lift it.
+- On the web the storages are files of the Origin Private File System (DataStore 1.3.0's `WebOpfsStorage`), as
+  `localStorage` holds a few MB for the whole origin, less than one bot may keep. `WebOpfsStorage` keeps a file in the
+  OPFS root, whose names can't hold a slash, so the web's names are flat (`kotogram-accounts-account-1-…`);
+  `WorkerAccountDirectories` lists and deletes an account's files there, so `UnusedAccountDirectories` clears a removed
+  account's. Not yet run in a browser.
 
 ## 7. Built: part 2, Web Apps
 
