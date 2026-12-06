@@ -461,3 +461,12 @@ transactions and subscriptions live, as iOS's contexts.
   compares a chat's old `blockList` (or a user's old full info, when there's no chat) with the new one, so a sender past
   the loaded pages is counted too. TDLib reports a block only for a chat or a full info it has
   (`MessagesManager.cpp:16362-16410`, `:28716`); only the rest is applied after the request.
+
+**The web's transliteration (2026-12-06, the developer's choice):** ICU4C 79.1 built to wasm with Emscripten, so the
+web runs the same `Any-Latin` and `NFD; [:Mn:] Remove; NFC` as ICU4J on the desktop. A separate KMP ICU library was
+weighed and dropped as too large for one feature (none exists: KotlinMania's ICU4X ports cover decimals and locales,
+ICU4X's own Kotlin bindings are JVM-only, its transliterator is experimental and absent from its JS bindings). The
+local npm package `core/telegram/impl/icu` holds the prebuilt `icu-translit.wasm` (713 KB), its loader (54 KB) and the
+data with every ICU transform and normalization (`icudt79l.dat`, 1.32 MB; brotli about 0.5 MB for the three), plus ICU's
+license; `source/` keeps the wrapper, the data filter and `build.sh` for an ICU upgrade. The module and its data load on
+the first use; until then a name keeps no Latin spelling and marks are stripped by `String.normalize`.
