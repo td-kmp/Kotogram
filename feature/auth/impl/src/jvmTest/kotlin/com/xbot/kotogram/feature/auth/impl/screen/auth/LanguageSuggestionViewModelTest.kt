@@ -1,10 +1,12 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
-import com.xbot.kotogram.feature.auth.impl.FakeAuthRepository
-import com.xbot.kotogram.feature.auth.impl.FakeLanguageRepository
-import com.xbot.kotogram.feature.auth.impl.FakeLanguageSuggestionRepository
-import com.xbot.kotogram.feature.language.domain.model.LanguageSuggestion
+import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
+import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
+import com.xbot.kotogram.feature.auth.impl.FakeLocalizationRepository
+import com.xbot.kotogram.feature.auth.impl.FakeSuggestedLocalizationRepository
+import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -14,36 +16,49 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LanguageSuggestionViewModelTest {
-    private val auth = FakeAuthRepository()
-    private val languages = FakeLanguageRepository()
-    private val suggestions = FakeLanguageSuggestionRepository()
-    private val russian = LanguageSuggestion(languagePackId = "ru", text = "Продолжить на русском")
+    private val accounts = FakeAccountRepository()
+    private val localizations = FakeLocalizationRepository()
+    private val suggestions = FakeSuggestedLocalizationRepository()
+    private val russian = SuggestedLocalizationInfo(
+        languagePackId = "ru",
+        extractedEntries = mapOf(CONTINUE_ON_LANGUAGE to LanguagePackStringValueOrdinary("Продолжить на русском")),
+        availableLocalizations = [],
+    )
 
     @Test
     fun theServersLanguageIsOfferedAtTheFirstSignIn() = runTest {
         suggestions.suggestion.value = russian
-        assertEquals(russian, state().suggestion)
+        assertEquals(LanguageSuggestionState.Suggestion("ru", "Продолжить на русском"), state().suggestion)
+        assertEquals([[CONTINUE_ON_LANGUAGE]], suggestions.extractedKeys)
     }
 
     @Test
     fun noLanguageIsOfferedWhenAnotherAccountIsSignedIn() = runTest {
         suggestions.suggestion.value = russian
-        auth.isFirstSignIn.value = false
+        accounts.signInAnotherAccount()
         assertNull(state().suggestion)
     }
 
     @Test
-    fun continuingSwitchesToTheOfferedLanguage() = runTest {
+    fun aPackWithoutTheStringOffersNothing() = runTest {
+        suggestions.suggestion.value = russian.copy(extractedEntries = emptyMap())
+        assertNull(state().suggestion)
+    }
+
+    @Test
+    fun continuingMarksTheLanguageSeenAndSwitchesToIt() = runTest {
         suggestions.suggestion.value = russian
-        languages.switched = CompletableDeferred()
+        localizations.switched = CompletableDeferred()
         assertTrue(state(LanguageSuggestionAction.OnContinueClick).isSwitching)
-        assertEquals(listOf("ru"), languages.applied)
+        assertEquals(["ru"], suggestions.seen)
+        assertEquals(["ru"], localizations.applied)
     }
 
     private suspend fun TestScope.state(action: LanguageSuggestionAction? = null): LanguageSuggestionState {
         lateinit var state: LanguageSuggestionState
-        LanguageSuggestionViewModel(suggestions, languages, auth).testWithInternalState(this) {
+        LanguageSuggestionViewModel(suggestions, localizations, accounts).testWithInternalState(this) {
             val onCreate = runOnCreate()
             runCurrent()
             action?.let(containerHost::onAction)
@@ -55,3 +70,5 @@ class LanguageSuggestionViewModelTest {
         return state
     }
 }
+
+private const val CONTINUE_ON_LANGUAGE = "Login.ContinueOnLanguage"

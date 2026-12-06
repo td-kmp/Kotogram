@@ -1,0 +1,399 @@
+## private, incoming text, unread
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=3 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## private, outgoing, read
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=Read
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## private, outgoing, sent
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=Sent
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## private, outgoing, pending
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=Sending
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## saved messages, forwarded
+title=SavedMessages mark=null emojiStatus=null botVerification=null
+avatar=letters:M color:0 icon:SavedMessages shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author='Alice Smith'
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:Forwarded, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## group, incoming from a user
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author='Bob'
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## group, outgoing
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=Sent
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=You
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## channel, created
+title='News' mark=null emojiStatus=null botVerification=null
+avatar=letters:N color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chatservice_channelcreated()), icon:null, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## group, title changed
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chat_service_group_updatedtitle1('Bob', 'Team 2')), icon:null, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## group, members added
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chat_service_group_addedmembers1('Bob', names('Alice Smith', chatlist_you()))), icon:null, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## secret chat, pending
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=true dm=false muted=false pinned=false date=0 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chatlist_secretchat_exkeys()), icon:null, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## secret chat, ready, outbound
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=true dm=false muted=false pinned=false date=0 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chatlist_secretchat_joined('Alice')), icon:null, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## draft, text
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Draft('draft' entities:0)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## draft, voice
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=MediaDraft(chat_list_voice())
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## photo without caption
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chat_list_photo1[1](1)), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## document with a name
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Plain('a.pdf'), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## sticker
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chat_list_sticker('😀')), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## call, missed
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chatlist_service_call_missed()), icon:IncomingCall, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## call, outgoing, 65 s
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=Sent
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chatlist_service_call_outgoing('1:05')), icon:OutgoingCall, thumbnails:[], hideAuthor:true)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## voice note
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Resource(chat_list_voice()), icon:VoiceMessage, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## verified
+title='Alice Smith' mark=Verified emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## scam with an emoji status
+title='Alice Smith' mark=Scam emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## fake
+title='Alice Smith' mark=Fake emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## premium with an emoji status
+title='Alice Smith' mark=null emojiStatus=5 botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[5]
+
+## premium
+title='Alice Smith' mark=Premium emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## online
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=Online
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## group with a video chat
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=VoiceChat
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author='Bob'
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## auto-delete
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=AutoDelete(86400)
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## subscription
+title='News' mark=null emojiStatus=null botVerification=null
+avatar=letters:N color:0 icon:null shape:Circle stories=null badge=Subscription
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## stories, one unseen for close friends
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=Stories(2, 1, closeFriends:true) badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## stories, live
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=Live badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## stories, from the user's state
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=Stories(1, 1, closeFriends:false) badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## typing, private
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=[Alice] Typing Text private:true topics=[] tags=[]
+customEmoji=[]
+
+## typing, two in a group
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author='Bob'
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=[Alice, Bob] Typing Text private:false topics=[] tags=[]
+customEmoji=[]
+
+## forum with topics
+title='Team' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:RoundedRect stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author='Bob'
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[General/General/true, Emoji/Emoji(9)/false, Bubble/Bubble(7322096)/false] tags=[]
+customEmoji=[9]
+
+## tags
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[Work/2]
+customEmoji=[]
+
+## bot with a main web app
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=true
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## service notifications' code
+title='Telegram' mark=null emojiStatus=null botVerification=null
+avatar=letters:T color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Code: 12345' entities:0, hiddenCode:true), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## deleted account
+title=DeletedAccount mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:Deleted shape:Circle stories=null badge=null
+secret=false dm=false muted=false pinned=false date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=false openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]
+
+## muted by the scope, pinned, marked unread
+title='Alice Smith' mark=null emojiStatus=null botVerification=null
+avatar=letters:AS color:0 icon:null shape:Circle stories=null badge=null
+secret=false dm=false muted=true pinned=true date=1700000000 status=null
+unread=0 mention=false reaction=false pollVotes=false marked=true openApp=false
+author=null
+preview=Message(Formatted('Hello' entities:0, hiddenCode:false), icon:null, thumbnails:[], hideAuthor:false)
+typing=null topics=[] tags=[]
+customEmoji=[]

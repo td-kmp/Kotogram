@@ -1,0 +1,85 @@
+package com.xbot.kotogram.core.telegram.wallet
+
+import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.runTelegram
+import io.xbot.tdlib.api.GetTonConnectSessions
+import io.xbot.tdlib.api.GetTonWalletTransactions
+import io.xbot.tdlib.api.LoadTonWalletState
+import io.xbot.tdlib.api.SendTonWalletTransaction
+import io.xbot.tdlib.api.TonConnectManifestFailed
+import io.xbot.tdlib.api.TonConnectSession
+import io.xbot.tdlib.api.TonConnectSessionStatePending
+import io.xbot.tdlib.api.TonConnectSessionStateReady
+import io.xbot.tdlib.api.TonConnectSessions
+import io.xbot.tdlib.api.TonWalletState
+import io.xbot.tdlib.api.TonWalletTransaction
+import io.xbot.tdlib.api.TonWalletTransactionStateSucceeded
+import io.xbot.tdlib.api.TonWalletTransactionTypeKeyChange
+import io.xbot.tdlib.api.TonWalletTransactions
+import io.xbot.tdlib.api.TonWalletTransferResult
+import io.xbot.tdlib.api.UpdateTonWalletState
+import io.xbot.tdlib.api.UpdateTonWalletTonConnectSession
+import io.xbot.tdlib.api.UpdateTonWalletTonConnectSessionDisconnectRequired
+import kotlinx.coroutines.flow.first
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class DefaultWalletRepositoryTest {
+    private val root = Files.createTempDirectory("kotogram-wallet").toString()
+    private val tdLib = FakeTdLib()
+
+    @Test
+    fun theWalletIsLoadedOnceAndItsTransactionsComeBackAfterATransfer() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        val first = GetTonWalletTransactions(limit = 50)
+        tdLib.results[first] = TonWalletTransactions(transactions = [transaction("a")])
+        tdLib.resultsByClass[SendTonWalletTransaction::class] = TonWalletTransferResult()
+        val wallet = account.koinScope.get<WalletRepository>()
+
+        watching(wallet.tonWalletState()) { state ->
+            tdLib.sendUpdate(client, UpdateTonWalletState(TonWalletState(address = "EQ", gramAmount = 5)))
+            state.first { it?.address == "EQ" }
+        }
+        assertTrue(LoadTonWalletState in tdLib.requestsOf(client))
+        watching(wallet.tonWalletTransactions(direction = null)) { transactions ->
+            transactions.first { it?.transactions?.size == 1 }
+            tdLib.results[first] = TonWalletTransactions(transactions = [transaction("b"), transaction("a")])
+            wallet.sendTonWalletTransaction(byteArrayOf(1), byteArrayOf())
+
+            transactions.first { list -> list?.transactions?.map { it.id } == listOf("b", "a") }
+        }
+    }
+
+    @Test
+    fun tonConnectSessionsFollowTdlibAndThisAccountsDisconnections() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.results[GetTonConnectSessions] = TonConnectSessions(sessions = [session(1, TonConnectSessionStateReady)])
+        val tonConnect = account.koinScope.get<TonConnectRepository>()
+
+        watching(tonConnect.tonConnectSessionsToDisconnect) { toDisconnect ->
+            watching(tonConnect.tonConnectSessions()) { sessions ->
+                sessions.first { it?.size == 1 }
+                tdLib.sendUpdate(client, UpdateTonWalletTonConnectSession(session(2, TonConnectSessionStatePending)))
+                sessions.first { list -> list?.map { it.id } == listOf(1L, 2L) }
+                tonConnect.disconnectTonConnectSession(1, byteArrayOf())
+                sessions.first { list -> list?.map { it.id } == listOf(2L) }
+            }
+            tdLib.sendUpdate(client, UpdateTonWalletTonConnectSessionDisconnectRequired(sessionIds = [2]))
+            toDisconnect.first { it == listOf(2L) }
+        }
+    }
+
+    private fun transaction(id: String) = TonWalletTransaction(
+        id = id,
+        state = TonWalletTransactionStateSucceeded(),
+        type = TonWalletTransactionTypeKeyChange,
+    )
+
+    private fun session(
+        id: Long,
+        state: io.xbot.tdlib.api.TonConnectSessionState,
+    ) = TonConnectSession(id = id, manifest = TonConnectManifestFailed, state = state)
+}

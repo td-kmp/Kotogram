@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.ScrollIndicator
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val ScrollIndicatorPage = CatalogPage(
     id = "scroll-indicator",
@@ -28,14 +28,14 @@ internal val ScrollIndicatorPage = CatalogPage(
         "whole height of the edge with a thumb as long as the part in view, which follows the scroll as it " +
         "happens: Wear OS's indicator in look, Android's scrollbar in size and timing, 4 wide, shown while the " +
         "content scrolls and faded 300 ms after. A sectioned list on a touch screen takes FastScroller instead.",
-    examples = listOf(
+    examples = [
         CatalogExample("Over a LazyColumn") {
             SampleCountryList { state, _ ->
                 ScrollIndicator(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
         },
         CatalogExample("Over a scrolling Column") { ScrollingColumn() },
-    ),
+    ],
 )
 
 @Composable

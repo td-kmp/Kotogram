@@ -1,55 +1,78 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.focused
+import androidx.compose.foundation.style.size
+import androidx.compose.foundation.style.stylePropertyOf
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.lerp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 import com.xbot.kotogram.core.designsystem.theme.currentPlatform
+import com.xbot.kotogram.core.resources.Res
+import com.xbot.kotogram.core.resources.chatlistapps_clear
+import com.xbot.kotogram.core.resources.navigation_back
+import com.xbot.kotogram.core.resources.stringResource
 
 @Composable
 fun SearchField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
+    onCancel: (() -> Unit)? = null,
     style: SearchFieldStyle = SearchFieldStyle,
 ) {
-    val fieldStyle = rememberStyle(::SearchFieldStyleScope, SearchFieldStyle.Adaptive then style)
+    SearchField(state, rememberSearchTextStyle(), modifier, placeholder, onCancel, style)
+}
+
+@Composable
+internal fun SearchField(
+    state: TextFieldState,
+    textStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    onCancel: (() -> Unit)? = null,
+    style: SearchFieldStyle = SearchFieldStyle,
+) {
     with(LocalSearchFieldOverride.current) {
-        SearchFieldOverrideScope(state, placeholder, modifier, fieldStyle).SearchField()
+        SearchFieldOverrideScope(state, placeholder, onCancel, modifier, style, textStyle).SearchField()
     }
 }
 
@@ -61,34 +84,61 @@ internal interface SearchFieldOverride {
 internal class SearchFieldOverrideScope(
     val state: TextFieldState,
     val placeholder: String,
+    val onCancel: (() -> Unit)?,
     val modifier: Modifier,
-    val style: SearchFieldStyleScope,
+    val style: SearchFieldStyle,
+    val textStyle: TextStyle,
 )
 
 internal object DefaultSearchFieldOverride : SearchFieldOverride {
     @Composable
     override fun SearchFieldOverrideScope.SearchField() {
-        val textFieldStyle = remember(style) { style.textFieldStyle() }
+        val interactionSource = remember { MutableInteractionSource() }
+        val field = rememberFieldStyle(
+            SearchFieldStyle.Adaptive,
+            style,
+            ::SearchFieldStyleScopeImpl,
+            enabled = true,
+            isError = false,
+            interactionSource = interactionSource,
+        )
+        val properties = field.resolvers.properties
         TextField(
             state = state,
-            modifier = modifier.shadow(style.shadowElevation, style.shape, clip = false),
+            field = field,
+            texts = rememberSearchTexts(textStyle),
+            modifier = modifier.graphicsLayer {
+                shadowElevation = properties.resolve { ShadowElevation.value }.toPx()
+                shape = properties.resolve { FieldContainerShape.value }
+                clip = false
+            },
             placeholder = { Text(placeholder, maxLines = 1) },
-            leadingIcon = { Icon(KotogramIcons.Search, contentDescription = null, tint = style.iconColor) },
+            leadingIcon = {
+                val cancel = onCancel
+                if (cancel == null) {
+                    Icon(KotogramIcons.Search, contentDescription = null)
+                } else {
+                    Icon(
+                        imageVector = KotogramIcons.Back,
+                        contentDescription = stringResource(Res.string.navigation_back),
+                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = cancel),
+                    )
+                }
+            },
             trailingIcon = if (state.text.isEmpty()) {
                 null
             } else {
                 {
                     Icon(
                         imageVector = KotogramIcons.Clear,
-                        contentDescription = null,
-                        modifier = Modifier.clickable(role = Role.Button) { state.clearText() },
-                        tint = style.iconColor,
+                        contentDescription = stringResource(Res.string.chatlistapps_clear),
+                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { state.clearText() },
                     )
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             lineLimits = TextFieldLineLimits.SingleLine,
-            style = textFieldStyle,
+            interactionSource = interactionSource,
         )
     }
 }
@@ -96,19 +146,27 @@ internal object DefaultSearchFieldOverride : SearchFieldOverride {
 internal val LocalSearchFieldOverride: ProvidableCompositionLocal<SearchFieldOverride> =
     staticCompositionLocalOf { DefaultSearchFieldOverride }
 
-private fun SearchFieldStyleScope.textFieldStyle(): TextFieldStyle {
-    val search = this
-    return TextFieldStyle {
-        minWidth(0.dp)
-        minHeight(search.height)
-        shape(search.shape)
-        contentPadding(search.contentPadding)
-        textStyle(search.textStyle)
-        placeholderTextStyle(search.textStyle.copy(color = search.placeholderColor))
-        iconSize(search.iconSize)
-        iconInset(search.iconInset)
-        focusedIndicatorColor(Color.Transparent)
-        unfocusedIndicatorColor(Color.Transparent)
+@Composable
+internal fun rememberSearchTextStyle(): TextStyle {
+    val typography = KotogramTheme.typography
+    val onSurface = KotogramTheme.colors.onSurface
+    val emphasized = currentPlatform.isApple && !mediaQueryInfo().isLaptop
+    return remember(typography, onSurface, emphasized) {
+        (if (emphasized) typography.bodyLargeEmphasized else typography.bodyLarge).merge(color = onSurface)
+    }
+}
+
+@Composable
+private fun rememberSearchTexts(textStyle: TextStyle): TextFieldTexts {
+    val texts = rememberTextFieldTexts()
+    return remember(texts, textStyle) {
+        TextFieldTexts(
+            text = textStyle,
+            placeholder = textStyle.copy(color = Color.Unspecified),
+            title = texts.title,
+            suggestion = texts.suggestion,
+            supporting = texts.supporting,
+        )
     }
 }
 
@@ -127,126 +185,61 @@ private fun SearchFieldPreview() {
 private fun SearchFieldLaptopPreview() = SearchFieldPreview()
 
 @Suppress("MagicNumber")
-fun interface SearchFieldStyle : ComponentStyle<SearchFieldStyleScope> {
+fun interface SearchFieldStyle : CustomStyle<SearchFieldStyleScope> {
     companion object : SearchFieldStyle {
         override fun SearchFieldStyleScope.applyStyle() {}
 
         val Default = SearchFieldStyle {
-            height(48.dp)
-            shape(CircleShape)
-            contentPadding(PaddingValues(horizontal = 16.dp))
-            val apple = currentPlatform.isApple
-            textStyle(
-                theme.typography.bodyLarge.merge(
-                    fontSize = 17.sp,
-                    fontWeight = if (apple) FontWeight.Medium else null,
-                    color = theme.colors.onSurface,
-                ),
-            )
-            placeholderColor(theme.colors.onSurfaceVariant)
-            iconColor(if (apple) theme.colors.onSurface else theme.colors.onSurfaceVariant)
-            cursorColor(theme.colors.primary)
-            iconSize(32.dp)
-            iconInset(8.dp)
+            val colors = theme.colors
+            val icon = if (currentPlatform.isApple) colors.onSurface else colors.onSurfaceVariant
+            minWidth(0.dp)
+            containerMinHeight(SearchFieldHeight)
+            containerShape(CircleShape)
+            fieldPadding(PaddingValues(horizontal = 16.dp))
+            indicatorColor(Color.Transparent)
+            focused { indicatorColor(Color.Transparent) }
+            placeholder { contentColor(colors.onSurfaceVariant) }
+            leadingIcon {
+                externalPaddingStart(8.dp)
+                size(32.dp)
+                contentColor(icon)
+            }
+            trailingIcon {
+                externalPaddingEnd(8.dp)
+                size(32.dp)
+                contentColor(icon)
+            }
             shadowElevation(0.dp)
         }
 
-        val Adaptive = Default then SearchFieldStyle {
+        val Adaptive = TextFieldStyle.Adaptive then Default then SearchFieldStyle {
             laptop {
-                height(32.dp)
-                contentPadding(PaddingValues(horizontal = 10.dp))
-                textStyle(theme.typography.bodyLarge.merge(color = theme.colors.onSurface))
-                iconSize(24.dp)
-                iconInset(4.dp)
+                containerMinHeight(LaptopSearchFieldHeight)
+                fieldPadding(PaddingValues(horizontal = 10.dp))
+                leadingIcon {
+                    externalPaddingStart(4.dp)
+                    size(24.dp)
+                }
+                trailingIcon {
+                    externalPaddingEnd(4.dp)
+                    size(24.dp)
+                }
             }
         }
     }
 }
 
-infix fun SearchFieldStyle.then(other: SearchFieldStyle): SearchFieldStyle = when {
-    other === SearchFieldStyle -> this
-
-    this === SearchFieldStyle -> other
-
-    else -> SearchFieldStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
+interface SearchFieldStyleScope : TextFieldStyleScope {
+    fun shadowElevation(value: Dp) = ShadowElevation.provide(value)
 }
 
-class SearchFieldStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<SearchFieldStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class SearchFieldStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    SearchFieldStyleScope
 
-    var height: Dp = Dp.Unspecified
-        private set
-
-    var shape: Shape = RectangleShape
-        private set
-
-    var contentPadding: PaddingValues = PaddingValues()
-        private set
-
-    var textStyle: TextStyle = TextStyle.Default
-        private set
-
-    var placeholderColor: Color = Color.Unspecified
-        private set
-
-    var iconColor: Color = Color.Unspecified
-        private set
-
-    var cursorColor: Color = Color.Unspecified
-        private set
-
-    var iconSize: Dp = Dp.Unspecified
-        private set
-
-    var iconInset: Dp = Dp.Unspecified
-        private set
-
-    var shadowElevation: Dp = Dp.Unspecified
-        private set
-
-    fun height(height: Dp) {
-        this.height = height
-    }
-
-    fun shape(shape: Shape) {
-        this.shape = shape
-    }
-
-    fun contentPadding(padding: PaddingValues) {
-        contentPadding = padding
-    }
-
-    fun textStyle(style: TextStyle) {
-        textStyle = style
-    }
-
-    fun placeholderColor(color: Color) {
-        placeholderColor = color
-    }
-
-    fun iconColor(color: Color) {
-        iconColor = color
-    }
-
-    fun cursorColor(color: Color) {
-        cursorColor = color
-    }
-
-    fun iconSize(size: Dp) {
-        iconSize = size
-    }
-
-    fun iconInset(inset: Dp) {
-        iconInset = inset
-    }
-
-    fun shadowElevation(elevation: Dp) {
-        shadowElevation = elevation
-    }
-}
+private val ShadowElevation = stylePropertyOf("SearchField.ShadowElevation", ::lerp) { 0.dp }
+internal val SearchFieldHeight = 48.dp
+internal val LaptopSearchFieldHeight = 32.dp

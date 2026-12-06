@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.catalog.pages
 
 import androidx.compose.foundation.layout.Arrangement
@@ -5,7 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.Checkbox
 import com.xbot.kotogram.core.designsystem.component.CheckboxStyle
 import com.xbot.kotogram.core.designsystem.component.ListItem
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val CheckboxPage = CatalogPage(
     id = "checkbox",
@@ -31,7 +35,7 @@ internal val CheckboxPage = CatalogPage(
     description = "AppKit's checkbox on macOS, at its own size. Elsewhere Compose draws it, the check drawing itself " +
         "in: Material 3's 18 rounded square on touch screens, the circle of a selected row on iOS, since UIKit " +
         "has a checkbox only in Mac Catalyst, and a 14 square on a laptop.",
-    examples = listOf(
+    examples = [
         CatalogExample("Press to toggle") {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(KotogramTheme.spacing.large),
@@ -56,7 +60,7 @@ internal val CheckboxPage = CatalogPage(
         },
         CatalogExample("In a list") {
             Column {
-                listOf("Photos", "Videos", "Files").forEachIndexed { index, name ->
+                ["Photos", "Videos", "Files"].forEachIndexed { index, name ->
                     var checked by remember { mutableStateOf(index == 0) }
                     ListItem(
                         headlineContent = { Text(name) },
@@ -67,13 +71,13 @@ internal val CheckboxPage = CatalogPage(
                 }
             }
         },
-    ),
+    ],
 )
 
 private val MaterialCheckbox = CheckboxStyle {
     size(18.dp)
-    shape(RoundedCornerShape(2.dp))
-    borderWidth(2.dp)
+    boxShape(RoundedCornerShape(2.dp))
+    boxBorderWidth(2.dp)
     checkWidth(2.dp)
     checkCap(StrokeCap.Butt)
     checkmark(Offset(3.7f / 18, 9.3f / 18), Offset(7f / 18, 12.6f / 18), Offset(14.3f / 18, 5.3f / 18))

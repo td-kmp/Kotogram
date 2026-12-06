@@ -1,7 +1,6 @@
 package com.xbot.kotogram.catalog.pages
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +12,7 @@ import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.component.Button
 import com.xbot.kotogram.core.designsystem.component.OptionLabel
 import com.xbot.kotogram.core.designsystem.component.OptionPicker
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val OptionPickerPage = CatalogPage(
     id = "option-picker",
@@ -24,7 +24,7 @@ internal val OptionPickerPage = CatalogPage(
         "it, SearchField and ListItem rows under sticky section headers, with FastScroller over its sections " +
         "and ScrollIndicator over a search's matches. The selected option opens in sight with a check; a search " +
         "lists the matches alone, the match in semibold.",
-    examples = listOf(CatalogExample("A country, as at sign-in") { CountryPicker() }),
+    examples = [CatalogExample("A country, as at sign-in") { CountryPicker() }],
 )
 
 @Composable

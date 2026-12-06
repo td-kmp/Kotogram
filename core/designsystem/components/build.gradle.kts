@@ -9,10 +9,14 @@ plugins {
 }
 
 kotlin {
+    applyDefaultHierarchyTemplate()
+
     android {
         namespace = "com.xbot.kotogram.core.designsystem.components"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -42,6 +46,7 @@ kotlin {
         api(libs.coil.compose.core)
         implementation(projects.core.designsystem.icons)
         implementation(libs.okio)
+        implementation(libs.androidx.graphics.shapes)
         implementation(libs.androidx.lifecycle.runtime.compose)
         implementation(libs.compose.preview)
         implementation(libs.compottie)
@@ -53,6 +58,10 @@ kotlin {
     }
 
     sourceSets {
+        val skikoMain = create("skikoMain") { dependsOn(commonMain.get()) }
+        jvmMain.get().dependsOn(skikoMain)
+        iosMain.get().dependsOn(skikoMain)
+        webMain.get().dependsOn(skikoMain)
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
         }
@@ -61,7 +70,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(projects.core.designsystem.appkit)
-            implementation(libs.nucleus.decorated.window.tao)
+            implementation(libs.nucleus.window.runtime)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

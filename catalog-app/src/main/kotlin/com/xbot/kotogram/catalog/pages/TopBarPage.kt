@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,8 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.IconButton
 import com.xbot.kotogram.core.designsystem.component.ListItem
+import com.xbot.kotogram.core.designsystem.component.SearchField
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
 import com.xbot.kotogram.core.designsystem.component.TopBarStyle
 import com.xbot.kotogram.core.designsystem.component.rememberTopBarScrollBehavior
@@ -37,38 +40,66 @@ internal val TopBarPage = CatalogPage(
     id = "top-bar",
     section = CatalogSection.Components,
     name = "TopBar",
-    description = "A title between a navigation button and actions. Material 3's top app bar by default; on Apple's " +
-        "platforms a bar with UIKit's sizes, a centred title and, under it, the scroll edge effect of iOS 27: " +
-        "what scrolls beneath is blurred, tinted with the screen's colour and closed by a hairline. The buttons " +
-        "are the caller's: GlassIconButton for a bar over content, as a sheet's close button on iOS 26.",
-    examples = listOf(
+    description = "A title between a navigation button and actions, and under that row whatever the screen puts " +
+        "there: a search field, tabs. Material 3's top app bar by default; on Apple's platforms a bar with " +
+        "UIKit's sizes, a centred title and, behind it, the scroll edge effect of iOS 27: what scrolls beneath is " +
+        "blurred, tinted with the screen's colour and closed by a hairline. Actions are items, so a look can " +
+        "group them: on Apple's touch screens the plain ones share a capsule and the prominent one has its own. " +
+        "An element marked collapsible folds away as the content scrolls. The navigation button is the caller's: " +
+        "GlassIconButton for a bar over content, as a sheet's close button on iOS 26.",
+    examples = [
         CatalogExample("Content scrolls under the bar") {
             ScrolledUnder()
+        },
+        CatalogExample("A search field under the row") {
+            TopBar(
+                title = { Text("Chats") },
+                modifier = Modifier.fillMaxWidth(),
+                actions = {
+                    clickableItem(onClick = {}, icon = KotogramIcons.Camera, label = "New story")
+                    prominentItem(onClick = {}, icon = KotogramIcons.Compose, label = "New message")
+                },
+            ) {
+                SearchField(
+                    state = rememberTextFieldState(),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+                    placeholder = "Search",
+                )
+            }
         },
         CatalogExample("Sheet: close and title") {
             TopBar(
                 title = { Text("Country") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = {}) },
+                navigationIcon = { GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = {}) },
             )
         },
         CatalogExample("Screen: back, title and actions") {
             TopBar(
                 title = { Text("Contacts") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
                 actions = {
-                    IconButton(KotogramIcons.Search, contentDescription = "Search", onClick = {})
-                    IconButton(KotogramIcons.More, contentDescription = "More", onClick = {})
+                    clickableItem(onClick = {}, icon = KotogramIcons.Search, label = "Search")
+                    clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More")
                 },
+            )
+        },
+        CatalogExample("Chat: title and status") {
+            TopBar(
+                title = { Text("Grace Hopper") },
+                subtitle = { Text("last seen recently") },
+                modifier = Modifier.fillMaxWidth(),
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                actions = { clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More") },
             )
         },
         CatalogExample("Title at the start, as on Android") {
             TopBar(
                 title = { Text("Contacts") },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
-                actions = { IconButton(KotogramIcons.Search, contentDescription = "Search", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                actions = { clickableItem(onClick = {}, icon = KotogramIcons.Search, label = "Search") },
                 style = TopBarStyle { centeredTitle(false) },
             )
         },
@@ -82,11 +113,11 @@ internal val TopBarPage = CatalogPage(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                navigation = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
-                actions = { IconButton(KotogramIcons.More, contentDescription = "More", onClick = {}) },
+                navigationIcon = { IconButton(KotogramIcons.Back, contentDescription = "Back", onClick = {}) },
+                actions = { clickableItem(onClick = {}, icon = KotogramIcons.More, label = "More") },
             )
         },
-    ),
+    ],
 )
 
 @Composable

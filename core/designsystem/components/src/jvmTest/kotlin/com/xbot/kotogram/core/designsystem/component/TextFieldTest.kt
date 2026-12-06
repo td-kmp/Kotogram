@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,10 +9,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.style.ProvideFormFactor
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,7 +21,7 @@ import kotlin.test.assertTrue
 class TextFieldTest {
     @Test
     fun keepsItsMinimumHeightAtTheUsualScale() {
-        for (laptop in listOf(true, false)) {
+        for (laptop in [true, false]) {
             val field = measure(fontScale = 1f, laptop = laptop)
             assertEquals(field.minHeight, field.height, "laptop $laptop")
         }
@@ -30,7 +29,7 @@ class TextFieldTest {
 
     @Test
     fun growsWithTheFontScale() {
-        for (laptop in listOf(true, false)) {
+        for (laptop in [true, false]) {
             val field = measure(fontScale = 2f, laptop = laptop)
             assertTrue(field.height > field.minHeight, "${field.height} at twice the font scale, laptop $laptop")
         }
@@ -48,7 +47,7 @@ class TextFieldTest {
                 CompositionLocalProvider(LocalDensity provides density) {
                     KotogramTheme(darkTheme = false, dynamicColor = false) {
                         ProvideFormFactor(laptop) {
-                            minHeight = rememberStyle(::TextFieldStyleScope, TextFieldStyle.Adaptive).minHeight
+                            minHeight = if (laptop) LAPTOP_MIN_HEIGHT.dp else TOUCH_MIN_HEIGHT.dp
                             TextField(state = TextFieldState("Kotogram"), placeholder = { Text("Username") })
                         }
                     }
@@ -64,3 +63,6 @@ class TextFieldTest {
         val minHeight: Dp,
     )
 }
+
+private const val TOUCH_MIN_HEIGHT = 50
+private const val LAPTOP_MIN_HEIGHT = 40

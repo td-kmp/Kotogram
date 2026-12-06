@@ -2,7 +2,6 @@ package com.xbot.kotogram.feature.chats.impl.component
 
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -15,17 +14,21 @@ import androidx.compose.ui.unit.TextUnit
 import com.xbot.kotogram.core.designsystem.component.LottieImage
 import com.xbot.kotogram.core.designsystem.component.NetworkImage
 import com.xbot.kotogram.core.designsystem.component.NetworkImageStyle
+import com.xbot.kotogram.core.designsystem.component.Text
+import com.xbot.kotogram.core.designsystem.effect.addSpoiler
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.Sticker
 import io.xbot.tdlib.api.StickerFormatTgs
 import io.xbot.tdlib.api.StickerFormatWebp
 import io.xbot.tdlib.api.TextEntityTypeCustomEmoji
+import io.xbot.tdlib.api.TextEntityTypeSpoiler
 
 @Composable
 internal fun CustomEmoji(
     sticker: Sticker?,
     fallback: String,
     modifier: Modifier = Modifier,
+    loops: Int = Int.MAX_VALUE,
 ) {
     when {
         sticker == null -> Text(fallback, modifier)
@@ -33,7 +36,7 @@ internal fun CustomEmoji(
         sticker.format is StickerFormatTgs -> LottieImage(
             sticker.sticker,
             modifier,
-            iterations = Int.MAX_VALUE,
+            iterations = loops,
         )
 
         sticker.format is StickerFormatWebp ->
@@ -72,6 +75,11 @@ internal fun FormattedText.toPreviewString(): AnnotatedString = buildAnnotatedSt
             cursor = end
         }
     append(flat.substring(cursor))
+    entities.forEach { entity ->
+        val start = entity.offset.coerceIn(0, flat.length)
+        val end = (entity.offset + entity.length).coerceIn(start, flat.length)
+        if (entity.type is TextEntityTypeSpoiler && start < end) addSpoiler(start, end)
+    }
 }
 
 internal fun customEmojiSlot(id: Long) = "custom_emoji:$id"

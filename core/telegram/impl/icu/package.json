@@ -1,0 +1,8 @@
+{
+  "name": "icu-translit",
+  "version": "79.1.0",
+  "license": "Unicode-3.0",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": "./index.mjs"
+}

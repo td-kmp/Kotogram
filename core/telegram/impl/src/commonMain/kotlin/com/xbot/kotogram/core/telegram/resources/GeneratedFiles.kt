@@ -1,0 +1,70 @@
+package com.xbot.kotogram.core.telegram.resources
+
+import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.request
+import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.FinishFileGeneration
+import io.xbot.tdlib.api.InputFile
+import io.xbot.tdlib.api.InputFileGenerated
+import io.xbot.tdlib.api.UpdateFileGenerationStart
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+// Adapted from Telegram X's TdlibFileGenerationManager: a picked file TDLib can't open is copied where TDLib asks.
+internal class GeneratedFiles : ManagedOperation {
+    private val pending = MutableStateFlow(emptyMap<String, suspend (String) -> Unit>())
+
+    @OptIn(ExperimentalUuidApi::class)
+    fun add(
+        name: String,
+        size: Long,
+        write: suspend (destinationPath: String) -> Unit,
+    ): InputFile {
+        val conversion = CONVERSION_PREFIX + Uuid.random()
+        pending.update { it + (conversion to write) }
+        return InputFileGenerated(originalPath = name, conversion = conversion, expectedSize = size)
+    }
+
+    override fun start(instance: TdlibInstance) {
+        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            instance.client.updatesOf<UpdateFileGenerationStart>().collect { update ->
+                if (update.conversion.startsWith(CONVERSION_PREFIX)) launch { generate(instance, update) }
+            }
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun generate(
+        instance: TdlibInstance,
+        update: UpdateFileGenerationStart,
+    ) {
+        val write = pending.value[update.conversion]
+        val error = if (write == null) {
+            Error(code = FAILED, message = "The file is no longer available")
+        } else {
+            try {
+                write(update.destinationPath)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(e) { "A picked file wasn't copied" }
+                Error(code = FAILED, message = e.message ?: "The file can't be read")
+            }
+        }
+        instance.client.request(FinishFileGeneration(generationId = update.generationId, error = error))
+        pending.update { it - update.conversion }
+    }
+
+    private companion object {
+        const val CONVERSION_PREFIX = "kotogram_file#"
+        const val FAILED = 400
+    }
+}

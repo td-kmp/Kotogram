@@ -34,7 +34,7 @@ style:
     active: true
     forbiddenImports:
       - value: 'io.xbot.tdlib.client.*'
-        reason: 'Only core:account and feature data modules talk to TDLib.'
+        reason: 'Only core:telegram:impl talks to TDLib (and, until they move into it, the feature data modules).'
       - value: 'org.jetbrains.compose.resources.stringResource'
         reason: 'Strings come from Telegram''s language pack first: use com.xbot.kotogram.core.resources.stringResource.'
       - value: 'org.jetbrains.compose.resources.pluralStringResource'
@@ -43,7 +43,7 @@ style:
         reason: 'Strings come from Telegram''s language pack first: use com.xbot.kotogram.core.resources.extensions.getString.'
       - value: 'org.jetbrains.compose.resources.getPluralString'
         reason: 'Plurals come from Telegram''s language pack first: use com.xbot.kotogram.core.resources.extensions.getString.'
-    excludes: ['**/core/account/**', '**/feature/*/data/**']
+    excludes: ['**/core/telegram/impl/**']
   # Screens use core:designsystem; Material 3 only where it has no counterpart there.
   ForbiddenImport/designSystem:
     active: true
@@ -84,6 +84,10 @@ style:
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ButtonDefaults.'
       - value: 'androidx.compose.material3.ListItem'
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ListItem.'
+      - value: 'androidx.compose.material3.Text'
+        reason: 'Use com.xbot.kotogram.core.designsystem.component.Text: it takes its colour from the style around it.'
+      - value: 'androidx.compose.material3.Icon'
+        reason: 'Use com.xbot.kotogram.core.designsystem.component.Icon: it takes its tint from the style around it.'
       - value: 'androidx.compose.material3.ListItemDefaults'
         reason: 'Use com.xbot.kotogram.core.designsystem.component.ListItemDefaults.'
       - value: 'androidx.compose.material.icons.*'
@@ -117,9 +121,13 @@ Compose:
       - LocalLocalization
       - LocalMediaQueryInfo
       - LocalMenuOverride
+      - LocalNavigationSuite
+      - LocalNavigationSuiteOverride
+      - LocalKotogramTheme
       - LocalNavigator
+      - LocalNavSharedTransitionScope
       - LocalProgressIndicatorOverride
-      - LocalProminentButtonOverride
+      - LocalGlassButtonOverride
       - LocalScrollIndicatorOverride
       - LocalSearchFieldOverride
       - LocalSharedViewModelStoreOwner

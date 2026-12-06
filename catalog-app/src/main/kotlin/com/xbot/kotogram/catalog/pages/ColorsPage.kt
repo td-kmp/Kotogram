@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +18,7 @@ import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val ColorsPage = CatalogPage(
     id = "colors",
@@ -26,7 +26,7 @@ internal val ColorsPage = CatalogPage(
     name = "Colors",
     description = "Material 3's roles, filled with Telegram for macOS's Day Classic and Night Accent palettes. " +
         "On Android 12 and later the system's dynamic colours take their place.",
-    examples = listOf(
+    examples = [
         CatalogExample("Accent") {
             val colors = KotogramTheme.colors
             ColorRoles(
@@ -71,7 +71,7 @@ internal val ColorsPage = CatalogPage(
                 "onErrorContainer" to colors.onErrorContainer,
             )
         },
-    ),
+    ],
 )
 
 @Composable
@@ -81,7 +81,7 @@ private fun ColorRoles(vararg roles: Pair<String, Color>) {
         horizontalArrangement = Arrangement.spacedBy(spacing.large),
         verticalArrangement = Arrangement.spacedBy(spacing.large),
     ) {
-        roles.forEach { (name, color) -> ColorSwatch(name, color) }
+        roles.forEach { ColorSwatch(it.first, it.second) }
     }
 }
 

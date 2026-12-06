@@ -20,8 +20,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.nucleus.application)
-    implementation(libs.nucleus.decorated.window.tao)
-    implementation(libs.nucleus.decorated.window.material3)
+    implementation(libs.nucleus.window.runtime)
+    implementation(libs.nucleus.window.material3)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.compose.ui.test)

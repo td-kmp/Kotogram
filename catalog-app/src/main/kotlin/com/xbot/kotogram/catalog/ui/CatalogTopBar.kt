@@ -3,7 +3,6 @@ package com.xbot.kotogram.catalog.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -11,6 +10,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.Switch
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
 import com.xbot.kotogram.core.designsystem.component.TopBarStyle
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
@@ -28,14 +28,26 @@ fun CatalogTopBar(
     TopBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier.fillMaxWidth(),
-        navigation = if (onBack != null) {
+        navigationIcon = if (onBack != null) {
             { GlassIconButton(KotogramIcons.Back, contentDescription = "Back", onClick = onBack) }
         } else {
             null
         },
         actions = {
-            LabeledSwitch("Mobile", checked = !laptop, onCheckedChange = { onLaptopChange(!it) })
-            LabeledSwitch("Dark theme", checked = darkTheme, onCheckedChange = onDarkThemeChange)
+            customItem {
+                LabeledSwitch(
+                    label = "Mobile",
+                    checked = !laptop,
+                    onCheckedChange = { onLaptopChange(!it) },
+                )
+            }
+            customItem {
+                LabeledSwitch(
+                    label = "Dark theme",
+                    checked = darkTheme,
+                    onCheckedChange = onDarkThemeChange,
+                )
+            }
         },
         style = CatalogTopBarStyle,
     )

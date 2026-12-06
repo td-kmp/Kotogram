@@ -1,8 +1,662 @@
-# Handoff (2026-11-11)
+# Handoff (2026-12-07)
 
 For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). This file is status: replace it when it goes stale.
 
 ## Where things stand
+
+**2026-12-07: KTG-9 merged into `main`** ([PR #3](https://github.com/td-kmp/Kotogram/pull/3)), to go on from another
+machine:
+- **Today:** files on the web as tdweb keeps them, picked files through FileKit's `PlatformFile`
+  (`FileRepository.inputFile`), streaming (`downloadFilePart`; on the web `streamUrl` with a service worker), and paged
+  lists that leave the store with their last viewer ([research/web-files.md](research/web-files.md)).
+- **td-pack:** this Mac's `main` was stale (2026-10-18); it now follows GitHub (`df597dc`, tvOS and watchOS included),
+  and the old local commit is on `backup/trim-web-comments`. TDLib is still 1.8.71: no 1.8.72 on 2026-12-07, and
+  `master` is 12 fixes past td-pack's `fb93d53`.
+- **On another machine:** `local.properties` needs `telegram.api.id` and `telegram.api.hash` (never in git); JDK 25;
+  run `kotlinWasmUpgradeYarnLock` only after changing an npm dependency.
+- **Not run yet:** today's web work in a browser (the OPFS cache, uploads, the stream worker) and uploads on a device.
+- **Next, the developer's pick:** the later stages of `telegram-core.md` (boosts and statistics, business, communities,
+  folder links, direct messages topics, welcome messages) or the native modules (the calls' media engine, TON
+  signing). Still open from before: folders and badges §8, store billing in the shell, the device checks of stage 7.
+
+**2026-12-05, evening: `core:telegram`, stage 1 (accounts)**, committed on `feature/KTG-9-chat-list` after the upgrade:
+- **Upgrade:** Kotlin 2.5.0, tdlib-kmp `1.8.71-1.0.0-alpha04` (TDLib 1.8.71), serialization 1.13. A `Workaround:` puts
+  IntelliJ's coroutines fork on NNA's parser classpath.
+- **Built from scratch after iOS:**
+  - persisted records (`AccountManager`, `AccountRecord` with attributes, `AuthAccountRecord`, stored login tokens);
+  - `TdlibInstances`;
+  - `UnauthorizedAccount` and `Account`;
+  - `SharedAccountContext`, which implements `AccountRepository`;
+  - `ManagedCleanupAccounts`, `UnusedAccountDirectories` and `FutureLoginTokens`;
+  - `TelegramError`.
+- **Research and design:** [research/core-telegram/01-accounts.md](research/core-telegram/01-accounts.md).
+- **Removed:** `core:account`. The old feature `data` modules run on the new runtime until their areas move.
+- **Fixed in stage 2:**
+  - the sign-in's `UnauthorizedAccountScope` is independent: `linkTo` doubled root definitions in `getAll`;
+  - a log out's token is stored before its record goes (`FutureLoginTokens.awaitClosed`), as iOS does; under load
+    the token was lost.
+
+**2026-12-05, night: `core:telegram`, stage 2 (connection and presence)**, committed without web proxies
+([research/core-telegram/02-connection.md](research/core-telegram/02-connection.md)):
+- **The developer's decisions:**
+  - a feature is `api` plus `impl` only;
+  - connection, language and media go into `core:telegram` whole;
+  - the app shell feeds the foreground;
+  - `core:resources` builds UI strings over `core:telegram:api`;
+  - online as iOS: the primary, plus the sign-in for its connection;
+  - 30 s idle on the desktop;
+  - proxies in this stage, kept in `app.preferences_pb`;
+  - web proxies on Android and iOS;
+  - switching by hand;
+  - iOS's names.
+- **Built:**
+  - `ApplicationBindings` (iOS's `TelegramApplicationBindings`), fed by each shell:
+    - Android: `ProcessLifecycleOwner` resumed;
+    - iOS: `UIApplication` notifications;
+    - desktop: the window active plus 30 s idle;
+    - web: the window's focus.
+  - `SharedWakeupManager` and `AccountPresenceManager`: TDLib's `online`.
+  - `NetworkTypeManager` over each platform's monitor (`core:platform:*` on the desktop), and `ManagedNetworkType`,
+    which sends the type before the first request, on every change, and at the front if the instance isn't ready.
+  - `NetworkRepository.networkState`.
+  - Proxies:
+    - `ProxySettings` (iOS's) with TDLib's `Proxy`;
+    - `ProxyRepository`, with pings as `ProxyServersStatuses`;
+    - `ManagedProxySettings`, which keeps only the active proxy in each instance.
+  - The chat list delays a state after ready by 0.3 s, as iOS's `ChatListController` does.
+  - `feature:connection` is gone.
+- **Checked:**
+  - 31 JVM tests in `core:telegram:impl`, green under full CPU load;
+  - spotless, detekt, `KoinGraphTest` on real TDLib, iOS, wasm, Android and the desktop compile.
+  - Not run on a device.
+- **Web proxies (the carrier, §10), committed as `65bef57`:**
+  - `core:telegram`'s `ManagedWebProxyCarriers` does the TDLib side;
+  - `shared` hosts the web views: Android `WebView`, iOS `WKWebView`, desktop Nucleus `composewebview`, each with the
+    relay's hardening;
+  - on this Mac the desktop carrier went both ways on a real HTTPS page;
+  - Android and iOS compile only;
+  - a whole connection needs a relay.
+- **The sign-in in progress is back inside `SharedAccountContext`, as on iOS.** A linter never reshapes an entity
+  (`CLAUDE.md`).
+- **Next:** stage 3, localization (below).
+
+**2026-12-05, late night: `core:telegram`, stage 3 (localization)**, committed
+([research/core-telegram/03-localization.md](research/core-telegram/03-localization.md)):
+- **The developer's decisions:** build all of iOS's `TelegramEngine.Localization` (the settings' list, preview and
+  removal, and the data of the after-login offer; screens later); "seen" once for the app, as Telegram X; a root
+  `LocalizationRepository` plus scoped `SuggestedLocalizationRepository` and `CountryRepository` with iOS's method
+  names; `LanguagePack` and `LanguageState` kept.
+- **What moved:** `feature:language:*` is gone. The language, the suggestion and the countries live in
+  `core:telegram`'s `localization` package; `core:resources` maps `LanguageState` to `Localization` itself; the
+  `LocalizationSource` port is gone.
+- **Behaviour** stays as decided in November ([design/localization.md](design/localization.md)); a tap on
+  "Continue in …" now also marks the suggestion seen, as iOS's splash.
+- **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
+  progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
+
+**2026-12-06: `core:telegram`, stage 10, part 1 (what a chat sends)**, committed (`b2f5e94`)
+([research/core-telegram/10-chat.md](research/core-telegram/10-chat.md)):
+- **The developer's decisions:** stage 10 in five parts, one commit each (what a chat sends; secret chats; a message's
+  actions; the chats' methods; gifts without buying Stars); narrow repositories by area with TDLib's request names; the
+  device's side (recorders, the waveform, the location, the address book) with the chat screen. Part 1: GIFs inside
+  `StickersRepository` as iOS; lists as live views asked again when TDLib's ids change; contacts as a view of the store.
+- **New:** `StickersRepository`, `LiveLocationRepository`, `PollRepository`, `ContactsRepository`,
+  `MessagesRepository.sendInlineQueryResultMessage`. Sending any content was already `sendMessage`.
+- **Part 2 (secret chats):** `SecretChatRepository` (a secret chat from the store, iOS's `mostRecentSecretChat`, creating
+  and closing). The self-destruct timer waits for part 4, opening self-destructing content for part 3, the key's
+  picture for the UI. TDLib 1.8.71 has no request for a screenshot notice.
+- **Part 3 (a message's actions):** `ReactionRepository`, `PinnedMessageRepository`, `TranslationRepository`,
+  `TranscriptionRepository`, `ScheduledMessageRepository` (a live list after iOS's `scheduledMessagesViewForLocation`),
+  `MessageSearchRepository`, `InlineBotRepository`, and the one-message requests in `MessagesRepository`. Paid
+  reactions wait for part 5.
+- **Part 4 (the chats' methods):** full infos in the store (`PeerRepository`); `PeerInfoRepository`,
+  `ChatSettingsRepository` (the self-destruct timer too), `ChatMemberRepository` (with the online count),
+  `InviteLinkRepository`, `ChatCreationRepository`, `ReportRepository`, `AddressNameRepository`,
+  `ChatEventLogRepository`, `SponsoredMessageRepository`, and `privacy.BlockedPeersRepository`; the chat list, chat
+  search and messages repositories grew. The developer then had every list iOS keeps as a context made live
+  (`PagedList` views through `PagedListLoader` in `AccountStore`): members, invite links, join requests, the admin log,
+  groups in common, the block list, recently found, top, similar and recommended chats, sponsored messages. A guard
+  bot's join approval waits for Web Apps.
+- **Part 5 (gifts and Stars, without buying Stars):** the `payments` repositories after iOS's files (Stars, gifts,
+  collections, auctions, offers, payment forms), paid reactions, paid messages and subscription links; the balance,
+  auctions and the default paid reaction follow TDLib's updates; received gifts, transactions, subscriptions, resale and
+  crafting lists are live as iOS's contexts (`PageLoader` keeps TDLib's page objects). Not built: TON, buying Stars,
+  revenue.
+- **After part 5:** the three simplifications were made exact (`10-chat.md` §12): members matched by name as iOS with
+  transliteration per platform (ICU4J on the desktop, web open: ICU4X or ICU in wasm being weighed), Stars transactions
+  merged on top, the block list's count from the old values.
+- **Web transliteration:** ICU4C 79.1 in wasm, `core/telegram/impl/icu` (`10-chat.md` §12).
+- **Stage 11 (account and privacy):** `AccountDataRepository`, `PrivacyRepository`, `ActiveSessionsRepository`,
+  `WebSessionsRepository` after iOS; the settings without TDLib updates are store views (`11-account.md`).
+- **Stage 12 (links):** `ResolveRepository` and `WebPageRepository`, TDLib's requests (`12-links.md`).
+- **Stage 13 (chat themes and backgrounds):** `ThemesRepository` after iOS's `Themes`, with the chat's theme and
+  background moved in from `PeerInfoRepository` and the gift themes from `StarGiftRepository`; the share screen's
+  theme went to `PeerInfoRepository`, as iOS keeps it in `Peers` (`13-themes.md`).
+- **Stage 14 (stories):** `StoryRepository`, `StoryListRepository` and `StoryInteractionRepository` after iOS's
+  stories in `Messages`; live stories wait for calls, statistics and business for their stages (`14-stories.md`).
+- **Stage 15 (bots and Web Apps):** `BotStorageRepository` (a Mini App's DeviceStorage, SecureStorage and biometry
+  in DataStore, the key in each platform's secret store, NNA on the desktop), `WebAppRepository`, `BotInfoRepository`,
+  `AffiliateProgramRepository`, and additions to `InlineBotRepository` and `ChatSearchRepository` (`15-bots.md`).
+- **Stage 16 (AI):** `AiComposeRepository` (styles, composing and fixing with AI, summaries kept by message) and the
+  rich messages' translation; TDLib 1.8.71 has no `agent.*` or chat composing style (`16-ai.md`).
+- **Seen twice (2026-12-06, 2026-12-07):** `:shared:jvmTest` aborted after its tests passed: `libtdjsonjava.dylib`
+  freed a pointer it didn't allocate (`java-2026-12-06-214230.ips`), then a TDLib thread locked a mutex already destroyed
+  at the JVM's exit and `std::mutex::lock` threw (`java-2026-12-07-005700.ips`); reruns passed. TDLib's JNI library at
+  exit, not Kotogram's code. Once, too, `KoinGraphTest` opened an account after Koin had stopped
+  (`ClosedScopeException` on the root scope); three reruns passed.
+- **Stage 17 (calls):** TDLib's side only: `CallRepository`, `CallListRepository` (the history as live pages) and
+  `GroupCallRepository` (group calls, video chats, live stories); the media engine (tgcalls, WebRTC on the web) is a
+  module of its own later, after a research of its build (`17-calls.md`).
+- **Stage 18 (notices and Premium):** `NoticesRepository` (suggestions, a frozen account, age verification, the app's
+  configuration) and `PremiumRepository`; store billing waits for the shell (`18-notices-premium.md`).
+- **Stage 19 (importing history):** `HistoryImportRepository`, TDLib's three requests; TDLib has no import progress
+  (`19-history-import.md`).
+- **Stage 20 (Telegram Passport):** `SecureIdRepository`, TDLib's requests; TDLib does the crypto with the password
+  (`20-passport.md`).
+- **Stage 21 (TON):** `WalletRepository`, `TonConnectRepository`, `OnRampRepository`, the gifts' on-chain offers;
+  signing transactions is a module of its own later (`21-ton.md`). This closes the roadmap of `telegram-core.md`.
+- **Files on the web** (2026-12-07, [research/web-files.md](research/web-files.md)), as tdweb does:
+  - the worker keeps only `/tdlib`, the databases, in IndexedDB; TDLib's files directory is in memory
+    (`/files/accounts/account-N`);
+  - `WebFileRepository` moves a finished download into OPFS (`WebFileCache`, under its remote id) when it is first read
+    and deletes it from TDLib (`deleteFile`); later reads come from OPFS, without TDLib;
+  - TDLib doesn't see those files (storage statistics, `optimizeStorage`), as in tdweb;
+  - the page asks the browser for persistent storage at start;
+  - not run in a browser. Files already under `/tdlib/accounts/account-N/files` leave IndexedDB as they are read;
+    clearing the site's data drops the rest.
+- **Picked files** (2026-12-07, [research/web-files.md §8](research/web-files.md#8-uploads-2026-12-07)): a picked file is
+  FileKit's `PlatformFile`; `FileRepository.inputFile` gives TDLib its path on the desktop, a generated copy on
+  Android (a `content://` Uri) and iOS, as Telegram X does, and a WORKERFS mount in the worker on the web, as tdweb
+  does. Not run on a device or in a browser.
+- **Streaming** (2026-12-07, [research/web-files.md §9](research/web-files.md#9-streaming-2026-12-07)):
+  `FileRepository.downloadFilePart` downloads and reads a part on every platform; on the web `streamUrl` gives a
+  media element a URL under Kotogram's service worker, which asks the page for parts of 512 KB as Web A's does. A part
+  far into a big video takes the worker's memory up to it. Not run in a browser.
+- **Next:** the later stages of `telegram-core.md` (boosts and statistics, business, communities, folder links, direct
+  messages topics, welcome messages), or the native modules left for later: the calls' media engine and TON signing.
+
+**2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
+([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
+- **The developer's decisions** (§9):
+  - `core:telegram`'s side first (settings, TDLib's notification API, registering tokens, processing a push), then
+    Nucleus's notifications on the desktop;
+  - TDLib's notification API, which is also what a push turns into;
+  - FCM and drawing in the shell; no push on iOS and macOS while the Apple account is a free team's;
+  - iOS's three parts, and iOS's "notifications from all accounts", on by default, in `app.preferences_pb`;
+  - Nucleus's common DSL first; the message's text moved to `core:resources`, as iOS's `TelegramStringFormatting`.
+- **New:** `NotificationRepository`, `PushNotificationRepository`, `InAppNotificationSettingsRepository`,
+  `NotificationSettingsRepository`, `ApplicationBindings.notificationToken`; token registration in
+  `SharedAccountContext`; `NotificationContents` (common) and `DesktopNotifications` (JVM) in the shell.
+- **Not yet:** FCM and Android's drawing (needs a Firebase project and the FCM credentials on my.telegram.org), APNs,
+  WNS, a click opening the chat, replies, grouping by chat. What each push service still needs, the developer's steps
+  first: [09-notifications.md §10](research/core-telegram/09-notifications.md#10-what-push-still-needs-written-down-on-2026-12-06). A real notification hasn't been seen: Nucleus shows them
+  only from a packaged `.app`, with a signed-in account.
+
+**2026-12-06: Nucleus 3.0.3, the first stable 3.0**, committed (`472a16f`):
+- **What changed:** `nucleus` 3.0.3 instead of `3.0.0-dev-202611222143`. Its 3.0 renamed `decorated-window-*` to
+  `window-*` (`nucleus.window-runtime`, `nucleus.window-material3`; Kotlin packages unchanged). `composewebview` 1.0.3 is
+  replaced by Nucleus's own `nucleus.webview` (the same packages, rewritten WKWebView, WebView2 and WebKitGTK backends):
+  the old artifact pins `nucleus.decorated-window-tao:2.5.5`, which no longer merges with `window-runtime`. The desktop
+  classpath now holds only 3.0.3's Nucleus; `kotlinx-coroutines-swing` still comes in through Calf's desktop UI.
+- **The web proxy's carrier** kept its code: the 3.0.3 sources still bridge through `window.ipc.postMessage` with the
+  same JSON and still ask about the first load twice as a redirect (`WebViewDesktop.kt:338-347`), so both workarounds
+  stand. The carrier itself still runs on no relay.
+- **Fixed on the way, older than the upgrade:** every start without an account crashed on the sign-in's scope, which has
+  no account `ImageLoader` (`NoDefinitionFoundException` for `coil3.ImageLoader` in `unauthorizedAccount`; the old build
+  crashed the same way). `RootNavigation` now provides the account's loader only when its scope has one.
+- **Checked:** `spotlessCheck`, `detekt`, 387 JVM tests (the catalog's 71 among them); the catalog's 70 screenshots
+  recorded again, 68 identical in RGB, the 2 of `network-image` that differ on every run restored. The catalog's
+  `buttons` and `top-bar` pages in real windows, old build (a worktree of HEAD) against new: identical pixels outside the
+  spinners, native glass buttons and switches included. The app's QR screen against December 4's screenshot: identical
+  outside the QR card.
+
+**2026-12-06: `core:telegram`, stage 8 (signing in)**, committed (`ee26658`)
+([research/core-telegram/08-auth.md](research/core-telegram/08-auth.md)):
+- **The developer's decisions:**
+  - the sign-in and the signed-in account's `Auth`, as iOS's two;
+  - iOS's error type per request; TDLib's request names;
+  - also the account reset, the "code didn't arrive" report, the email reset, and recovery with a new password.
+- **New:** `UnauthorizedAuthRepository` and `AuthRepository` in `core:telegram:api`'s `auth` package, with iOS's error
+  types. `feature:auth` is `api` and `impl` only, so no feature has a `domain` or `data` any more.
+- **A finding in tdlib-kmp** (§10): `PhoneNumberAuthenticationSettings.firebaseAuthenticationSettings` is non-null,
+  though TDLib asks third-party apps for null. So the phone number still goes without settings and login tokens.
+- **Not yet:** screens for the new requests and for two-step verification.
+
+**2026-12-06: `core:telegram`, stage 7 (background work)**, committed (`6285b77`)
+([research/core-telegram/07-background.md](research/core-telegram/07-background.md)):
+- **The developer's decisions** (§11): parity between the platforms by Apple's and Google's rules. Media being sent and
+  downloads get a system task from the moment they start: a continued processing task on iOS 26, a UIDT job on Android
+  14+, WorkManager's foreground worker below 14. Messages get `beginBackgroundTask` on iOS and expedited work on
+  Android. The person's cancel deletes the uploads and pauses the downloads. The notification permission isn't asked
+  yet.
+- **Also read:** the official Android client (§3). It keeps only video and stories being sent, with `dataSync`
+  foreground services.
+- **New:** `SharedWakeupManager` and `BackgroundWork` in `core:telegram:api`; `AccountTasks`, `pendingMediaUploads`
+  and the network kick in `impl`; `shared/background` on Android and iOS.
+- **Not yet:** a check on the Samsung (Android 16) and an iPhone with iOS 26; deleting uploads after a Task Manager
+  stop.
+
+**2026-12-06: `core:telegram`, stage 6 (files)**, committed (`31498d5`)
+([research/core-telegram/06-files.md](research/core-telegram/06-files.md)):
+- **The developer's decisions:** Coil in a module of its own (`core:media`), as iOS's `PhotoResources`; iOS's
+  `MediaResourceStatus`; media sending with progress, TDLib's download manager, storage and progressive photos all in;
+  Telegram X's priorities; a file's current state asked from TDLib when followed, as iOS, not kept.
+- **New:** `FileRepository` (status with progress, from `getFile` and then `updateFile` as iOS's `MediaBox`; downloads
+  as TDLib's synchronous `downloadFile`, cancelled when the last one waiting leaves; uploads; storage),
+  `DownloadsRepository` over TDLib's download manager (`FileDownloads` follows it), `core:media` (fetcher, keyer, size by
+  the view, thumbnails, the account's `ImageLoader` in Koin).
+- **Not yet:** the photo's step through its smallest size (comes with the message bubble).
+- **Next:** stage 7, background work: WorkManager for downloads and sending, iOS's background tasks.
+
+**2026-12-06: `core:telegram`, stage 5 (messages)**, committed
+([research/core-telegram/05-messages.md](research/core-telegram/05-messages.md)):
+- **The developer's decisions:** iOS's history window around an anchor; TDLib's `sendMessage` as it is; text now,
+  media with the files' stage; reading as iOS.
+- **New:** `MessageHistoryRepository` (windows of chats, topics and threads, kept from the updates, chats opened while
+  collected, arrivals read as iOS) and `MessagesRepository` (TDLib's commands, the count of messages being sent).
+- **Next:** stage 6, files: downloads with and without progress, the image loader through Koin, photos.
+
+**2026-12-05, night: `core:telegram`, stage 4 (the store and the chat list)**, committed
+([research/core-telegram/04-chat-list.md](research/core-telegram/04-chat-list.md)):
+- **The developer's decisions:** the store written anew; iOS's parts (`ChatListRepository`, `ChatFolderRepository`,
+  `ForumRepository`, `PeerRepository`, `ChatSearchRepository`); one row type for chats and topics; every uncounted list
+  loaded once after sign-in.
+- **What moved:** `feature:chats:{domain,data}` are gone; `AccountStore` lives in `core:telegram:impl`.
+- **New:** a forum's whole topic list, kept from pages and updates as iOS and Desktop do; folder and topic commands.
+- **Next:** stage 5, messages (history and sending).
+
+**2026-12-05: chat folders and badges in the navigation**, research only:
+- **What is wrong now:** the first frame lacks folders, and folder badges arrive only once TDLib knows the whole folder.
+- **What was read:** Telegram Desktop, Telegram for macOS and Telegram X, with a proposal:
+  - a hot folder state per account;
+  - a loader that makes TDLib count every folder;
+  - one mapping;
+  - numbers in the badge.
+- **Waiting for:** the developer's choice of what the badges count
+  ([research/folders-and-badges.md](research/folders-and-badges.md) §8).
+- **The architecture question it raised:** the developer is open to one `core:telegram` module, a TelegramCore over
+  TDLib, if it makes the work easier to maintain. The proposal covers its modules, the inside of an account, the rules,
+  background work per platform and the migration in steps ([design/telegram-core.md](design/telegram-core.md)). It
+  awaits approval.
+- **Components:** the work on foundation's styles is committed as `050711d`. The catalog's `network-image` screenshot
+  passes or fails depending on whether Coil's crossfade has finished when it is taken.
+
+**2026-12-04, night: Compose Multiplatform 1.13.0**, uncommitted:
+- **What changed:** CMP and material3 1.13.0, navigation3-ui 1.2.0, Haze 2.2.0 and Nucleus `3.0.0-dev-202611222143` from
+  Maven.
+- **Why it was possible:** Nucleus#671 closed on 2026-11-21. `placedAsOverlay` is upstream as #924, so `mavenLocal` for
+  Nucleus is gone.
+- **`compileSdk` 37.1** (`android-minorsdk`): Compose 1.13's Android AARs require it.
+- **Verified:**
+  - all 70 catalog screenshots are pixel-identical after re-recording;
+  - spotless, detekt and the tests pass, and Android, iOS (metadata and `iosArm64`) and wasm build;
+  - the desktop app opens its QR screen.
+- **Styles on foundation's own API** (`CustomStyle`, `StyleProperty`, `StyleResolver`, `Modifier.styleable(resolver)`,
+  values read in layout and draw), as the developer chose ("как в официальном апи"); the bridge is gone. Moved by
+  2026-12-05: `Switch`, `ScrollIndicator`, `QrCode`, `NetworkImage`, `Avatar`, `IconButton`, `GlassIconButton`,
+  `FastScroller`, `Checkbox` ([research](research/m3-style-api.md#the-other-own-components-2026-12-05)). M3's wrappers
+  and the screens' styles stay on the old scheme until M3 ships its styles.
+- **Slots:** the design system has its own `Text` and `Icon`, coloured in draw from the nearest styled ancestor (the
+  developer's choice; M3's StyleLocals, 4348773, are in review). Slots take nested styles; 1.13.0 breaks them, so our
+  shim resolves them until aosp/4443804 ships ([research](research/m3-style-api.md#nested-styles-are-broken-in-1130)).
+  On it: `ListItem`, the fast scroller's `bubble {}`, the switch's `thumb {}` and `ChatListItem`
+  ([research](research/m3-style-api.md#chatlistitem-2026-12-05)) and the fields
+  ([research](research/m3-style-api.md#the-fields-2026-12-05)): every own component is on it. Material 3's wrappers,
+  `OptionPicker` and the screens' styles keep the old scheme until Material 3 ships its styles.
+- **Destructuring:** the build warns as Kotlin 2.5 does (`-Xname-based-destructuring=name-mismatch`); positional
+  `(a, b)` with other names than the properties' is gone from the code, as ktlint 1.8.0 can't parse `[a, b]`.
+
+**2026-12-04, evening: component APIs stabilised** ([design/components-api.md](design/components-api.md)), uncommitted:
+- **`ChatListItem`** has M3's interactive shape: `onClick` and `selected` + `onClick` overloads, `onLongClick`, slots that
+  provide their style.
+- **`TopBar`** gained `subtitle` and renamed `navigation` to `navigationIcon`.
+- **The ink** is public in `core.designsystem.effect` (`Modifier.invisibleInk`, `addSpoiler`, `spoilers()`).
+- **Next, with the messages screen:** dust as a shared state with keys (`rememberDustState`, `dustHost`, `dustSource`,
+  `dissolve(keys)`), and the ink's reveal state.
+
+**2026-12-04, later: the chat list's mapping made plain, a folder choice fixed** (the developer: "Маппинги в ui модели
+должны быть тупыми и прямыми / И без лишних выкрутасов"):
+- **Pinned first:** `ChatListRowMappingTest` compares 39 TDLib-built entries with
+  `feature/chats/impl/src/jvmTest/resources/chat-list-rows.txt`. Re-record it with `RECORD_CHAT_ROWS=1` only when a
+  change in the rows is meant.
+- **`toRow()` is one constructor call** with each field in place.
+- **Deleted:** the single-use composable mappers (`AuthorNameExt`, `AvatarBadgeModelExt`, `RowTitleExt`, `StoriesModelExt`,
+  `TitleMarkModelExt`, `TopicModelExt`, `TypingModelExt`) and `ChatFolderTabExt`. Their `when`s now sit where they are used,
+  in `ChatRow` and `ChatsDestination`.
+- **Previews:** `PreviewContext` is typed (`StringResource`, no `Any`). The service notifications' code is marked when the
+  preview is built, instead of re-wrapping the preview afterwards. A message's caption comes first, then one label per
+  content type. `TypingModel` lost its derived `action`.
+- **Verified:** the rows are unchanged and the list's screenshots are identical to the pixel before and after.
+- **Bug fixed:** choosing "All chats" in the sidebar, the rail or the iPad's sidebar while another folder was open did
+  nothing. Its key equals the chats tab's (`ChatListRoute()` == `ChatListRoute(ChatListMain)`), and the shell took it
+  for the tab. The suite now reports a tab and a child separately (`onSelect` → `selectTab`, `onSelectChild` →
+  `navigate`), as M3's items each carry their own `onClick` [U: not clicked through on a device or the desktop].
+- **Left for the developer**, non-standard but behaviour they rely on:
+  - `AccountManager` closes an account's Koin scope after a fixed `SCOPE_CLOSE_DELAY`.
+  - The search screen mirrors the suite's hosted field into its view model's `TextFieldState`.
+  - One content key for every folder plus `LaunchedEffect(list)` keep the list screen across folders.
+  - CLAUDE.md's `<Receiver>Ext.kt` rule is the opposite of Kotlin's conventions, which put a client's extensions next
+    to that client.
+
+**2026-12-04: `:prototype` is gone**, with its `TEMP KTG-9` hooks (the settings include, `shared`'s iOS dependency and
+`Main.ios.kt`'s branch, `jvm-app`'s window, `android-app`'s debug `PrototypeActivity`, detekt's exclusion); its reference
+material stays in the ignored `prototype/references/`. The desktop window now opens at the canvas's 1000 × 640 with
+Nucleus's `macOSLargeCornerRadius()`, which the prototype's window had (the buttons at AppKit's unified positions).
+
+**2026-12-04: the tabs' icons are Telegram's, static** ([design/navigation.md](design/navigation.md) §7):
+`KotogramIcons.TabChats` and `TabSettings` from Telegram-iOS's `ic_tb_chats.pdf` and `ic_tb_settings.pdf`; animation
+was looked into (it works in UIKit's bar through its private image views) and dropped by the developer as too fiddly.
+Seen on the emulator and the iPhone simulator.
+
+**2026-12-03, night: the navigation tidied, Android's bar blurred**, uncommitted ([design/navigation.md](design/navigation.md)
+§2, §4, §7). One `NavigationSuiteDisplay` in `core:navigation:impl` replaces `shared`'s shell and the prototype's
+copy; features contribute `NavigationSuiteDestination`s (the design system's contract, a composable `item()`) instead
+of the removed `NavigationDestination`/`NavigationChild`/`NavigationBadge`; the chat list takes `onFolderSelect`
+explicitly; Android's bar runs over the scene with the top bar's scroll edge effect mirrored (`ScrollEdgeEffect`,
+now shared). Checked: spotless, detekt, the JVM tests, iOS metadata and `iosArm64`, wasm; the emulator's bar and the
+iPhone simulator. 
+
+**2026-12-03, evening: the navigation is implemented in the modules**, uncommitted
+([design/navigation.md](design/navigation.md)). The developer agreed to the proposal ("Ну давай пробуем реализовать
+нормально"): Navigation 3 in Compose is the truth, the platform's own chrome around it, one wrapper.
+- **In the tree:** `core:navigation` (`TopLevelNavKey`, `NavigationDestination`, `ListDetailPanes`,
+  `navigation(contentKey = …)`; `NavigationState` with a back stack a tab, `DefaultNavigator`, `ListDetailScene`, the
+  phone bar's scene decorator); the design system's `NavigationSuiteScaffold`, `NavigationSuiteBar`,
+  `currentNavigationSuiteType()`, `LocalNavigationSuite` and the iOS override `SystemTabBarOverride` (UIKit's
+  `UITabBarController` as a child of Compose's host controller, not an interop view); `shared`'s account shell
+  (`AccountNavigationSuite.kt`); `ChatListRoute(list)` with the folder, the chats and search destinations with badges
+  and folders; a new `feature:settings:{api,impl}` with an empty settings screen as the second tab; `TopBar` keeping
+  clear of a bar over it and of window buttons the column holds; the desktop's minimum window 576 × 480 and the web
+  page's CSS minimum.
+- **`:prototype`** now runs the same shell over its sample screens (its own navigation and `NativeTabBar` are gone):
+  `KOTOGRAM_PROTOTYPE=taps|sidebar|plain` on iOS, `--ez demo true` on Android, `PROTOTYPE_FRAMES` renders on the JVM.
+- **Checked:** `spotlessApply`, `detekt`, JVM tests (navigator 7, chats 9, `KoinGraphTest`, components 25, catalog
+  71), compilation for the JVM, iOS simulator and `iosArm64` with iOS metadata, wasm, Android `assembleDebug`, and the
+  looks in §6 of the design.
+- **Next:** the developer looks at the screenshots; then the real app on each platform, the iPad in landscape with a
+  folder chosen in the sidebar, the iOS back swipe, a real window on the desktop, and deleting `:prototype` with its
+  `TEMP KTG-9` hooks.
+
+**2026-12-02: the search's morph is removed and the navigation is being designed anew**, uncommitted. After 17 days
+away the developer dropped the morph between the list and the search ("я понял что мы не можем это реализовать
+нормально") and set the direction: a navigation bar on every platform, the platform's own search where it has one, a
+design first, then a prototype, then the port.
+- **Decided by the developer:** iOS and iPadOS get the system's tab view with its embedded search ("полоса поиска
+  встроенная нативно в tab view"); the desktop gets variant B of the design canvas: the navigation as a sidebar with the
+  search field on top and the folders in it, three columns, after macOS's Settings and Music; Android gets a navigation
+  bar and a search button in the top bar that opens a screen. The search stays a node of the navigation graph on every
+  platform, the desktop included. The navigation chrome is to be a Navigation 3 decorator. Tabs to start with: Chats
+  and Settings.
+- **The design canvas** (eight screens drawn by hand, never rendered by the agent):
+  https://claude.ai/artifact/Dkps3Vy71u9cHiGeFh6Ny8
+- **What the libraries give** (read on 2026-12-02): Navigation 3 1.2 has `SceneDecoratorStrategy`
+  (`NavDisplay(sceneDecoratorStrategies = …)`), and Google's recipe `navscenedecorator` (android/nav3-recipes) puts a
+  navigation bar or rail around scenes with it: `NavigationState` with a back stack a top-level route, a `Navigator`,
+  and a decorating `Scene` that keeps the bar in place with `movableContentOf` and `sharedElement`. JetBrains'
+  [Liquid Glass page](https://kotlinlang.org/docs/multiplatform/ios-liquid-glass.html) lists the ways to native bars:
+  a SwiftUI shell or UIKit coordinators that own the navigation with a Compose controller a screen, or navigation kept
+  in Compose with native bars as interop controls (what Calf does with a bare `UITabBar`), which is the one a scene
+  decorator fits. UIKit's embedded search needs `UITabBarController` with `UISearchTab`
+  (`automaticallyActivatesSearch`, iOS 26; in Kotlin/Native 2.4.20's bindings); whether that controller can lie over
+  one Compose scene with empty tabs is unknown and is the prototype's first question.
+- **Removed from the tree on 2026-12-02** (the tree before is `refs/snapshots/ktg-9-before-native-nav`):
+  `ChatSearchTransition.kt`, `SearchBarPlaceholder`, `SearchField`'s `expansion` with the glass field's choreography
+  (`GlassSearchView.setExpansion`), `LocalNavSharedTransitionScope` and `SharedTransitionLayout` in `RootNavigation`,
+  `PreviewNavigationScopes`, `ChatsStand` with `ChatSearchTransitionTest` and `ChatSearchBackTest`, the catalog's
+  SearchBar page and its screenshots, the sample chats the search fell back to (`TEMP KTG-9`), `searchPadding` and
+  three test dependencies of `feature:chats:impl`. `SearchFieldStyle` is the committed one again.
+- **What is there instead:** a search item among the chat list bar's actions on every platform, pushing
+  `ChatSearchRoute` with the platform's transition; `SearchField(onCancel)` in the search's bar (Back on Material, the
+  glass close button on iOS 26). [design/top-bar.md](design/top-bar.md) §2.2.
+- **Checked on 2026-12-02** (the developer allowed builds: "Да давай и присылай скрины"): `spotlessApply` and `detekt`
+  pass (detekt had one finding in the uncommitted list screen, a past-tense lambda parameter, renamed `onLoadMore`;
+  spotless one in `CatalogTopBar.kt` from `a15a732`, two trailing commas); `:android-app:assembleDebug` and the iOS app
+  (`xcodebuild`, Debug, simulator) build; `components` and `feature:chats:impl` compile for `iosArm64` too, `components`'
+  iOS metadata and `shared` for wasm; JVM tests pass: `components` 25, `feature:chats:impl` 9, `shared`'s
+  `KoinGraphTest` on real TDLib. **Not checked:** the real app wasn't started on any platform after the cleanup, so the
+  search item in the bar and the plain push were seen only through the prototype's twin of them; the catalog's three
+  `top-bar` screenshots are stale (the page's example shows a `SearchField` now), and so are the chat list's screenshot
+  test images.
+- **Found:** `prototype/references/` (3.9 GB) was untracked and not ignored; it is in `.gitignore` now.
+
+**2026-12-02, late: the navigation prototype runs on every look** (`:prototype`, temporary; its hooks are marked
+`TEMP KTG-9`: the include in `settings.gradle.kts`, `shared`'s iosMain dependency and `Main.ios.kt`, `android-app`'s
+debug `PrototypeActivity` with its manifest and dependency, detekt's exclusion in the root build).
+- **What it is:** `PrototypeNavigation` keeps the recipe's `NavigationState` and `Navigator` (a back stack a top-level
+  route) and gives `NavDisplay` one `SceneDecoratorStrategy`, `NavigationSuiteSceneDecoratorStrategy`, after the
+  recipe's: it wraps the scenes of top-level entries (entry metadata `topLevel()`, which also gives them a fade between
+  each other), or every scene where the suite is persistent, in a scene that lays the platform's suite out: Material 3's
+  `NavigationBar` under the content on Android, a sidebar beside it on the desktop (the search field on top, the
+  folders, Settings at the bottom: variant B), and on iOS nothing drawn by Compose. One departure from the recipe: a
+  scene that leaves for one without the suite keeps it (`targetHasSuite`, read from the back stack), so the bar goes
+  with its screen instead of vanishing at the push's start. On the desktop the recipe's list-detail scene, with a
+  placeholder, puts the list and the chat side by side. The search is `PrototypeRoute.Search` everywhere: a top-level
+  route where the suite holds the field (iOS, desktop), a pushed screen with its own `SearchField` on Android; the
+  query is one `TextFieldState`, emptied when the search is left.
+- **iOS:** `PrototypeRootController` has two children: the Compose controller and, above it, `NativeTabBar`'s
+  `UITabBarController` in a view that lets touches through (`hitTest` returns nil for the tabs' empty content views).
+  Its tabs are `UITab`s with empty controllers and a `UISearchTab` (`automaticallyActivatesSearch`) whose controller
+  holds a `UISearchController`. The `NavigationSuite` composable draws nothing and keeps UIKit in step: the selection
+  and the query both ways, `setTabBarHidden` when its scene leaves. The bar's height reaches Compose as the Compose
+  controller's `additionalSafeAreaInsets`, from `contentLayoutGuide`, so `WindowInsets.safeDrawing` carries it and no
+  screen knows of the bar.
+- **Seen on 2026-12-02** (screenshots sent to the developer; iPhone Air and iPad Pro 11" simulators on iOS 27.2, the
+  `Resizable_Experimental` emulator, JVM renders): on the iPhone the system's glass tab bar lies over the Compose list
+  with the search as its own button; selecting the search turns the bar into the system's field, the query filters
+  Compose's results, a pushed chat hides the bar. The bar's own controls pressed through their actions
+  (`sendActionsForControlEvents` on the view `hitTest` gives: the search button, the close button, a tab; typing through
+  `insertText`) take Compose along, and the close button returns to the tab the search came from. `hitTest` at the
+  centre and at the top of the screen gives nil, so those touches are Compose's. On the iPad the same code puts the bar
+  at the top; the search field exists there only with the search tab's own navigation bar shown
+  (`KOTOGRAM_PROTOTYPE_NAVBAR=shown`), at the trailing edge. On Android: the search item in the top bar, the search as
+  a pushed screen with the keyboard, the navigation bar leaving with its screen. On the desktop: three columns, the
+  search a node of its own that takes the list's column while the field in the sidebar keeps its focus.
+- **Not seen:** the on-screen keyboard on iOS (it never showed in the headless simulator though the field was first
+  responder), so where the field sits above it and what the results' bottom inset is then; a finger; a device; a back
+  swipe; rotation; iOS 18 to 25 (the same `UITab` API without glass); the iPad's top inset with the search's navigation
+  bar; macOS's native `NSSearchField` (the sidebar is all Compose, and nothing ran in a real window); right-to-left.
+  The tab bar's icons are SF Symbols by name, not `KotogramIcons`.
+- **Run it:** iOS `SIMCTL_CHILD_KOTOGRAM_PROTOTYPE=demo xcrun simctl launch <udid> com.xbot.kotogram` (`demo` navigates
+  from Compose, `taps` presses the bar's controls; a dump of UIKit's state is written to the app's
+  `tmp/prototype-dump-N.txt` before each step); Android `adb shell am start -n com.xbot.kotogram/.PrototypeActivity --ez
+  demo true`; the desktop's renders `PROTOTYPE_FRAMES=<dir> ./gradlew :prototype:jvmTest`. Checked with it: the
+  prototype compiles for the JVM, Android, the iOS simulator and `iosArm64` with its iOS metadata; its one JVM test
+  passes.
+- **Next:** the developer looks at the screenshots. Then what decides the port's shape: the keyboard and a real finger
+  on a device or in the Simulator's window, a back swipe, and AppKit's search field in the desktop's sidebar. Then the
+  port: `NavigationState` and the decorator into `core:navigation`, the suite as a design system component with its
+  iOS and desktop looks as overrides, `MainViewController` returning the root controller, `topLevel()` and the panes in
+  the features' entries, and the prototype with its hooks deleted.
+
+**2026-12-03: the blur under the desktop's sidebar works**, uncommitted ([macos-sidebar.md](research/macos-sidebar.md)
+§4). The developer wants the window to show a blur of the desktop under the sidebar ("я хочу чтоб окно просвечивало с
+блюром фон рабочего стола"); had it failed, a navigation drawer as in Material's navigation suite, designed in HTML
+first. `:appkit`'s `MacVisualEffect` (an `NSVisualEffectView`: behind-window, the sidebar material, always active)
+lies under the prototype's column through Nucleus's `NativeView`, in place of `windowGlassRegion`. Over a striped
+window the screen shows the stripes blurred under the column, the same pixels as a plain AppKit window. The night
+before's flat colours came from window captures, which never show what is behind a window. macOS 27's own sidebar
+is flat either way. Open: always active or following the window, the light appearance, Windows and Linux, the
+canvas's `macOS-B`.
+**Decided the same day:** no blur ("давай не прозрачный"), not Material's drawer ("не материал, а именно вид
+macOS"), all Compose ("все будет на компоузе"): the macOS 27 column, opaque, the same on macOS, Windows and Linux.
+The canvas (https://claude.ai/artifact/Dkps3Vy71u9cHiGeFh6Ny8) keeps one desktop artboard, `Desktop`; the others
+were deleted. `MacVisualEffect` is gone and the prototype's column is opaque, drawn by Compose on every desktop.
+Next: the prototype's column to the canvas's numbers ([top-bar.md](design/top-bar.md) §2.6), the list's bar no
+longer inset by the window's buttons, `KotogramWindowScaffold` with `macOSLargeCornerRadius()`, then the port.
+
+**2026-12-02, night: the desktop's sidebar is decided**, uncommitted (research:
+[macos-sidebar.md](research/macos-sidebar.md); the design: [top-bar.md](design/top-bar.md) §2.6).
+- **Decided by the developer:** the side navigation follows macOS 27 (a plain full-height column; macOS 26 floated
+  it as an island), Compose draws all of it, the search field included, the window's buttons come into it through
+  Nucleus's invisible toolbar ("Нуклеус тулбар мне нравится"), and under it the window's material should show.
+- **In the tree:** the prototype's desktop hook (`jvm-app`'s `Main.kt` and `build.gradle.kts`, `TEMP KTG-9`):
+  `KOTOGRAM_PROTOTYPE=window` opens the prototype in `KotogramWindowScaffold(Modifier.macOSLargeCornerRadius())`.
+  On a Mac the prototype's sidebar is a column over `windowGlassRegion(Sidebar)` under the band, the prototype's
+  root paints nothing where a sidebar stands at the start, and `:prototype` depends on Nucleus's
+  `decorated-window-tao`. AppKit's `NSSearchField` was tried as an override of `SearchField` and deleted the same
+  evening: Compose lost the focus within a frame of gaining it (the cause wasn't found), and the decision made it
+  moot.
+- **Seen in the window** (macOS 27.2.1): the buttons at AppKit's positions, AppKit's pane with its hairline under
+  the column. Not seen since the native field went: Compose's field in the column (`:jvm-app:classes` compiles).
+- **Open:** the pane's colour against AppKit's own window (§5.6 of the design); the list's bar keeping clear of
+  buttons that are no longer over it; whether a field in the suite keeps its focus when the suite moves between
+  scenes (the native one didn't; Compose's was only seen in renders); `KotogramWindowScaffold` without the
+  modifier; presses in the band with the toolbar there; spotless and detekt not run after this evening.
+- **Next:** the developer's word on the material, then as before: the keyboard and a finger on iOS, a back swipe,
+  the port.
+
+**2026-11-14, night: the search rebuilt on Compose's own pieces** (its morph was removed on 2026-12-02, above), uncommitted, at the developer's word that the code
+had no structure and made its own entities where Compose had them ("лишние сущности где можно было переиспользовать
+готовое от compose"). The tree before it is the commit `refs/snapshots/ktg-9-before-refactor` (no branch):
+`git diff refs/snapshots/ktg-9-before-refactor` shows only this work.
+- **The morph is Compose's `sharedBounds`** (two pairs: the bars, centred in their bounds with the list's rows
+  following them, and the placeholder with the field; `ChatSearchElement`), which only animate when both
+  halves are composed, so a chat pushed from either screen gets the platform's push without flags; the search's
+  backdrop fades by its entry's metadata with Telegram's 0.2 s in and 0.3 s out. Gone: `SearchBar` and its three looks, `SearchBarTransition`,
+  `SearchBarLink`, `SearchBarMotion`, `SearchBarPart`, the capsule and pill layouts, `rememberListMorphsIntoSearch`,
+  `rememberSearchMorphsIntoList`, `TopBar`'s `headerModifier`, and on iOS `GlassSearchBarOverride`,
+  `GlassSearchBarView`, `SearchKeyboardProxy` and `CALayerExt` with `prepareNavigation`'s frames. Design:
+  [design/top-bar.md](design/top-bar.md) §2.2.
+- **The search's field is the design system's `SearchField`** (the country picker's) with `onCancel` and
+  `expansion: () -> Float`; `SearchBarPlaceholder` is a `Row` drawn with `SearchFieldStyle`'s geometry, padded by its
+  caller. The field opens from the placeholder's look by `expansion`, which the search's screen takes from its entry's
+  transition on Telegram's spring: Material crossfades the loupe into Back and slides the loupe and hint from the
+  middle; on iOS 26 the UIKit glass rides the shared bounds (a shared element's content is placed at the animated
+  bounds, which an earlier note here denied), narrows by the close button, which comes from +84 at a scale of 0.001,
+  and goes at once when it starts to close, where the placeholder takes over and slides its hint from the field's
+  place to the middle (2026-11-15: a glass kept through the close runs ahead of the placeholder, see the design's
+  §2.2). The lifecycle hooks of the glass field are gone. `GlassSearchView` reaches
+  its UIKit actions through a weak reference.
+- **Smaller, in the same pass:** the search's `TextFieldState` is the ViewModel's (`SavedStateHandle.saveable`); the
+  search has its own `ChatSearchScreenStyle`; `ChatListScreenContent` is split into `ChatListTopBar`, `ChatList` and
+  `EmptyChatList` with narrow parameters and the samples are in `ChatListSamples.kt`; the connection indicator's
+  style lives in the screen's style; rows and tabs remember their emoji content; `TopBar`'s edge effect fades through
+  `AnimatedVisibility`; `LocalNavSharedTransitionScope` is static.
+- **Tests:** `ChatSearchStepTest` (the old choreography) is replaced by `ChatSearchTransitionTest` (the title row
+  leaves upwards when the search opens and stays put when a chat is pushed); `ChatSearchBackTest` is kept;
+  `TopBarWindowBandTest` lost its `headerModifier` tag; the screenshot test and the previews get the navigation scopes
+  from `PreviewNavigationScopes`.
+- **The prototype is deleted** (the developer's word, back to test by hand): the `:prototype` module, its include, its
+  hooks in `shared` (`Main.ios.kt`, the iosMain dependency), `android-app` (debug `PrototypeActivity`, three debug
+  dependencies) and `jvm-app` (`Main.kt`), the two iOS stands and detekt's exclusion for them. `ChatsStand` is a
+  fixture in `feature:chats:impl`'s `jvmTest` now, without its filming script. Kept: `prototype/references/` (3.9 GB,
+  ignored by git: the developer's Telegram recording, its frames, the runs, the scripts, the Telegram-iOS clone).
+- **Checked on 2026-11-15, four times slower, on release builds** (at the developer's word: the Android emulator with
+  R8 and a `speed-profile` compile, the iOS simulator's Release build; the slowing and the recording hooks are gone
+  again). Fixed on the way: the folders ran into the field (the bars are centred in their bounds now, the list's rows
+  follow by `BarPlaceholderSize` and the results stay put, [design/top-bar.md](design/top-bar.md) §2.2); the caret and
+  the keyboard stayed while the search closed (the focus clears as its transition turns to close); the UIKit field's
+  first frame put the hint at the edge (CMP runs `update` before it frames the view, so the width comes from
+  Compose). The developer's rule for this: no workarounds for the platform's own limits, close is enough, clean code
+  first. Seen and left: the field's content changes a frame or two before its bounds start (Compose starts bounds
+  animations late); the first open on the simulator stalls ~230 ms, later ones don't; the emulator renders slowly in
+  general (scrolling the list: 69 ms a frame at the median), so it says nothing of smoothness. Still different from
+  the developer's earlier build: the keyboard rises after the morph; there it rose at the press (their call). CMP 1.12's parallel rendering is on by default
+  (`ComposeContainerConfiguration.parallelRendering`).
+- **Not checked:** `spotlessCheck`, `detekt`, the catalog's `search-bar` screenshots (stale: the page shows the
+  placeholder and `SearchField` now). The search still shows sample chats while it has none (`TEMP KTG-9` in
+  `ChatSearchScreenContent`), to be removed before the commit.
+
+**Where the session of 2026-11-14 (afternoon, second Mac) stopped:**
+- **The top bar and the search are in the app, uncommitted** ([design/top-bar.md](design/top-bar.md), §4 for what is
+  done and what is left). `core:designsystem:components` has `TopBar` with a `content` slot, actions as items, a
+  folding element and the desktop band; `SearchBarPlaceholder` and `SearchBar` with three looks (Material's pill,
+  Apple's capsule by Compose, UIKit's glass on iOS 26); `SearchBarTransition` and the modifiers that move a screen's
+  parts with the field. `feature:chats` has `ChatListScreen` on `Scaffold`, `ChatSearchRoute` with its screen,
+  `ChatSearchViewModel` and `ChatSearchRepository` (recently found chats; a query through `searchChats` and
+  `searchChatsOnServer`). `RootNavigation` wraps `NavDisplay` in `SharedTransitionLayout`. `SearchScaffold` is deleted.
+- **Changed on the way**, with the reasons in the design's §2.2: the field is no shared element any more (it lagged a
+  frame behind its screen's transition; it now travels from the placeholder's frame on that transition, as the UIKit
+  bar always did), and no flag says which transition is the search's (each entry reads it from the back stack).
+- **Fixed in the evening, after the developer saw neither glass nor Telegram's keyboard** (§2.2, §3):
+  - The UIKit field had no glass, in the prototype and in the port: its views were sized through `layer.frame`, which
+    leaves a `UIVisualEffectView`'s own parts at zero size. They are sized with `setFrame` now, and the field is a
+    glass capsule with its rim (`port-g1`, read by pixels). The earlier claims of real glass had been made from
+    positions alone.
+  - The keyboard came a quarter of a second after the bar. It rises at the press now (`SearchKeyboardProxy`: a field
+    focused before the navigation, which the bar adopts), as Telegram's, and so leads the bar, by 3 to 7 frames on the
+    way in and 7 to 8 on the way back in a debug build on the simulator; Telegram's lead is none. A press its entry
+    would drop (the screen not resumed) leaves the keyboard alone.
+  - `GlassSearchBarView` was never freed: its actions held it, and so did the callbacks its composable gave it. Both
+    cycles are cut and every bar is freed after its screen (measured with cleaners; the probes are removed).
+    `GlassSearchView`, the country picker's field, hands its actions to UIKit the same way and wasn't looked at.
+- **Checked on 2026-11-14:** `spotlessCheck` and `detekt` pass (the prototype is left out of detekt). The Android app,
+  the desktop app, the web target and the iOS framework compile (`:android-app:compileDebugKotlin`,
+  `:jvm-app:compileKotlin`, `:shared:compileKotlinWasmJs`, `compileKotlinIosSimulatorArm64`, `compileKotlinIosArm64`,
+  the common and iOS metadata of `components` and `feature:chats:impl`). JVM tests pass: `components` (25, with the new
+  `TopBarWindowBandTest`), `feature:chats:impl` (10, with `ChatSearchStepTest` and `ChatSearchBackTest`),
+  `feature:chats:data` (8), `shared`'s `KoinGraphTest` on real TDLib, `:prototype` (4). The catalog's screenshots
+  verify but `network-image`, as on every run here; the TopBar page's three were recorded again for a new example and
+  the SearchBar page's three are new.
+- **Seen running**, both with `ChatsStand` (the real screens with sample chats, no account): on the iPhone Air
+  simulator (debug) the search opens and closes as the prototype's did, filmed and put beside the Telegram recording
+  (`prototype/references/compare/telegram-vs-port-k4.mp4` is the last); typing and the close button were run by a
+  script inside the app, never by hand;
+  on the Android emulator (debug) Material's pill, title row and folders move together, a chat opens from the search
+  and back returns to it.
+- **Not checked:** the real app with an account on any platform, so the search's results from TDLib have never been
+  seen; a release build and a device (in a debug build the entry's composition costs the transition its first 30 ms on
+  the way in and 80 ms on the way back, where Nav3 composes the list anew); the desktop window (the band is held by a
+  test with a band of its own making); a back gesture on iOS; right-to-left; the web beyond compiling.
+- **Next:** the developer looks at the transition on the real list. Then, for the keyboard and the way back (§5,
+  questions 5 and 6): measure a release build first; the search as Nav3's `OverlayScene` over a list that stays
+  composed takes the 80 ms out of the way back; only a UIKit field that is already there at the press puts the
+  keyboard and the bar in one frame. Then what §4 lists as left.
+
+**Where the session of 2026-11-13 (evening, second Mac) stopped:**
+- The day's six commits are reviewed in [review-ktg-9.md](review-ktg-9.md); none of its findings is fixed.
+- The replacement for `SearchScaffold` is [design/top-bar.md](design/top-bar.md), with the developer's decisions of
+  that evening: M3's `Scaffold` as glue, `TopBar` with a `content` slot (no `search`, no `accessory`), the blur as the
+  bar's background, nested scroll, and the search as a route of its own with the field as a shared element; after
+  midnight: on iOS the plain placeholder turns into Liquid Glass with a separate glass close button that moves with the
+  field, on Material the field is one pill as the country picker's. Six questions are open there (§5).
+- `:prototype` builds it (§3). It ran on the iPhone Air simulator (debug) and in JVM tests; its Android and desktop
+  hooks compile and haven't been started. `./gradlew :prototype:jvmTest` passes.
+- The search transition's reference is a screen recording of Telegram on an iPhone Air (2026-11-14, the developer's;
+  `tg-real/real.mp4` in that session's scratchpad, not in the repository) beside Telegram's sources. On iOS 26 the bar
+  is UIKit and animates itself with Core Animation (`TelegramSearchBar` in the prototype's iosMain), started on the
+  frame Compose starts its transition; Compose moves the title row, the folders, the list and the search's
+  background. On Material the field is one pill. What was tried and dropped is in §2.2. Not in the app yet; next is
+  §4, from step 1.
+- Temporary, marked `TEMP KTG-9`: the `:prototype` module and its include in `settings.gradle.kts`, its hooks in
+  `shared` (`Main.ios.kt`, iosMain dependency), `android-app` (debug `PrototypeActivity`) and `jvm-app` (`Main.kt`),
+  and the two stands `shared/src/iosMain/kotlin/SearchStand.kt` and `TelegramSearchStand.kt`. All of it is uncommitted.
+
+**Where the session of 2026-11-13 (afternoon, first Mac) stopped:**
+- **Online and the network** are committed: `online` follows the app's foreground on every platform (a minimized
+  or hidden window included), the network type goes to TDLib from each platform's monitor
+  ([research/online-status.md](research/online-status.md)).
+- **The connection state** is committed: `feature:connection`'s `ConnectionStateRepository` (per account, iOS's
+  0.3 s delay after ready), `ConnectionState.title`, and the chat list's state holds it.
+- **The chat list's bar is WIP**, committed as such: `SearchScaffold` (title with the state's indicator, glass
+  buttons, a prominent new message, a flat search folding on the iPhone, the folders, a progressive blur, Android's
+  FAB), `ProminentButton` renamed `GlassButton` (prominent with a coloured container, plain glass with a clear one),
+  and on the desktop an edge-to-edge window whose title band the bar draws itself. The prototype is
+  [design/connection-status-prototype.html](design/connection-status-prototype.html); the macOS measurements, the
+  title band's press problem and the Nucleus fork's uncommitted fix are in
+  [research/macos-title-bar.md](research/macos-title-bar.md). The developer goes on with it at home.
+
+**Where the last session stopped (2026-11-13, 02:00, on the first Mac), for the next agent:**
+- **Everything is committed and pushed** (`feature/KTG-9-chat-list`, three commits over `7d03925`): the spoiler dust reworked (next point) with its three `chat-list-item` screenshots, [research/spoiler-dust-rendering.md](research/spoiler-dust-rendering.md) and the design doc; `tdlib-kmp` alpha03 from Maven Central; this file and [research/online-status.md](research/online-status.md). The working tree is clean.
+- **The dust was reworked at the developer's request** (review the branch; if it isn't good, rethink the architecture; find the fastest drawing for every target; keep the common API a modifier). The first native take is deleted (`NativeDust`, `DustWindow`, `DustLayer`, `DustRenderer`, the GLSL in common code, `ViewExt`, `LayoutCoordinatesExt`, `RectExt`): it lay outside the scene, took a GL surface a spoiler and was never seen on a phone. The dust now stays in the scene on every platform, goes to the canvas in one `drawVertices`, and on Android a frame of it draws only its own rect ([design/designsystem.md](design/designsystem.md#components); the numbers and what was turned down are in the research note). `Modifier.invisibleInk(color) { areas }` is unchanged for its caller.
+- **Checked the same night:** `spotlessCheck` and `detekt`; `components` compiles for the JVM, Android, wasm, the iOS simulator, `iosArm64` and its common, `skikoMain` and iOS metadata; `android-app` compiles (debug) and its release APK builds; `components`' 24, `feature:chats:impl`'s 6 and `shared`'s JVM tests pass (the last on real TDLib from the local alpha03); the catalog's screenshots verify but `network-image` (both themes), which fails on every run on this Mac and wasn't touched. On the emulator `Resizable_Experimental` (Android 17, release build, a stand activity that isn't kept): the frame's damage is the spoiler's rect, 3.9 % of the window where it was all of it; one spoiler takes 17.7 % of a core against 88.5 before and 12.4 for the `SurfaceControl` take, two take 22.6 to 32.1 against 89.9 and 36; the dust follows a scroll, lies under what is drawn over it, fades with its row and stops in the background. On the iPhone 18 Pro simulator (debug, a stand in `Main.ios.kt` that isn't kept) the dust draws and moves, and one spoiler takes 13.7 to 20.7 % of a core with the new drawing against 16.6 to 27.0 with points, where a screen without one takes 0.2; a `CAEmitterLayer` over an idle scene took 0.4 % of the app and about half of the scene's dust on the simulator's render side.
+- **The app's minimum is Android 10 (API 29) since the same night**, the developer's call: `android-minsdk` in `gradle/libs.versions.toml`. Android 7 to 9 (5.5 % of devices) would have kept the slow drawing, and nothing below Android 10 had ever run this app. Gone with it: the points' drawing of the dust and its switch, the photo picker's `BitmapFactory` branch, and the API checks in `TextLayoutResultExt.android.kt` and `PlatformInfo.android.kt`.
+- **Not checked:** a real phone (the SM-G990E wasn't connected), Android 10 to 16, 120 Hz, an iPhone (this working tree's release build is on the iPhone Air since 2026-11-13, 01:35, launched but not measured); the dust running in the desktop app and on the web (compiled, and drawn by the JVM tests and the catalog's screenshots only).
+- **Found on the phone (2026-11-13), not fixed, the next task: after a while in the background the chat list stays stale for minutes.** Kotogram never sets TDLib's `online` option and never calls `setNetworkType`, so once Android 16 has cut a background app's sockets TDLib waits out a reconnect delay of up to 300 s; the process and its coroutines are alive. The developer asked for an observer that reports the online status: it was researched, not built. What was measured and read, what Telegram X does, where the signal comes from on each platform (the desktop's lifecycle never leaves `RESUMED` under Nucleus) and a design to start from are in [research/online-status.md](research/online-status.md).
+- **Open for the developer:** the release build type signs with the debug key since `34c7fd7` (`android-app/build.gradle.kts`; the keystore branch is gone): right for measuring on the phone, not for `main`. iOS: an emitter or the scene's dust, after a measurement on the iPhone (the research note says what to measure). On Skia the scene's path has nothing left to cut but the number of frames (the note's profile of an iOS frame): a step of 32 ms for the dust there, as Telegram for Android has for its text spoilers, is the developer's to decide, since "no cap" stands.
+- **`tdlib-kmp`:** alpha03 is merged and tagged (2026-11-13). `bugfix/td-receiver` held, over `a88496b`: `455b69e` (the flows of update classes in `UpdateFlows`, with explicit backing fields and `AtomicReference.updateAndFetch`; the developer allowed experimental APIs there, `kotlin.concurrent.atomics` is still one in Kotlin 2.4.20), `a5f4191` (`TdEvent` reads an event's `@extra` and `@client_id`, a request is registered once it is sent, the loop runs in `GlobalScope`; one `FakeTdLib` for the client's tests), `4514f5c` (README), `3721840` (`NativeTdLib` waits on `Dispatchers.IO`: its Mutex was already the guard) and `14491b4`: the receive loop runs while a client or a request expects an event. It used to stop with the last client, and TDLib still answers a request to a closed client (500, "Request aborted"), so such a request waited forever, in alpha02 too. Pull request #9 passed linux, apple with the iOS simulator, web and the Android emulator, and is merged as `310cdbb`; the tag `v1.8.69-1.0.0-alpha03` built every target and uploaded deployment `dfcffb1d-9e36-4a41-a004-de9ba54d5daf` to the Central Portal as `USER_MANAGED`. The developer pressed Publish at central.sonatype.com and **Maven Central serves alpha03 since 01:04** (all 33 artifacts, checked at 01:47); the GitHub prerelease exists. `settings.gradle.kts` no longer reads `io.github.xephosbot` from `mavenLocal()`: all 182 files of the release are on Maven Central, the client's JVM jar there is byte for byte the local build, and Gradle resolved the JVM and Android variants from it (the iOS and wasm ones weren't built after the change). `mavenLocal()` on this Mac was rebuilt from the same commit (00:19) and Kotogram's `shared` (1), `core:account` (31) and `feature:chats:impl` (6) JVM tests pass against it. This Mac's own alpha03 of 2026-11-07 is gone: its `@Serializable` envelope cost 69 % more an update than the branch's reading off the event's end (3726 against 2204 ns on the JVM) and 124 µs in the receive loop for a 70 KB answer against 43 ns, and the developer took the branch's way; the old work is a `git stash` there.
+- **Decided with the developer** (earlier the same day, still standing): removing the backgrounds that overdraw the list (the window's, the two root `Surface`s in `RootNavigation`, the `Scaffold`'s) is a crutch, not done: a solid fill shouldn't cost much. No frame-rate cap on the dust (Telegram for Android holds its spoilers at 60). A Skia shader in Compose was turned down. **Changed by the rework:** "spoiler dust is drawn natively" meant GL on a `SurfaceControl` for Android; that is gone. `CAEmitterLayer` for iOS and macOS, as Telegram's `InvisibleInkDustNode`, is still open and not started; the web, Windows and Linux keep the scene's dust.
+- **Devices:** the developer's phone `RZCW40ERVXY` (SM-G990E, Android 16, 120 Hz) may be used for tests; it locks with a PIN when it sleeps, so ask for it to be unlocked; never open a chat on it (that marks messages read on the developer's account). `svc power stayon usb` is still set on it (the phone was unplugged before it could be turned off): turn it off with `adb -s RZCW40ERVXY shell svc power stayon false` when it is connected, or with Developer options → Stay awake. The emulator `Legacy_API29` has a LeakCanary debug build and the developer's account.
+
+**KTG-9 is on `feature/KTG-9-chat-list`, committed and pushed (the review's fixes, the performance pass and native dust in the commit after `20ebd82`): `ChatListItem` in the design system** ([design/designsystem.md](design/designsystem.md#components)), a chat list row after Telegram for iOS, brought to its pixels with `ChatListItemReferenceTest` against rows of the developer's iPhone screenshots. Those references are personal and only on the first Mac (`catalog-app/references/`, ignored by git); the test skips without them. The catalog has a page for the row. Letter avatars follow `AvatarNode` (SF Pro Rounded on Apple, centred by the glyphs' ink, iOS's tracking). The row's 14 icons are iOS's, written with the icons' DSL (strokes rebuilt from the PDFs' outlines) and shown on the catalog's Icons page; Telegram for Android's vectors were compared and match the screenshots less. Typography is two scales of constants, mobile (iOS sizes) and desktop (macOS sizes), switched by the theme and `ProvideFormFactor`; every role carries SF Pro's tracking, which also fits Inter to SF's widths on Android ([Typography](design/designsystem.md#typography)); components take roles and no longer set sizes or tracking (the per-component Apple tracking is gone). `ChatListItem` lays out both looks one way, by text baselines, and its style is colours, roles and the sizes and paddings that differ between the looks; its fixed geometry is private constants; letter avatars look as on iOS on every form factor; status marks scale with their box (20 on a laptop). Chat dates come from `relativeDateString` (Telegram for iOS's rule, native formatters on each platform: [Dates](design/localization.md#dates)) (the rule: [Adaptive styles](design/designsystem.md#adaptive-styles)). Other components' styles still hold constants of that kind: not cleaned up yet. Found on the way: Compose Multiplatform 1.12 never passes `StrokeJoin.Round` on to Skia ([Icons](design/designsystem.md#icons)); the row's icons and checks work around it, the older icons' polyline corners are still sharp on the desktop, iOS and the web. `feature:chats` draws its list with it: `ChatRow` fills the slots from `ChatListRow`, `ChatListScreenStyle` keeps only the folder tabs and the preview's emoji size, and the mapper adds what TDLib already gives: sending and failed from `sendingState`, the forwarded arrow (`forwardInfo` and no `importInfo`), the reaction badge (`unreadReactionCount`), the full-width separator after the last pinned chat and the list's last, and iOS's letters (one for a group or a channel; first and last word of a private chat's title; whole graphemes, so an emoji or a flag isn't cut). A first name with a space and no last name gives two letters where iOS gives one. Checked on 2026-11-11: `components` and `feature:chats:impl` compile for the JVM, Android, the iOS simulator, iOS metadata and wasm; `feature:chats:impl`'s JVM tests, `spotlessCheck` and `detekt` pass; the catalog's screenshots of the new page are recorded (touch and laptop) and verify. Recording on this Mac also changed `search-field` and `top-bar` (mobile), which this work doesn't touch: those were put back. Not run: the apps on a device or simulator with a real chat list.
+
+**2026-11-12: every state of iOS's row.** The developer saw file names, story rings and forum topics on Telegram for Android that we didn't show, and asked for all of iOS's states, drawn from iOS's code. `ChatListItem` gained them ([design/designsystem.md](design/designsystem.md#components)): story rings, online, video chat, auto-delete and subscription badges, special avatars (Saved Messages, Replies, archive, deleted account), title marks (secret lock, bot verification, premium, verified, SCAM/FAKE, the direct-messages label), forum topics with the unread topic's highlight, folder tags, typing with iOS's six animated indicators, spoilers, more message icons, poll-vote badges, the archive row and a bot's Open button; ported from Telegram-iOS's sources and compared with that code run in Swift (the rings, dots and typing match within 1 %). `feature:chats` maps them from TDLib: `ChatStore` now also keeps supergroups, secret chats, chat actions, active stories (`loadActiveStories` for both lists), each scope's notification settings, forum topics (`getForumTopics` for forum rows, then `updateForumTopic*`), account options (`my_id`, the replies, service and verification-codes chats), and patches the last message on `updateMessageContent`, `updateMessageSendSucceeded` and `updateMessageSendFailed`. Muting now follows the scope's default (`useDefaultMuteFor`), which is why the developer's muted channel showed a blue counter. Previews cover all 109 `MessageContent` types after iOS's `ChatListItemStrings` with macOS's language pack: a document shows its file name, music "title — performer", calls their kind and duration, polls and checklists their title, service messages their own text; login codes from Telegram are hidden as a spoiler, Saved Messages show a forward's author. The archive row sits on top of the main list and opens the archive's list in place (no way back but the folder tabs yet). Animations follow iOS in code (status marks, counters, online, the pressed row, typing, spoiler dust, emoji loops, list moves). Not done: a pinned message's text ("pinned …" for now), the count of an album's photos (TDLib's last message is one of them), link-preview thumbnails, swipe actions, iOS's "reacted ❤ to your message" text. Checked on 2026-11-12: the changed modules compile for the JVM, Android, the iOS simulator, metadata and wasm; `feature:chats` JVM tests, `spotlessApply`, `detekt` and the catalog's screenshots pass (`network-image` flaky as before); not run on a device.
+
+**2026-11-12, later: spoilers, blur, the topic's highlight and the press.** Committed in `20ebd82`. A spoiler entity from TDLib is now hidden (`toPreviewString` marked only custom emoji). Dust is iOS's emitter as a stateless `Modifier.invisibleInk`, over text only: thumbnails with a spoiler are blurred, as on iOS. No `Modifier.blur` is left in the row (it needs Android 12, the app starts at 7): a Coil `BlurTransformation` in common code blurs minithumbnails, spoiler thumbnails and the auto-delete badge's backdrop. The unread topic's highlight is one outline from `Path.addRectStack` on `androidx.graphics.shapes` (new direct dependency, 1.1.0, already there through Material 3). The row's press is the theme's indication; `pressedContainerColor` is gone. Details and what iOS's row has that ours doesn't: [design/designsystem.md](design/designsystem.md#components). Checked on 2026-11-12: `components`, `feature:chats:impl` and `catalog-app` compile for the JVM only; `spotlessApply` and `detekt` pass; `PathExtTest` (3) and `PreviewStringTest` (2) pass; the catalog's three `chat-list-item` screenshots were recorded again and verify (the dust is the same at a given time, so they stay stable), and the highlight and the dust were looked at in them. Not compiled: Android, iOS and wasm (the four `CoilBitmap` actuals were only analysed in Android Studio). Not seen: the dust moving, the blur of a real minithumbnail, a spoiler thumbnail and the auto-delete badge's backdrop (the catalog's samples are plain colours), anything on a device.
+
+**2026-11-12, third pass: the forum row to iOS's pixel, and the dust's motion.** Committed in `20ebd82`. The developer sent a screenshot of iOS's forum row and found the dust less smooth than iOS's. The row is now `dark/8-forum` in `ChatListItemReferenceTest` (cut into `catalog-app/references/chat-list-item/dark/` on this Mac; the test now skips a row whose reference is missing instead of failing, so each Mac runs the rows it has): the highlight's edges, the topics and the arrow land on iOS's pixels ([design/designsystem.md](design/designsystem.md#components) has the numbers). The dust's speed and alpha come from the real `CAEmitterLayer`, run off screen with `CARenderer` and followed speckle by speckle (a Swift script, not kept): speckles were a third too fast and their alpha stepped in fifths. ExtendedSpans was looked at for the highlight and doesn't fit (Android only, a box a line). Checked: `components`, `feature:chats:impl` and `catalog-app` compile for the JVM; `spotlessApply`, `detekt`, `PathExtTest`, `InvisibleInkTest`, `PreviewStringTest` and `feature:chats:impl`'s JVM tests pass; the catalog's `chat-list-item` and `icons` screenshots were recorded again. Not compiled: Android, iOS, wasm. Not seen: the dust moving (only its numbers were compared), anything on a device.
+
+**2026-11-12, fourth pass: the review's fixes.** Committed after `20ebd82`, with the performance pass and native dust. The developer asked for a review of the row and its blur (are Compose's and Kotlin's APIs used rightly) and then for all of it ([design/designsystem.md](design/designsystem.md#components) has the details). The title's text is a `Modifier.Node` measured with `TextMeasurer` that hands the row the line's end as an alignment line, where `onTextLayout` filled a `FloatArray`; Android's layout already counts the ellipsis in a line's right, so the Skia workaround added it twice there (read in `StaticLayout`'s `Ellipsizer` and `Layout.ellipsize`, then seen on an API 29 emulator: a cut line's right 596 against its ink's 592.5, the ellipsis 34 wide), and it is now per platform (`LineRightCountsEllipsis`). Custom emoji under a spoiler are hidden and the spoiler is left out of the semantics. Glyph bounds take outlines on Android (23 µs against 206 µs for the read back on an API 29 emulator, through a device test that was not kept; text that may hold an emoji keeps the read back, `‼️` and keycaps too, which U+FE0F makes emoji and `Chat.letters()` takes whole) and keep the read back on Skia (0.1 ms on the JVM; an outline take there cost 9.7 ms and sat 1.5 px inside the drawn glyphs, so it was dropped), cached by the layout's input. A status, count or badge on its way out keeps its last value through its `Transition`, not a state written in composition. `invisibleInk` lies between two layers of its own, runs its frame loop only while there is dust and draws its points through the platform canvas (Compose's `drawRawPoints` draws one point a call on Android and Skia). The topic highlight's shape is a state that `drawWithCache` reads. The row's models are data classes; the pinned colour is read while drawing; `TopicChip` stays inside its constraints; `ImageBlur` decodes small and caps its grid; the two unexplained `run {}` and the formatter-broken conditions are gone; `ProvidePlatformComponents` gives one fallback image loader (Coil's `SingletonImageLoader` is in the `coil` artifact, which the project doesn't take). `components` got a `skikoMain` source set for what the JVM, iOS and the web share. Checked on 2026-11-12: `spotlessApply` and `detekt`; `components` compiles for the JVM, Android, wasm, the iOS simulator and its `skikoMain`, common and iOS metadata, `feature:chats:impl` for the JVM and Android, `catalog-app` with its tests; `components`' 23 and `feature:chats:impl`'s 4 JVM tests pass; the catalog's screenshots verify but `network-image`, whose golden predated the blurred minithumbnail of `20ebd82`: recorded again (its crossfade stays flaky); `ChatListItemReferenceTest` gives `dark/8-forum` 2.93 % of the ink, as before. The emoji check was widened after that (U+FE0F and keycaps; found on a second look, not on a device) and checked by `spotlessApply`, `detekt` and `components`' Android compilation. Not run: the apps, anything on a real device.
 
 **KTG-8** (`feature/KTG-8-native-app-language`): Android and iOS declare the app's languages, and a language chosen for the app in the system's settings is followed ([design/localization.md](design/localization.md)). The start is as before on every platform: bundled English or the stored language, then "Continue in …"; a tap downloads the pack. The `macos` pack's 25 languages are declared (`locales_config.xml`, a `.lproj` each).
 
@@ -38,14 +692,14 @@ Checked on 2026-11-10, on a second Mac and committed as `afb3131` ("wip fixes", 
 - Checked on 2026-11-11: `components` compiles for the JVM, Android, wasm and iOS (with both metadata tasks), `shared` for the JVM, Android, wasm and iOS metadata, `catalog-app` and `jvm-app`; the app builds with `xcodebuild`; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. All 60 catalog screenshots were recorded again (the bar is 4 lower in every page); `network-image` still differs from run to run. On the simulator: the picker (above) and the bar beside UIKit's. Not run: Android and the web as apps, the desktop catalog with the new bar, iOS below 26, a device.
 - After that, the same night, the picker's list, `ListItem`'s touch look and `ScrollThumb` changed, and only `components` and `catalog-app` were compiled, for the JVM; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. Not compiled: Android, iOS and wasm, `shared` and the apps. Not run again: the iOS picker on the simulator. The Material picker and the scroller's motion were seen only in a JVM render with a faked platform. The catalog's screenshots of the scroller's page are stale: record them again (`:catalog-app:recordRoborazziJvm`).
 
-Next task number after it: **KTG-9**.
+Next task number after it: **KTG-10**.
 
 **Committed on 2026-11-10 after `afb3131`, not pushed: the design system split, `appkit` and JDK 25** ([design/designsystem.md](design/designsystem.md#modules)):
 - `core:designsystem` is `:theme` (every token, media queries, styles, transitions, previews, `KotogramWindow`), `:components`, `:icons` and `:appkit`, as AnilibriaRefresh's design system. Packages didn't move. `KotogramTheme` no longer installs the platform components: `ProvidePlatformComponents` does, at `App`'s root and the catalog's. `PlatformInfo` is public under `@InternalDesignSystemApi`.
 - `:appkit` holds AppKit's controls in Kotlin/Native, called from the JVM over FFM through NucleusNativeAccess 0.8.0 ([AppKit](design/designsystem.md#appkit)); JNA is gone. The photo picker opens a sheet instead of a modal panel. 0.8.0 generates broken bridges for a top-level function with a `List` parameter or a `suspend` one: the menu and the panel are methods of `MacWindow`. Worth an issue upstream.
 - The catalog stays JVM-only in `catalog-app` (an iOS catalog, `catalog` and `ios-catalog`, was tried and removed on 2026-11-10).
 - JDK 25 in every module (`jvmToolchain(25)`, JBR 25 for the desktop apps), `--enable-native-access=ALL-UNNAMED` in both desktop apps and the run-desktop scripts. Android classes are Java 25 bytecode; D8 takes them.
-- Transitions are `afb3131`'s: on the desktop the screen underneath is clipped to the part the moving one leaves open and Nucleus clips native views with it; iOS keeps CMP's transitions, and `isSettledInFront` with its hiding is gone on iOS too (the developer's call, 2026-11-10), so iOS waits for a clip of its own (step 13). An earlier local clip on iOS was dropped: Compose iOS doesn't clip overlays (`clipsToBounds = !placedAsOverlay`, the same in 1.13.0-beta02), so the glass of the screen underneath lay over the moving one (iPhone Air simulator, 2026-11-10). The veil doesn't darken native views, and Compose dialogs on macOS lie under them: the developer will make dialogs native.
+- Transitions are `afb3131`'s: on the desktop the screen underneath is clipped to the part the moving one leaves open and Nucleus clips native views with it; iOS keeps CMP's transitions, and `isSettledInFront` with its hiding is gone on iOS too (the developer's call, 2026-11-10), so iOS waits for a clip of its own (step 15). An earlier local clip on iOS was dropped: Compose iOS doesn't clip overlays (`clipsToBounds = !placedAsOverlay`, the same in 1.13.0-beta02), so the glass of the screen underneath lay over the moving one (iPhone Air simulator, 2026-11-10). The veil doesn't darken native views, and Compose dialogs on macOS lie under them: the developer will make dialogs native.
 
 Checked on 2026-11-09: `shared` compiles for Android, the iOS simulator and the JVM, `web-app` for wasm, the debug APK assembles; 230 JVM tests pass, the catalog's screenshots match except `network-image`, which fails on some runs (Coil decodes on a background thread while the test's clock is frozen; a test `ImageLoader` on the test's dispatcher would make it deterministic). On the desktop, the catalog's AppKit controls draw and act through `:appkit`: glass buttons (a click starts the two-second loading), switches, checkboxes, glass icon buttons and spinners; filmed transitions show native controls sliding with their screen and the covered screen's cut at the edge of the one over it. **Not checked:** the `NSMenu` popup (one click on the country button showed no menu and logged nothing: look first), the photo picker's sheet, and iOS beyond the catalog's buttons and colours pages pushing and popping on the simulator (2026-11-10). detekt's 12 findings and spotless's violations (`core:account`, `core/resources/build.gradle.kts`) were there before the split.
 
@@ -68,7 +722,7 @@ Checked on 2026-11-09: `shared` compiles for Android, the iOS simulator and the 
   - Fonts: the system's SF Pro on Apple platforms, Inter (bundled) elsewhere.
 - **`KotogramIcons`** in `core:designsystem`: 51 line icons for sign-in, the chat list, chats, settings and profiles ([design/designsystem.md](design/designsystem.md#icons)). A detekt `ForbiddenImport/designSystem` keeps screens on the design system; feature screens moved from `MaterialTheme` to `KotogramTheme`.
 - **`Button`/`TextButton`** (`ButtonState`: enabled, disabled, loading), **`ListItem`** (M3's slots, macOS's insets, grouped positions) and **`RichText`** (TDLib's `FormattedText`, parsed in `core:resources`) in `core:designsystem`. The auth and chat screens use them; `CodeField` has a `supportingText` for its error.
-- **`ProminentButton`**: the main action of each auth screen. It is UIKit's prominent glass button on iOS 26 and later and the filled `Button` elsewhere ([design/designsystem.md](design/designsystem.md#components)). On iOS it has run only in the catalog on the iPhone Air simulator (iOS 27.2, 2026-11-10): it draws and slides with its screen; nobody has pressed it there. On macOS 26 it is AppKit's glass `NSButton` above the Compose surface (Nucleus's `NativeView` with our `placedAsOverlay`); in the catalog, real clicks press it, light it, click it and show its spinner.
+- **`GlassButton`**: the main action of each auth screen. It is UIKit's prominent glass button on iOS 26 and later and the filled `Button` elsewhere ([design/designsystem.md](design/designsystem.md#components)). On iOS it has run only in the catalog on the iPhone Air simulator (iOS 27.2, 2026-11-10): it draws and slides with its screen; nobody has pressed it there. On macOS 26 it is AppKit's glass `NSButton` above the Compose surface (Nucleus's `NativeView` with our `placedAsOverlay`); in the catalog, real clicks press it, light it, click it and show its spinner.
 - **Native overlays stay through transitions on macOS** ([design/designsystem.md](design/designsystem.md#native-overlays), 2026-11-10, `afb3131`):
   - Nucleus's `NativeView(placedAsOverlay = true)` now mounts the view in a clip view framed to its Compose ancestors' clip, reported after every frame's layout and committed with that frame.
   - The desktop's transitions clip the screen underneath to the part still seen, in their specs alone. A NavDisplay made to fill its place can't be clipped that way: the root's, inside a `Surface`, takes `wrapContentSize`.
@@ -112,19 +766,21 @@ Waiting on the developer: **D3, push.** Log in at my.telegram.org and check whet
 
 ## Next steps, in order
 
-1. Read and commit the working tree (above): the photo picker's Image I/O, `appkit`'s new shape, `OverlayView` and `IosNavTransitions`, `Checkbox` and `Switch`, the colour roles, the iOS option picker and `TopBar` with Haze. Then: let the chat list scroll under its bar (`rememberTopBarScrollBehavior`), measure AppKit's toolbar for the laptop bar, and look at the desktop catalog's bar.
-2. Look at the release build on the iPhone: the country picker (page sheet, glass search at the bottom, the A–Я index), `GlassIconButton`, `UISwitch` and `ProminentButton`'s glass. Then a PR for KTG-7.
-3. A small account menu in the chat list (add, switch, log out), so multi-account can be tried by hand.
-4. Try it with a real account, and get D3.
-5. Finish M1: avatars (`FileStore`, `FileDownloads`, Coil fetcher, §7 of [messaging-core.md](design/messaging-core.md)), folders, typing, scope mute settings. Its entities use the old names: `FileStore` and the like become `AccountUpdates` followers.
-6. M2: `ChatHistory` (design §6).
-7. Web: `index.html` has no favicon.
-8. Languages: a list in settings, and a message when a switch fails ([design/localization.md](design/localization.md), "Not done yet"). Measure the pack's load on a slow Android phone (`LanguageRepository` logs it).
-9. The other auth screens onto `TextField` and `CodeField`, with each `TextFieldState` in the ViewModel as on the phone screen.
-10. Nucleus's `placedAsOverlay`: open a GitHub discussion (their rule for features), then a PR to `nucleus-3.0` (Windows and Linux ignore the flag for now; the old `NativeView` signature is kept as a hidden overload). The clip and the transaction taken after the layout are part of it, or a second PR; the second changes the views under the surface too, which then move with their frame, not one later.
-11. The Nucleus work is pushed to the fork `github.com/xephosbot/Nucleus` (public, as every fork of a public repository is), branch `feature/native-view-overlay`, three commits over `nucleus-3.0@50f64808` (the transaction's order, the overlay, and the test that reproduces the first). A pull request to NucleusFramework/Nucleus opens from there. `xephosbot/Nucleus-private` is an earlier private copy of the same branch that GitHub doesn't count as a fork: it can be deleted.
-12. Look at the transitions by eye on macOS. On the display's frames the native controls and Compose's picture move together; what is left to see is the veil, which dims the screen underneath but not its controls.
-13. iOS overlays: the clip is in the working tree (above). Left: the back swipe, a press on a glass button and a real device, and a report to Compose Multiplatform (the rule is in [native overlays](design/designsystem.md#native-overlays)). Native popups on the desktop (`NativePopupLayers`), so a sheet or a menu drawn in the scene isn't under the controls.
+1. The online status and the network type ([research/online-status.md](research/online-status.md)): `online` true while the app is in front, for the account on display, and `setNetworkType` on every change of the network. Then check on the phone that the list is fresh right after the background.
+2. Spoiler dust on the phone (release build): a resting list with a spoiler in view, on 120 Hz. `top -H` for the threads, `dumpsys gfxinfo` for the frames and `debug.hwui.show_dirty_regions` for the frame's damage, against the emulator's numbers in [research/spoiler-dust-rendering.md](research/spoiler-dust-rendering.md). Then the same question on the iPhone: what a frame of the chat list costs with dust in view decides whether `CAEmitterLayer` is worth a resting layer of its own.
+3. Read and commit the working tree (above): the photo picker's Image I/O, `appkit`'s new shape, `OverlayView` and `IosNavTransitions`, `Checkbox` and `Switch`, the colour roles, the iOS option picker and `TopBar` with Haze. Then: let the chat list scroll under its bar (`rememberTopBarScrollBehavior`), measure AppKit's toolbar for the laptop bar, and look at the desktop catalog's bar.
+4. Look at the release build on the iPhone: the country picker (page sheet, glass search at the bottom, the A–Я index), `GlassIconButton`, `UISwitch` and `GlassButton`'s glass. Then a PR for KTG-7.
+5. A small account menu in the chat list (add, switch, log out), so multi-account can be tried by hand.
+6. Try it with a real account, and get D3.
+7. Finish M1: avatars (`FileStore`, `FileDownloads`, Coil fetcher, §7 of [messaging-core.md](design/messaging-core.md)), folders, typing, scope mute settings. Its entities use the old names: `FileStore` and the like become `AccountUpdates` followers.
+8. M2: `ChatHistory` (design §6).
+9. Web: `index.html` has no favicon.
+10. Languages: a list in settings, and a message when a switch fails ([design/localization.md](design/localization.md), "Not done yet"). Measure the pack's load on a slow Android phone (`LanguageRepository` logs it).
+11. The other auth screens onto `TextField` and `CodeField`, with each `TextFieldState` in the ViewModel as on the phone screen.
+12. Nucleus's `placedAsOverlay`: open a GitHub discussion (their rule for features), then a PR to `nucleus-3.0` (Windows and Linux ignore the flag for now; the old `NativeView` signature is kept as a hidden overload). The clip and the transaction taken after the layout are part of it, or a second PR; the second changes the views under the surface too, which then move with their frame, not one later.
+13. The Nucleus work is pushed to the fork `github.com/xephosbot/Nucleus` (public, as every fork of a public repository is), branch `feature/native-view-overlay`, three commits over `nucleus-3.0@50f64808` (the transaction's order, the overlay, and the test that reproduces the first). A pull request to NucleusFramework/Nucleus opens from there. `xephosbot/Nucleus-private` is an earlier private copy of the same branch that GitHub doesn't count as a fork: it can be deleted.
+14. Look at the transitions by eye on macOS. On the display's frames the native controls and Compose's picture move together; what is left to see is the veil, which dims the screen underneath but not its controls.
+15. iOS overlays: the clip is in the working tree (above). Left: the back swipe, a press on a glass button and a real device, and a report to Compose Multiplatform (the rule is in [native overlays](design/designsystem.md#native-overlays)). Native popups on the desktop (`NativePopupLayers`), so a sheet or a menu drawn in the scene isn't under the controls.
 
 ## What is not done, or weak
 
@@ -139,4 +795,5 @@ Waiting on the developer: **D3, push.** Log in at my.telegram.org and check whet
 - Builds run with `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`: the developer's 16 GB Mac swaps with Android Studio and leftover daemons.
 - `docs/research/`, `docs/design/sessions.md`, `accounts.md` and `messaging-core.md` use older module and class names and are kept for the reasoning.
 - **Nucleus is the fork's `feature/native-view-overlay` over the release `3.0.0-dev-202611061347`** (2026-11-10, both Macs): branch `feature/native-view-overlay` of `github.com/xephosbot/Nucleus`, cut from `nucleus-3.0` at `50f64808`, with `placedAsOverlay`, the clip and a headful case (`./gradlew :decorated-window-tao:taoHeadfulTest -Dnucleus.tao.headful.filter=#920`). Only `decorated-window-tao` is built locally; every other module comes from Maven Central. The release is that commit's code (only an example's build file differs), so no Rust is needed: the native libraries come from its jars (the second Mac, `~/StudioProjects/Nucleus`, remote `xephosbot`) or from CI artifact `natives-macos` of `50f64808` (the first Mac, `~/AndroidStudioProjects/Nucleus`, remote `fork`), under `src/main/resources/nucleus/native/`. `clang` rebuilds `libnucleus_tao_macos_native_view.dylib` for arm64 and x86_64 with `build.sh`'s flags, `~/Library/Caches/nucleus/native` is cleared, and `CI=true GITHUB_REF=refs/tags/v3.0.0-dev-202611061347 ./gradlew :decorated-window-tao:publishToMavenLocal --no-configuration-cache` puts that one module over the release's in `mavenLocal()`, with `sdk.dir` in the clone's `local.properties`. The first Mac's own uncommitted `placedAsOverlay` is gone (2026-11-10).
-- **`tdlib-kmp` is `1.8.69-1.0.0-alpha02` from Maven Central again** since `afb3131` (the second Mac has no alpha03). **`1.8.69-1.0.0-alpha03` is a local build that isn't published** (2026-11-07), still in the first Mac's `mavenLocal()`: branch `bugfix/td-receiver` of the local clone, cut from the tag `v1.8.69-1.0.0-alpha02` and not committed yet, `./gradlew publishToMavenLocal` there. `settings.gradle.kts` reads `io.github.xephosbot` from `mavenLocal()` first, so a machine that wants it builds it the same way. Its API is alpha02's; inside, requests reach TDLib in the order `send` was called, an answer is decoded by its request and not in the receive loop, and `TdObject`'s serializer is built once (0.7 ms an event before). Once alpha03 is on Maven Central, drop `mavenLocal()`.
+- **`tdlib-kmp` is `1.8.69-1.0.0-alpha02` from Maven Central** in the repository since `afb3131`. **`1.8.69-1.0.0-alpha03` comes from Maven Central since 2026-11-13 (the top of this file).** On the second Mac (2026-11-12) it is branch `bugfix/td-receiver` of `~/StudioProjects/tdlib-kmp`, cut from the tag `v1.8.69-1.0.0-alpha02`, six local commits (not pushed), `./gradlew publishToMavenLocal` there; `gradle/libs.versions.toml` points at it in the working tree only. The first Mac's alpha03 of 2026-11-07 was replaced on 2026-11-12 by a build of this branch with two more local commits (the top of this file). Its API is alpha02's. Inside: `TdObject`'s serializer is built once (the serialization plugin caches none for a sealed interface, so every event built a `SealedClassSerializer` over 2280 classes, 1.5 ms on the JVM, in a 54659-unit method ART refuses to compile); requests are sent under the lock that hands out their `@extra`, so they reach TDLib in the order they were made; `@extra` and `@client_id` are read off the event's end, where TDLib's `ClientJson` appends them (the whole object otherwise), and the event is decoded from the string, half the time of a `JsonElement` tree; an answer is decoded by its request on `Dispatchers.Default`; `receive` takes a queued event on the caller's thread (2 µs an event in a burst against 5 to 13 with a thread hop); each update class has a flow of its own, so `updatesOf<T>()` resumes only its collectors (40 idle `UpdateFile` collectors cost 0.3 s of CPU over 200000 updates against 4 s). Release builds on the API 29 emulator with the developer's account, the first 25 s after a cold start: alpha02 28.0 s of CPU (14 on `Dispatchers.Default`, 4 of GC) and the activity up in 1.9 to 2.1 s; alpha03 13.7 s (1.1 and 0.1) and 0.7 to 0.8 s; alpha03 with TDLib's log at 2 instead of the default 4, 7.7 s and 0.4 s.
+- **Performance pass (2026-11-12):** TDLib's log is at level 2 by default (`tdlib.log.verbosity` in `core/account/build.gradle.kts`; 4 for debugging in `local.properties`): at 4 it sent 26 to 28 thousand lines to logcat in the first 25 s and took 6 of alpha03's 13.7 s of CPU (TDLib's own threads 3.6 to 4.2 s against 0.07). The chat list no longer waits for custom emoji and forum topics before it shows the next rows: `ChatListViewModel` fetches them from a conflated channel of the latest rows, and the rows flow is conflated after `flowOn`, so a backlog of stale lists is skipped. `MemoizingRowMapper` hands back the same list when no row changed, and a row's inputs are compared without temporary lists. A row's date no longer builds four ICU formatters of its own: `rememberDateFormats` shares one `DateFormats` a language, region and clock. The dust is cheaper and isolated ([design/designsystem.md](design/designsystem.md#components)), but in Compose a spoiler in view keeps the list drawing at the screen's rate, and each frame redraws the whole window: on the developer's phone (SM-G990E, Android 16, 120 Hz) 1.7 ms on the UI thread, 3.6 on the RenderThread and about 5.7 of GPU a frame; with no spoiler in view the list draws nothing. That pass's answer, `SurfaceControl` layers drawn by a GL thread, was replaced the same night (the top of this file): the dust now stays in Compose and a frame of it draws only its own rect. Release builds on that phone, the first 25 s after a cold start: alpha02 with log 4 and the old dust 49.9 s of CPU (24 to 27 on `Dispatchers.Default`, 4.3 of GC), the screen up in 2.0 to 2.6 s; this pass 25.6 s (1.3 and 0.3) and 0.4 to 0.6 s. A few seconds after a start with spoilers in view the old build drew about 60 frames a second, 26 to 40 % of them janky, the new one 127 with under 1 %; scrolling, 3.4 against 0.7 % janky. The old build showed the interface in Ukrainian with `ru-RU` set for the system and the app, the new one in Russian; not looked into. LeakCanary 2.14 is in the debug build: on the API 29 emulator without an account (sign-in, the country sheet, recreation by font scale, background, back) it found no leak, nor in the chat list with an account. Found, not fixed: on the phone number screen the hint "phone number" draws over "+998" (API 29 emulator); `DefaultFileRepository` subscribes to `UpdateFile` once per download (with alpha03 they wake only for `UpdateFile`; routing by file id would leave one).

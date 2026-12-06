@@ -27,16 +27,22 @@ import platform.UIKit.UITextFieldViewMode
 import platform.UIKit.UIView
 import platform.UIKit.UIVisualEffectView
 import platform.UIKit.labelColor
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 internal class GlassSearchView(
     private val onTextChange: (String) -> Unit,
 ) {
+    var onCancel: (() -> Unit)? = null
+
+    // Workaround: Kotlin's collector can't free a cycle that passes through UIKit's objects, so UIKit's actions reach this view through a weak reference.
+    private val weak = WeakReference(this)
     private val field = UISearchTextField()
     private val capsule = UIVisualEffectView(effect = capsuleEffect())
     private val cancel = UIButton.buttonWithConfiguration(
         configuration = cancelConfiguration(UIColor.labelColor),
-        primaryAction = UIAction.actionWithHandler { cancel() },
+        primaryAction = weak.action { cancel() },
     )
     val root = UIVisualEffectView(effect = UIGlassContainerEffect().apply { spacing = SPACING })
     private val capsuleToEdge = capsule.trailingAnchor.constraintEqualToAnchor(root.contentView.trailingAnchor)
@@ -58,7 +64,7 @@ internal class GlassSearchView(
         root.contentView.addSubview(cancel)
         val content = root.contentView
         NSLayoutConstraint.activateConstraints(
-            listOf(
+            [
                 capsule.leadingAnchor.constraintEqualToAnchor(content.leadingAnchor),
                 capsule.topAnchor.constraintEqualToAnchor(content.topAnchor),
                 capsule.bottomAnchor.constraintEqualToAnchor(content.bottomAnchor),
@@ -71,14 +77,14 @@ internal class GlassSearchView(
                 field.trailingAnchor.constraintEqualToAnchor(capsule.contentView.trailingAnchor, constant = -INSET),
                 field.topAnchor.constraintEqualToAnchor(capsule.contentView.topAnchor),
                 field.bottomAnchor.constraintEqualToAnchor(capsule.contentView.bottomAnchor),
-            ),
+            ],
         )
         field.addAction(
-            UIAction.actionWithHandler { onTextChange(field.text.orEmpty()) },
+            weak.action { onTextChange(field.text.orEmpty()) },
             forControlEvents = UIControlEventEditingChanged,
         )
         field.addAction(
-            UIAction.actionWithHandler { setActive(true) },
+            weak.action { setActive(true) },
             forControlEvents = UIControlEventEditingDidBegin,
         )
         // Hack: an action for this event is what makes the return key put the keyboard away.
@@ -108,13 +114,22 @@ internal class GlassSearchView(
             ),
         )
         cancel.configuration = cancelConfiguration(textColor)
-        if (text.isNotEmpty()) setActive(true)
+        if (onCancel != null || text.isNotEmpty()) setActive(true)
+    }
+
+    fun setFocused(focused: Boolean) {
+        if (focused) field.becomeFirstResponder() else field.resignFirstResponder()
     }
 
     private fun cancel() {
+        field.resignFirstResponder()
+        val owner = onCancel
+        if (owner != null) {
+            owner()
+            return
+        }
         field.text = ""
         onTextChange("")
-        field.resignFirstResponder()
         setActive(false)
     }
 
@@ -139,6 +154,10 @@ internal class GlassSearchView(
         )
     }
 }
+
+@OptIn(ExperimentalNativeApi::class)
+private fun WeakReference<GlassSearchView>.action(handler: GlassSearchView.() -> Unit): UIAction =
+    UIAction.actionWithHandler { get()?.handler() }
 
 private fun capsuleEffect(): UIGlassEffect =
     UIGlassEffect.effectWithStyle(UIGlassEffectStyle.UIGlassEffectStyleRegular).apply { interactive = true }

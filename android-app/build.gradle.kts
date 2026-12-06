@@ -15,7 +15,9 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.xbot.kotogram"
     compileSdk {
-        version = release(libs.versions.android.compilesdk.get().toInt())
+        version = release(libs.versions.android.compilesdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+        }
     }
 
     defaultConfig {
@@ -47,9 +49,7 @@ android {
             isDebuggable = true
         }
         release {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("debug")
             optimization {
                 enable = true
             }
@@ -78,7 +78,9 @@ dependencies {
     coreLibraryDesugaring(libs.android.desugar.jdk.libs)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.android)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.leakcanary.android)
 }

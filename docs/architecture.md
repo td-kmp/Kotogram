@@ -13,6 +13,12 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 
 ## 0. Decisions (TL;DR)
 
+> **2026-12-05: `core:telegram` replaces `core:account` and, area by area, every feature's `domain` and `data`**
+> ([design/telegram-core.md](design/telegram-core.md), which lists the stages done; each has its research in
+> [research/core-telegram](research/core-telegram)). Where this file still names
+> `core:account`, `AccountManager` or `AccountUpdates`, read `core:telegram`, `SharedAccountContext` and
+> `ManagedOperation`; the sections are rewritten as their areas move.
+
 1. **A feature has four modules**: `api` (navigation keys and `navigateTo…` extensions), `domain` (its repository
    interfaces and types), `data` and `impl` (screens, ViewModels, navigation). A feature owns its entity. Another feature
    may use its `api` and `domain`, never its `data` or `impl`.
@@ -46,14 +52,17 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 :shared                      ASSEMBLY POINT: initKoin, root App composable with the account scopes, iOS framework
 ios-app/                     Xcode project, thin Swift host (not a Gradle module)
 
-:core:account                AccountManager, AccountSession, extension points for features, platform storage, web worker; no UI
+:core:telegram:api           what features see: repositories' interfaces, AccountScope, UnauthorizedAccountScope, TelegramError
+:core:telegram:impl          the only module with TdClient: account records, TDLib instances, SharedAccountContext, managed operations, platform storage, web worker; no UI
 :core:navigation:api         NavKey, Navigator, LocalNavigator, navigation helpers
 :core:navigation:impl        rememberNavigator, NavigationState, deep links
 :core:designsystem:theme     KotogramTheme and every token, media queries, styles, transitions, previews, desktop window
 :core:designsystem:components components used by 2+ features, their native variants, ProvidePlatformComponents
 :core:designsystem:icons     KotogramIcons
 :core:designsystem:appkit    AppKit's controls in Kotlin/Native for the JVM on macOS (FFM, NucleusNativeAccess)
+:core:platform:{macos,windows,linux} each OS's system APIs without UI in Kotlin/Native for the JVM (FFM, NucleusNativeAccess, one native target a module): the network
 :core:resources              every string, StringResource, the Localization port, markup and plurals, localising extensions of TDLib's classes
+:core:media                  the image pipeline after iOS's PhotoResources: Coil over core:telegram:api's files, each account's ImageLoader
 
 :feature:<name>:api
 :feature:<name>:domain
@@ -69,10 +78,12 @@ Its source sets split on where TDLib runs: `nonWebMain` (in the process) and `we
 
 | Module | May depend on | Must not contain |
 |---|---|---|
-| `core:account` | `tdlib-client`, Koin, DataStore | Compose, anything feature-specific |
+| `core:telegram:api` | `tdlib-client` (the DTOs), Arrow, coroutines, Koin | Compose, `io.xbot.tdlib.client.*` |
+| `core:telegram:impl` | `core:telegram:api`, `tdlib-client`, Koin, DataStore | Compose, anything feature-specific |
+| `core:media` | `core:telegram:api`, Coil's core, Koin, Okio | Compose, `io.xbot.tdlib.client.*` |
 | `feature:x:api` | `core:navigation:api`, serialization | screens, ViewModels, logic |
 | `feature:x:domain` | `tdlib-client` (the DTOs), other features' `domain`, coroutines, Arrow | `core:account`, Compose, `io.xbot.tdlib.client.*` |
-| `feature:x:data` | its `domain`, `core:account`, Koin | Compose, ViewModels |
+| `feature:x:data` | its `domain`, `core:account`, Koin, `core:platform:*` in its platform source sets | Compose, ViewModels |
 | `feature:x:impl` | its `api` and `domain`, other features' `api` and `domain`, `core:designsystem:components` and `:icons`, `core:resources`, `core:navigation:api`, `core:account` for `AccountScope` and `AppCoroutineScope` in `di` | any `data`, other `impl`, `io.xbot.tdlib.client.*` |
 | other `core:*` | other `core:*`, no cycles | anything feature-specific |
 | `shared` | everything | business logic |
@@ -263,7 +274,7 @@ component/                            # optional: composables shared by 2+ scree
 `:shared` follows the same layout for its own screen: `navigation/SplashRoute.kt`, `screen/splash/SplashScreen.kt`;
 `root/` holds the account host.
 
-- **TDLib work stays where `TdClient` is visible**: `core:account` runs the accounts and owns no subsystem; a feature's `data` owns its entity, an app-wide one too (`feature:language`). What every instance needs reaches it through `TdlibOptions` or an `AccountUpdates` follower, as the language pack's options and updates do. Files are `feature:media`'s: its `data` holds each account's Coil `ImageLoader` in the account's scope, whose fetcher takes TDLib's `File` (downloading it, then reading it by path, or through `readFilePart` on the web, whose worker owns the files), and `shared` puts the shown account's loader into `core:designsystem:components`' `LocalImageLoader`, which `NetworkImage` reads. As Telegram X: one memory cache for the app with keys prefixed by account (`ImageCache`), which an account's scope clears of its own on close (`clearForAccount`) rather than calling `shutdown()`, which would clear all of it; Coil holds a loader's system callbacks weakly, so a dropped loader is collected. A download started for a view stops when its last view leaves (`ImageLoader`'s `CancelDownloadFile`), at Telegram X's image priority 15. Downloads the user asks for, with progress, will be explicit ones a view never stops, as Unigram's `_explicitDownloads`. A UI module reads such a part through the feature's `domain` or a port in `core:*` (`LocalizationSource`), never through an adapter in `shared`.
+- **TDLib work stays where `TdClient` is visible**: `core:account` runs the accounts and owns no subsystem; a feature's `data` owns its entity, an app-wide one too (`feature:language`). What every instance needs reaches it through `TdlibOptions` or an `AccountUpdates` follower, as the language pack's options and updates do. Files are `core:telegram`'s (`FileRepository`, `DownloadsRepository`, [research/core-telegram/06-files.md](research/core-telegram/06-files.md)), and the image pipeline is `core:media`'s, outside it as iOS's `PhotoResources` is outside TelegramCore: each account's Coil `ImageLoader` in the account's scope, whose fetcher takes TDLib's `File` (downloading it through `FileRepository`, then reading it by path, or through `readFilePart` on the web, whose worker owns the files), and `shared` puts the shown account's loader into `core:designsystem:components`' `LocalImageLoader`, which `NetworkImage` reads. As Telegram X: one memory cache for the app with keys prefixed by account (`ImageCache`), which an account's scope clears of its own on close (`clearForAccount`) rather than calling `shutdown()`, which would clear all of it; Coil holds a loader's system callbacks weakly, so a dropped loader is collected. A download started for a view is TDLib's synchronous `downloadFile` and stops when its last view leaves (`CancelDownloadFile`), at Telegram X's image priority 15. Downloads the user asks for go through TDLib's download manager (`DownloadsRepository`), which no view stops. A UI module reads such a part through the feature's `domain` or a port in `core:*` (`LocalizationSource`), never through an adapter in `shared`.
 - Strings live only in `core:resources`, as in AnilibriaRefresh. State carries text as its `StringResource`; a feature's own types (`AuthError`) get theirs in the feature's `impl` `extensions`, since `core` sees no feature.
 - No `ui/`, `util/` or `utils/` folders. Helpers live next to the screen that uses them.
 - Platform code (`expect`/`actual`) mirrors the same package path in `androidMain`/`iosMain`/`jvmMain`.

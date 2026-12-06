@@ -1,12 +1,14 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.then
 
 @Composable
 fun GlassIconButton(
@@ -15,11 +17,11 @@ fun GlassIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    prominent: Boolean = false,
     style: IconButtonStyle = IconButtonStyle,
 ) {
-    val buttonStyle = rememberStyle(::IconButtonStyleScope, IconButtonStyle.Adaptive then style)
     with(LocalGlassIconButtonOverride.current) {
-        GlassIconButtonOverrideScope(icon, contentDescription, onClick, modifier, enabled, buttonStyle)
+        GlassIconButtonOverrideScope(icon, contentDescription, onClick, modifier, enabled, prominent, style)
             .GlassIconButton()
     }
 }
@@ -35,17 +37,21 @@ internal class GlassIconButtonOverrideScope(
     val onClick: () -> Unit,
     val modifier: Modifier,
     val enabled: Boolean,
-    val style: IconButtonStyleScope,
-) {
-    val iconColor: Color get() = if (enabled) style.contentColor else style.disabledContentColor
-}
+    val prominent: Boolean,
+    val style: IconButtonStyle,
+)
 
 internal object DefaultGlassIconButtonOverride : GlassIconButtonOverride {
     @Composable
     override fun GlassIconButtonOverrideScope.GlassIconButton() {
-        context(style) {
-            StyledIconButton(icon, contentDescription, onClick, enabled, modifier)
-        }
+        StyledIconButton(
+            icon,
+            contentDescription,
+            onClick,
+            enabled,
+            if (prominent) style then ProminentIconButtonStyle else style,
+            modifier,
+        )
     }
 }
 

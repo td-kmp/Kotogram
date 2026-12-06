@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +17,9 @@ import androidx.compose.ui.draw.clip
 import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
+import com.xbot.kotogram.core.designsystem.component.Icon
 import com.xbot.kotogram.core.designsystem.component.SecureTextField
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 
 internal val SecureTextFieldPage = CatalogPage(
@@ -28,7 +28,7 @@ internal val SecureTextFieldPage = CatalogPage(
     name = "SecureTextField",
     description = "The password field of Telegram for macOS's sign-in (Auth_PasswordEntry): the same field over " +
         "BasicSecureTextField, with a button that shows the password.",
-    examples = listOf(
+    examples = [
         CatalogExample("Hidden") { PasswordField(revealed = false) },
         CatalogExample("Shown") { PasswordField(revealed = true) },
         CatalogExample("Empty") {
@@ -43,7 +43,7 @@ internal val SecureTextFieldPage = CatalogPage(
                 textObfuscationMode = TextObfuscationMode.Hidden,
             )
         },
-    ),
+    ],
 )
 
 @Composable

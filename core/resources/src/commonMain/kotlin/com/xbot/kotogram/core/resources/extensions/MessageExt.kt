@@ -1,0 +1,555 @@
+@file:Suppress("TooManyFunctions")
+
+package com.xbot.kotogram.core.resources.extensions
+
+import com.xbot.kotogram.core.resources.DateArgument
+import com.xbot.kotogram.core.resources.MessageDescription
+import com.xbot.kotogram.core.resources.MessageTextContext
+import com.xbot.kotogram.core.resources.NameList
+import com.xbot.kotogram.core.resources.Res
+import com.xbot.kotogram.core.resources.StringResource
+import com.xbot.kotogram.core.resources.chat_list_contact
+import com.xbot.kotogram.core.resources.chat_list_gif
+import com.xbot.kotogram.core.resources.chat_list_instantvideo
+import com.xbot.kotogram.core.resources.chat_list_map
+import com.xbot.kotogram.core.resources.chat_list_photo1
+import com.xbot.kotogram.core.resources.chat_list_service_paymentsent
+import com.xbot.kotogram.core.resources.chat_list_sticker
+import com.xbot.kotogram.core.resources.chat_list_video
+import com.xbot.kotogram.core.resources.chat_list_video1
+import com.xbot.kotogram.core.resources.chat_list_voice
+import com.xbot.kotogram.core.resources.chat_livelocation
+import com.xbot.kotogram.core.resources.chat_service_botwriteallowed
+import com.xbot.kotogram.core.resources.chat_service_channel_disabledtimer
+import com.xbot.kotogram.core.resources.chat_service_channel_removedphoto
+import com.xbot.kotogram.core.resources.chat_service_channel_settimer
+import com.xbot.kotogram.core.resources.chat_service_channel_updatedphoto
+import com.xbot.kotogram.core.resources.chat_service_channel_updatedtitle
+import com.xbot.kotogram.core.resources.chat_service_disabledtheme
+import com.xbot.kotogram.core.resources.chat_service_disabledtheme_you
+import com.xbot.kotogram.core.resources.chat_service_group_addedmembers1
+import com.xbot.kotogram.core.resources.chat_service_group_addedself
+import com.xbot.kotogram.core.resources.chat_service_group_created1
+import com.xbot.kotogram.core.resources.chat_service_group_disabledtimer
+import com.xbot.kotogram.core.resources.chat_service_group_joinedbylink
+import com.xbot.kotogram.core.resources.chat_service_group_migratedtosupergroup
+import com.xbot.kotogram.core.resources.chat_service_group_removedmembers1
+import com.xbot.kotogram.core.resources.chat_service_group_removedphoto
+import com.xbot.kotogram.core.resources.chat_service_group_removedself
+import com.xbot.kotogram.core.resources.chat_service_group_settimer
+import com.xbot.kotogram.core.resources.chat_service_group_tookscreenshot
+import com.xbot.kotogram.core.resources.chat_service_group_topiccreated
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_hided
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_paused
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_resumed
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_title
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_unhided
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_you_hided
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_you_paused
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_you_resumed
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_you_title
+import com.xbot.kotogram.core.resources.chat_service_group_topicedited_you_unhided
+import com.xbot.kotogram.core.resources.chat_service_group_updatedphoto
+import com.xbot.kotogram.core.resources.chat_service_group_updatedpinnedmessage1
+import com.xbot.kotogram.core.resources.chat_service_group_updatedtitle1
+import com.xbot.kotogram.core.resources.chat_service_incominggroupcall
+import com.xbot.kotogram.core.resources.chat_service_missedgroupcall
+import com.xbot.kotogram.core.resources.chat_service_outgoinggroupcall
+import com.xbot.kotogram.core.resources.chat_service_peerjoinedtelegram
+import com.xbot.kotogram.core.resources.chat_service_secretchat_disabledtimer1
+import com.xbot.kotogram.core.resources.chat_service_secretchat_disabledtimer_self1
+import com.xbot.kotogram.core.resources.chat_service_secretchat_settimer1
+import com.xbot.kotogram.core.resources.chat_service_secretchat_settimer_self1
+import com.xbot.kotogram.core.resources.chat_service_stargift_from
+import com.xbot.kotogram.core.resources.chat_service_storymentioned
+import com.xbot.kotogram.core.resources.chat_service_storymentioned_you
+import com.xbot.kotogram.core.resources.chat_service_suggestedphoto
+import com.xbot.kotogram.core.resources.chat_service_updatetheme
+import com.xbot.kotogram.core.resources.chat_service_updatetheme_you
+import com.xbot.kotogram.core.resources.chat_service_voicechatfinished
+import com.xbot.kotogram.core.resources.chat_service_voicechatfinishedyou
+import com.xbot.kotogram.core.resources.chatlist_giveaway
+import com.xbot.kotogram.core.resources.chatlist_service_call_cancelled
+import com.xbot.kotogram.core.resources.chatlist_service_call_incoming
+import com.xbot.kotogram.core.resources.chatlist_service_call_missed
+import com.xbot.kotogram.core.resources.chatlist_service_call_outgoing
+import com.xbot.kotogram.core.resources.chatlist_service_destructingphoto
+import com.xbot.kotogram.core.resources.chatlist_service_destructingvideo
+import com.xbot.kotogram.core.resources.chatlist_service_videocall_cancelled
+import com.xbot.kotogram.core.resources.chatlist_service_videocall_incoming
+import com.xbot.kotogram.core.resources.chatlist_service_videocall_missed
+import com.xbot.kotogram.core.resources.chatlist_service_videocall_outgoing
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatfinished_channel
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatinvitation
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatinvitationbyyou
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatinvitationforyou
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatscheduled
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatscheduled_channel
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatscheduledyou
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatstarted
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatstarted_channel
+import com.xbot.kotogram.core.resources.chatlist_service_voicechatstartedyou
+import com.xbot.kotogram.core.resources.chatlist_story
+import com.xbot.kotogram.core.resources.chatlist_unsupportedmessage
+import com.xbot.kotogram.core.resources.chatlist_you
+import com.xbot.kotogram.core.resources.chatservice_channelcreated
+import com.xbot.kotogram.core.resources.inputattach_audio
+import com.xbot.kotogram.core.resources.inputattach_popover_file
+import com.xbot.kotogram.core.resources.newpoll_attachsticker
+import com.xbot.kotogram.core.resources.peerinfo_action_message
+import com.xbot.kotogram.core.resources.timer_days
+import com.xbot.kotogram.core.resources.timer_hours
+import com.xbot.kotogram.core.resources.timer_minutes
+import com.xbot.kotogram.core.resources.timer_months
+import com.xbot.kotogram.core.resources.timer_seconds
+import io.xbot.tdlib.api.CallDiscardReasonDeclined
+import io.xbot.tdlib.api.CallDiscardReasonMissed
+import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageAnimatedEmoji
+import io.xbot.tdlib.api.MessageAnimation
+import io.xbot.tdlib.api.MessageAudio
+import io.xbot.tdlib.api.MessageBasicGroupChatCreate
+import io.xbot.tdlib.api.MessageBotWriteAccessAllowed
+import io.xbot.tdlib.api.MessageCall
+import io.xbot.tdlib.api.MessageChatAddMembers
+import io.xbot.tdlib.api.MessageChatChangePhoto
+import io.xbot.tdlib.api.MessageChatChangeTitle
+import io.xbot.tdlib.api.MessageChatDeleteMember
+import io.xbot.tdlib.api.MessageChatDeletePhoto
+import io.xbot.tdlib.api.MessageChatJoinByLink
+import io.xbot.tdlib.api.MessageChatJoinByRequest
+import io.xbot.tdlib.api.MessageChatSetMessageAutoDeleteTime
+import io.xbot.tdlib.api.MessageChatSetTheme
+import io.xbot.tdlib.api.MessageChatUpgradeFrom
+import io.xbot.tdlib.api.MessageChatUpgradeTo
+import io.xbot.tdlib.api.MessageChecklist
+import io.xbot.tdlib.api.MessageContact
+import io.xbot.tdlib.api.MessageContactRegistered
+import io.xbot.tdlib.api.MessageContent
+import io.xbot.tdlib.api.MessageCustomServiceAction
+import io.xbot.tdlib.api.MessageDice
+import io.xbot.tdlib.api.MessageDocument
+import io.xbot.tdlib.api.MessageExpiredPhoto
+import io.xbot.tdlib.api.MessageExpiredVideo
+import io.xbot.tdlib.api.MessageExpiredVideoNote
+import io.xbot.tdlib.api.MessageExpiredVoiceNote
+import io.xbot.tdlib.api.MessageForumTopicCreated
+import io.xbot.tdlib.api.MessageForumTopicEdited
+import io.xbot.tdlib.api.MessageForumTopicIsClosedToggled
+import io.xbot.tdlib.api.MessageForumTopicIsHiddenToggled
+import io.xbot.tdlib.api.MessageGame
+import io.xbot.tdlib.api.MessageGift
+import io.xbot.tdlib.api.MessageGiftedPremium
+import io.xbot.tdlib.api.MessageGiftedStars
+import io.xbot.tdlib.api.MessageGiveaway
+import io.xbot.tdlib.api.MessageGiveawayCompleted
+import io.xbot.tdlib.api.MessageGiveawayCreated
+import io.xbot.tdlib.api.MessageGiveawayWinners
+import io.xbot.tdlib.api.MessageGroupCall
+import io.xbot.tdlib.api.MessageInviteVideoChatParticipants
+import io.xbot.tdlib.api.MessageInvoice
+import io.xbot.tdlib.api.MessageLiveLocation
+import io.xbot.tdlib.api.MessageLocation
+import io.xbot.tdlib.api.MessagePaidMedia
+import io.xbot.tdlib.api.MessagePaymentSuccessful
+import io.xbot.tdlib.api.MessagePhoto
+import io.xbot.tdlib.api.MessagePinMessage
+import io.xbot.tdlib.api.MessagePoll
+import io.xbot.tdlib.api.MessagePremiumGiftCode
+import io.xbot.tdlib.api.MessageScreenshotTaken
+import io.xbot.tdlib.api.MessageSenderUser
+import io.xbot.tdlib.api.MessageSticker
+import io.xbot.tdlib.api.MessageStory
+import io.xbot.tdlib.api.MessageSuggestProfilePhoto
+import io.xbot.tdlib.api.MessageSupergroupChatCreate
+import io.xbot.tdlib.api.MessageText
+import io.xbot.tdlib.api.MessageUnsupported
+import io.xbot.tdlib.api.MessageUpgradedGift
+import io.xbot.tdlib.api.MessageVenue
+import io.xbot.tdlib.api.MessageVideo
+import io.xbot.tdlib.api.MessageVideoChatEnded
+import io.xbot.tdlib.api.MessageVideoChatScheduled
+import io.xbot.tdlib.api.MessageVideoChatStarted
+import io.xbot.tdlib.api.MessageVideoNote
+import io.xbot.tdlib.api.MessageVoiceNote
+import io.xbot.tdlib.api.PaidMediaPreview
+import io.xbot.tdlib.api.PaidMediaVideo
+
+fun Message.contentText(hidesCode: Boolean): MessageDescription = content.text(this, hidesCode)
+
+fun Message.serviceText(context: MessageTextContext): StringResource? = content.serviceText(context, this)
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+private fun MessageContent.text(
+    message: Message,
+    hidesCode: Boolean,
+): MessageDescription {
+    val caption = when (this) {
+        is MessagePhoto -> caption
+        is MessageVideo -> caption
+        is MessageAnimation -> caption
+        is MessageVoiceNote -> caption
+        is MessageAudio -> caption
+        is MessageDocument -> caption
+        is MessagePaidMedia -> caption
+        else -> null
+    }
+    if (caption != null && caption.text.isNotEmpty()) return MessageDescription.Formatted(caption)
+    return when (this) {
+        is MessageText -> MessageDescription.Formatted(text, hiddenCode = hidesCode)
+
+        is MessagePhoto -> MessageDescription.Resource(StringResource.Plural(Res.plurals.chat_list_photo1, 1, 1))
+
+        is MessageVideo -> MessageDescription.Resource(StringResource.Text(Res.string.chat_list_video))
+
+        is MessageAnimation -> MessageDescription.Resource(StringResource.Text(Res.string.chat_list_gif))
+
+        is MessageVoiceNote -> MessageDescription.Resource(StringResource.Text(Res.string.chat_list_voice))
+
+        is MessageVideoNote -> MessageDescription.Resource(StringResource.Text(Res.string.chat_list_instantvideo))
+
+        is MessageAudio -> when {
+            audio.title.isNotEmpty() && audio.performer.isNotEmpty() ->
+                MessageDescription.Plain("${audio.title} — ${audio.performer}")
+
+            audio.title.isNotEmpty() -> MessageDescription.Plain(audio.title)
+
+            audio.performer.isNotEmpty() -> MessageDescription.Plain(audio.performer)
+
+            audio.fileName.isNotEmpty() -> MessageDescription.Plain(audio.fileName)
+
+            else -> MessageDescription.Resource(StringResource.Text(Res.string.inputattach_audio))
+        }
+
+        is MessageDocument -> if (document.fileName.isNotEmpty()) {
+            MessageDescription.Plain(document.fileName)
+        } else {
+            MessageDescription.Resource(StringResource.Text(Res.string.inputattach_popover_file))
+        }
+
+        is MessageSticker -> if (sticker.emoji.isNotEmpty()) {
+            MessageDescription.Resource(StringResource.Text(Res.string.chat_list_sticker, sticker.emoji))
+        } else {
+            MessageDescription.Resource(StringResource.Text(Res.string.newpoll_attachsticker))
+        }
+
+        is MessagePaidMedia -> {
+            val videos = media.count { it is PaidMediaVideo || (it is PaidMediaPreview && it.duration > 0) }
+            if (videos == media.size && videos > 0) {
+                MessageDescription.Resource(StringResource.Plural(Res.plurals.chat_list_video1, videos, videos))
+            } else {
+                MessageDescription.Resource(
+                    StringResource.Plural(Res.plurals.chat_list_photo1, media.size.coerceAtLeast(1), media.size),
+                )
+            }
+        }
+
+        is MessageLocation, is MessageVenue -> MessageDescription.Resource(
+            StringResource.Text(Res.string.chat_list_map),
+        )
+
+        is MessageLiveLocation -> MessageDescription.Resource(StringResource.Text(Res.string.chat_livelocation))
+
+        is MessageContact -> MessageDescription.Resource(StringResource.Text(Res.string.chat_list_contact))
+
+        is MessageAnimatedEmoji -> MessageDescription.Plain(emoji)
+
+        is MessageDice -> MessageDescription.Plain(emoji)
+
+        is MessageGame -> MessageDescription.Plain(game.title)
+
+        is MessagePoll -> MessageDescription.Formatted(poll.question)
+
+        is MessageChecklist -> MessageDescription.Formatted(list.title)
+
+        is MessageInvoice -> MessageDescription.Plain(productInfo.title)
+
+        is MessageStory -> MessageDescription.Resource(StringResource.Text(Res.string.chatlist_story))
+
+        is MessageGiveaway, is MessageGiveawayCreated, is MessageGiveawayCompleted, is MessageGiveawayWinners ->
+            MessageDescription.Resource(StringResource.Text(Res.string.chatlist_giveaway))
+
+        is MessageExpiredPhoto, is MessageExpiredVoiceNote ->
+            MessageDescription.Resource(StringResource.Text(Res.string.chatlist_service_destructingphoto))
+
+        is MessageExpiredVideo, is MessageExpiredVideoNote ->
+            MessageDescription.Resource(StringResource.Text(Res.string.chatlist_service_destructingvideo))
+
+        is MessageCall -> MessageDescription.Resource(callText(message.isOutgoing))
+
+        is MessageUnsupported -> MessageDescription.Resource(
+            StringResource.Text(Res.string.chatlist_unsupportedmessage),
+        )
+
+        else -> MessageDescription.Resource(StringResource.Text(Res.string.peerinfo_action_message))
+    }
+}
+
+private fun MessageCall.callText(outgoing: Boolean): StringResource {
+    val missed = discardReason is CallDiscardReasonMissed || discardReason is CallDiscardReasonDeclined || duration == 0
+    val finished = when {
+        isVideo && outgoing -> Res.string.chatlist_service_videocall_outgoing
+        isVideo -> Res.string.chatlist_service_videocall_incoming
+        outgoing -> Res.string.chatlist_service_call_outgoing
+        else -> Res.string.chatlist_service_call_incoming
+    }
+    return when {
+        duration > 0 -> StringResource.Text(finished, duration.callDuration())
+        missed && !outgoing && isVideo -> StringResource.Text(Res.string.chatlist_service_videocall_missed)
+        missed && !outgoing -> StringResource.Text(Res.string.chatlist_service_call_missed)
+        isVideo -> StringResource.Text(Res.string.chatlist_service_videocall_cancelled)
+        else -> StringResource.Text(Res.string.chatlist_service_call_cancelled)
+    }
+}
+
+private fun Int.callDuration(): String {
+    val hours = this / SECONDS_IN_HOUR
+    val minutes = this % SECONDS_IN_HOUR / SECONDS_IN_MINUTE
+    val seconds = this % SECONDS_IN_MINUTE
+    val tail = seconds.toString().padStart(2, '0')
+    return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$tail" else "$minutes:$tail"
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+private fun MessageContent.serviceText(
+    context: MessageTextContext,
+    message: Message,
+): StringResource? {
+    val sender = context.sender
+    val you = message.isOutgoing
+    return when (this) {
+        is MessageBasicGroupChatCreate -> StringResource.Text(Res.string.chat_service_group_created1, sender, title)
+
+        is MessageSupergroupChatCreate -> if (context.isChannel) {
+            StringResource.Text(Res.string.chatservice_channelcreated)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_created1, sender, title)
+        }
+
+        is MessageChatChangeTitle -> if (context.isChannel) {
+            StringResource.Text(Res.string.chat_service_channel_updatedtitle, title)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_updatedtitle1, sender, title)
+        }
+
+        is MessageChatChangePhoto -> if (context.isChannel) {
+            StringResource.Text(Res.string.chat_service_channel_updatedphoto)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_updatedphoto, sender)
+        }
+
+        is MessageChatDeletePhoto -> if (context.isChannel) {
+            StringResource.Text(Res.string.chat_service_channel_removedphoto)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_removedphoto, sender)
+        }
+
+        is MessageChatAddMembers -> {
+            val self = memberUserIds.singleOrNull() == message.senderUserId()
+            if (self) {
+                StringResource.Text(Res.string.chat_service_group_addedself, sender)
+            } else {
+                StringResource.Text(Res.string.chat_service_group_addedmembers1, sender, context.names(memberUserIds))
+            }
+        }
+
+        is MessageChatJoinByLink -> StringResource.Text(Res.string.chat_service_group_joinedbylink, sender)
+
+        is MessageChatJoinByRequest -> StringResource.Text(Res.string.chat_service_group_addedself, sender)
+
+        is MessageChatDeleteMember -> if (userId == message.senderUserId()) {
+            StringResource.Text(Res.string.chat_service_group_removedself, sender)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_removedmembers1, sender, context.names([userId]))
+        }
+
+        is MessageChatUpgradeTo, is MessageChatUpgradeFrom -> StringResource.Text(
+            Res.string.chat_service_group_migratedtosupergroup,
+        )
+
+        is MessagePinMessage -> StringResource.Text(
+            Res.string.chat_service_group_updatedpinnedmessage1,
+            sender,
+            ELLIPSIS,
+        )
+
+        is MessageScreenshotTaken -> StringResource.Text(Res.string.chat_service_group_tookscreenshot, sender)
+
+        is MessageChatSetTheme -> when {
+            theme == null && you -> StringResource.Text(Res.string.chat_service_disabledtheme_you)
+            theme == null -> StringResource.Text(Res.string.chat_service_disabledtheme, sender)
+            you -> StringResource.Text(Res.string.chat_service_updatetheme_you, THEME_EMOJI)
+            else -> StringResource.Text(Res.string.chat_service_updatetheme, sender, THEME_EMOJI)
+        }
+
+        is MessageChatSetMessageAutoDeleteTime -> autoDeleteText(context, sender, you)
+
+        is MessageForumTopicCreated -> StringResource.Text(Res.string.chat_service_group_topiccreated, sender, name)
+
+        is MessageForumTopicEdited -> if (you) {
+            StringResource.Text(Res.string.chat_service_group_topicedited_you_title, name)
+        } else {
+            StringResource.Text(Res.string.chat_service_group_topicedited_title, sender, name)
+        }
+
+        is MessageForumTopicIsClosedToggled -> when {
+            isClosed && you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_paused)
+            isClosed -> StringResource.Text(Res.string.chat_service_group_topicedited_paused, sender)
+            you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_resumed)
+            else -> StringResource.Text(Res.string.chat_service_group_topicedited_resumed, sender)
+        }
+
+        is MessageForumTopicIsHiddenToggled -> when {
+            isHidden && you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_hided)
+            isHidden -> StringResource.Text(Res.string.chat_service_group_topicedited_hided, sender)
+            you -> StringResource.Text(Res.string.chat_service_group_topicedited_you_unhided)
+            else -> StringResource.Text(Res.string.chat_service_group_topicedited_unhided, sender)
+        }
+
+        is MessageVideoChatStarted -> when {
+            context.isChannel -> StringResource.Text(Res.string.chatlist_service_voicechatstarted_channel)
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatstartedyou)
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatstarted, sender)
+        }
+
+        is MessageVideoChatEnded -> when {
+            context.isChannel -> StringResource.Text(
+                Res.string.chatlist_service_voicechatfinished_channel,
+                duration.callDuration(),
+            )
+
+            you -> StringResource.Text(Res.string.chat_service_voicechatfinishedyou, duration.callDuration())
+
+            else -> StringResource.Text(Res.string.chat_service_voicechatfinished, sender, duration.callDuration())
+        }
+
+        is MessageVideoChatScheduled -> when {
+            context.isChannel -> StringResource.Text(
+                Res.string.chatlist_service_voicechatscheduled_channel,
+                DateArgument(startDate),
+            )
+
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatscheduledyou, "", DateArgument(startDate))
+
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatscheduled, sender, DateArgument(startDate))
+        }
+
+        is MessageInviteVideoChatParticipants -> when {
+            you -> StringResource.Text(Res.string.chatlist_service_voicechatinvitationbyyou, context.names(userIds))
+
+            context.myUserId in userIds -> StringResource.Text(
+                Res.string.chatlist_service_voicechatinvitationforyou,
+                sender,
+            )
+
+            else -> StringResource.Text(Res.string.chatlist_service_voicechatinvitation, sender, context.names(userIds))
+        }
+
+        is MessageGroupCall -> StringResource.Text(
+            when {
+                wasMissed -> Res.string.chat_service_missedgroupcall
+                message.isOutgoing -> Res.string.chat_service_outgoinggroupcall
+                else -> Res.string.chat_service_incominggroupcall
+            },
+        )
+
+        is MessageContactRegistered -> StringResource.Text(Res.string.chat_service_peerjoinedtelegram, sender)
+
+        is MessageCustomServiceAction -> StringResource.String(text)
+
+        is MessagePaymentSuccessful -> StringResource.Text(
+            Res.string.chat_list_service_paymentsent,
+            "$totalAmount $currency",
+        )
+
+        is MessageGift,
+        is MessageUpgradedGift,
+        is MessageGiftedPremium,
+        is MessageGiftedStars,
+        is MessagePremiumGiftCode,
+        -> StringResource.Text(Res.string.chat_service_stargift_from, sender)
+
+        is MessageSuggestProfilePhoto -> StringResource.Text(Res.string.chat_service_suggestedphoto, sender)
+
+        is MessageBotWriteAccessAllowed -> StringResource.Text(Res.string.chat_service_botwriteallowed)
+
+        is MessageStory -> when {
+            !viaMention -> null
+            you -> StringResource.Text(Res.string.chat_service_storymentioned_you, sender)
+            else -> StringResource.Text(Res.string.chat_service_storymentioned, sender)
+        }
+
+        else -> null
+    }
+}
+
+private fun MessageChatSetMessageAutoDeleteTime.autoDeleteText(
+    context: MessageTextContext,
+    sender: StringResource,
+    you: Boolean,
+): StringResource {
+    val time = messageAutoDeleteTime.timerResource()
+    return if (time == null) {
+        when {
+            context.isChannel -> StringResource.Text(Res.string.chat_service_channel_disabledtimer)
+            !context.isPrivate -> StringResource.Text(Res.string.chat_service_group_disabledtimer)
+            you -> StringResource.Text(Res.string.chat_service_secretchat_disabledtimer_self1)
+            else -> StringResource.Text(Res.string.chat_service_secretchat_disabledtimer1, sender)
+        }
+    } else {
+        when {
+            context.isChannel -> StringResource.Text(Res.string.chat_service_channel_settimer, time)
+            !context.isPrivate -> StringResource.Text(Res.string.chat_service_group_settimer, time)
+            you -> StringResource.Text(Res.string.chat_service_secretchat_settimer_self1, time)
+            else -> StringResource.Text(Res.string.chat_service_secretchat_settimer1, sender, time)
+        }
+    }
+}
+
+private fun Int.timerResource(): StringResource? = when {
+    this <= 0 -> null
+
+    this % SECONDS_IN_MONTH == 0 -> StringResource.Plural(
+        Res.plurals.timer_months,
+        this / SECONDS_IN_MONTH,
+        this / SECONDS_IN_MONTH,
+    )
+
+    this % SECONDS_IN_DAY == 0 -> StringResource.Plural(
+        Res.plurals.timer_days,
+        this / SECONDS_IN_DAY,
+        this / SECONDS_IN_DAY,
+    )
+
+    this % SECONDS_IN_HOUR == 0 -> StringResource.Plural(
+        Res.plurals.timer_hours,
+        this / SECONDS_IN_HOUR,
+        this / SECONDS_IN_HOUR,
+    )
+
+    this % SECONDS_IN_MINUTE == 0 ->
+        StringResource.Plural(Res.plurals.timer_minutes, this / SECONDS_IN_MINUTE, this / SECONDS_IN_MINUTE)
+
+    else -> StringResource.Plural(Res.plurals.timer_seconds, this, this)
+}
+
+private fun Message.senderUserId(): Long = (senderId as? MessageSenderUser)?.userId ?: 0L
+
+private fun MessageTextContext.names(ids: List<Long>): NameList = NameList(
+    ids.map { id ->
+        if (id ==
+            myUserId
+        ) MessageTextContext.You else StringResource.String(
+            users.firstOrNull {
+                it.id == id
+            }?.fullName().orEmpty(),
+        )
+    },
+)
+
+private const val SECONDS_IN_MINUTE = 60
+private const val SECONDS_IN_HOUR = 3_600
+private const val SECONDS_IN_DAY = 86_400
+private const val SECONDS_IN_MONTH = 2_592_000
+private const val ELLIPSIS = "…"
+private const val THEME_EMOJI = "🎨"

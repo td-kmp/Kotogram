@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -17,6 +16,7 @@ import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.Text
 
 internal val ShapesPage = CatalogPage(
     id = "shapes",
@@ -24,7 +24,7 @@ internal val ShapesPage = CatalogPage(
     name = "Shapes",
     description = "Material 3's shapes with Telegram for macOS's radius of 10 for fields, cards and the QR code. " +
         "Buttons keep full corners, as on macOS.",
-    examples = listOf(
+    examples = [
         CatalogExample("Corners") {
             val shapes = KotogramTheme.shapes
             val spacing = KotogramTheme.spacing
@@ -40,7 +40,7 @@ internal val ShapesPage = CatalogPage(
                 ShapeSample("full · buttons", CircleShape)
             }
         },
-    ),
+    ],
 )
 
 @Composable

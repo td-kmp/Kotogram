@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -11,7 +14,11 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Text
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.StyleState
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.styleAppearance
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -42,21 +49,29 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import androidx.compose.ui.unit.dp
+import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleResolvers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 // Adapted from AOSP's android.widget.FastScroller as Widget.Material.FastScroll shows it; a touch takes the thumb alone, as RecyclerView's.
 @Composable
-context(style: FastScrollerStyleScope)
 internal fun ScrollThumb(
     state: LazyListState,
     sections: List<FastScrollerSection>,
+    style: FastScrollerStyle,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -65,83 +80,66 @@ internal fun ScrollThumb(
     val indicator = rememberScrollIndicatorState(state)
     val thumbSize = remember(indicator) { derivedStateOf { indicator.sizeFraction } }
     val scroller = remember(state) { ThumbScroller(state, scope, haptics) { currentSections } }
+    val styleState = rememberUpdatedStyleState(null) { it.isPressed = scroller.dragging }
+    val resolvers = rememberStyleResolvers(FastScrollerStyle.Default, style, ::FastScrollerStyleScopeImpl, styleState)
     ShowWhileScrolling(state, scroller)
     val shown = animateFloatAsState(
         targetValue = if (scroller.visible) 1f else 0f,
-        animationSpec = if (scroller.visible) style.showSpec else style.hideSpec,
+        animationSpec = if (scroller.visible) ShowSpec else HideSpec,
     )
     val previewed = scroller.dragging && scroller.section != null
     val bubbleAlpha = animateFloatAsState(
         targetValue = if (previewed) 1f else 0f,
-        animationSpec = if (previewed) style.showSpec else style.hideSpec,
+        animationSpec = if (previewed) ShowSpec else HideSpec,
     )
     val grabbable by remember { derivedStateOf { shown.value > 0f } }
     val bubbleShown by remember { derivedStateOf { bubbleAlpha.value > 0f } }
     val slide = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val decor = Modifier.graphicsLayer {
         alpha = shown.value
-        translationX = (1f - shown.value) * style.thumbWidth.toPx() * slide
+        translationX = (1f - shown.value) * ThumbWidth.toPx() * slide
     }
-    val indicatorStyle = rememberIndicatorStyle(scroller.dragging)
     Layout(
         content = {
-            context(indicatorStyle) {
-                ScrollIndicatorBar(
-                    position = { scroller.position },
-                    size = { thumbSize.value },
-                    modifier = Modifier.layoutId(ThumbSlot.Indicator).then(decor),
-                )
-            }
+            ScrollIndicatorBar(
+                position = { scroller.position },
+                size = { thumbSize.value },
+                resolver = resolvers.properties,
+                modifier = Modifier.layoutId(ThumbSlot.Indicator).then(decor),
+                width = ThumbWidth,
+                minLength = MinThumbHeight,
+            )
             if (grabbable) Box(Modifier.layoutId(ThumbSlot.Target).thumbDrag(scroller))
             if (previewed || bubbleShown) {
-                Bubble(scroller.preview, { bubbleAlpha.value }, Modifier.layoutId(ThumbSlot.Bubble))
+                Bubble(scroller.preview, { bubbleAlpha.value }, styleState, Modifier.layoutId(ThumbSlot.Bubble))
             }
         },
-        modifier = modifier.width(style.touchTarget),
-        measurePolicy = remember(scroller, thumbSize, style, indicatorStyle) {
-            ThumbMeasurePolicy(scroller, thumbSize, style, indicatorStyle)
-        },
+        modifier = modifier.styleResolvers(resolvers).width(TouchTarget),
+        measurePolicy = remember(scroller, thumbSize) { ThumbMeasurePolicy(scroller, thumbSize) },
     )
 }
 
 @Composable
-context(style: FastScrollerStyleScope)
-private fun rememberIndicatorStyle(dragging: Boolean): ScrollIndicatorStyleScope {
-    val indicatorStyle = remember(style, dragging) {
-        val width = style.thumbWidth
-        val minHeight = style.minThumbHeight
-        val activeColor = style.activeThumbColor
-        ScrollIndicatorStyle.Default then ScrollIndicatorStyle {
-            indicatorWidth(width)
-            minIndicatorHeight(minHeight)
-            if (dragging) indicatorColor(activeColor)
-        }
-    }
-    return rememberStyle(::ScrollIndicatorStyleScope, indicatorStyle)
-}
-
-@Composable
-context(style: FastScrollerStyleScope)
 private fun ShowWhileScrolling(
     state: LazyListState,
     scroller: ThumbScroller,
 ) {
-    val longList by remember(state, style) {
+    val longList by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
             val visible = info.visibleItemsInfo.size
-            visible > 0 && info.totalItemsCount / visible >= style.minPages
+            visible > 0 && info.totalItemsCount / visible >= MIN_PAGES
         }
     }
-    LaunchedEffect(scroller, longList, style) {
+    LaunchedEffect(scroller, longList) {
         if (!longList) {
             scroller.visible = false
             return@LaunchedEffect
         }
-        snapshotFlow { state.firstVisibleItemIndex to scroller.dragging }.collectLatest { (_, dragging) ->
+        snapshotFlow { state.firstVisibleItemIndex to scroller.dragging }.map { it.second }.collectLatest { dragging ->
             scroller.visible = true
             if (!dragging) {
-                delay(style.hideDelay)
+                delay(HideDelay)
                 scroller.visible = false
             }
         }
@@ -156,17 +154,15 @@ private enum class ThumbSlot { Indicator, Target, Bubble }
 private class ThumbMeasurePolicy(
     private val scroller: ThumbScroller,
     private val thumbSize: State<Float>,
-    private val style: FastScrollerStyleScope,
-    private val indicatorStyle: ScrollIndicatorStyleScope,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val width = constraints.constrainWidth(style.touchTarget.roundToPx())
+        val width = constraints.constrainWidth(TouchTarget.roundToPx())
         val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
-        val thumbHeight = context(indicatorStyle) { indicatorThumbLength(height.toFloat(), thumbSize.value) }
-        val targetHeight = maxOf(thumbHeight.roundToInt(), style.touchTarget.roundToPx())
+        val thumbHeight = indicatorThumbLength(height.toFloat(), thumbSize.value, MinThumbHeight)
+        val targetHeight = maxOf(thumbHeight.roundToInt(), TouchTarget.roundToPx())
         val bar = measurables.slot(ThumbSlot.Indicator)?.measure(Constraints.fixedHeight(height))
         val target = measurables.slot(ThumbSlot.Target)?.measure(Constraints.fixed(width, targetHeight))
         val bubble = measurables.slot(ThumbSlot.Bubble)?.measure(Constraints())
@@ -179,7 +175,7 @@ private class ThumbMeasurePolicy(
             bar?.placeRelative(barStart, 0)
             target?.placeRelative(0, scroller.targetTop)
             bubble?.placeRelative(
-                x = barStart - style.bubbleGap.roundToPx() - bubble.width,
+                x = barStart - BubbleGap.roundToPx() - bubble.width,
                 y = (centre - bubble.height).roundToInt().coerceAtMost(height - bubble.height).coerceAtLeast(0),
             )
         }
@@ -206,21 +202,25 @@ private fun Modifier.thumbDrag(scroller: ThumbScroller): Modifier = pointerInput
 }
 
 @Composable
-context(style: FastScrollerStyleScope)
 private fun Bubble(
     title: String,
     alpha: () -> Float,
+    state: StyleState,
     modifier: Modifier = Modifier,
 ) {
+    val resolver = rememberNestedStyleResolver(BubbleSlot, state)
     Box(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha() }
-            .defaultMinSize(style.bubbleMinSize, style.bubbleMinSize)
-            .background(style.bubbleColor, style.bubbleShape)
-            .padding(horizontal = style.bubblePadding),
+            .defaultMinSize(BubbleMinSize, BubbleMinSize)
+            .styleResolver(resolver)
+            .styleAppearance(resolver)
+            .padding(horizontal = BubblePadding),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(title, animationSpec = style.sectionSpec) { Text(it, maxLines = 1, style = style.bubbleTextStyle) }
+        Crossfade(title, animationSpec = SectionSpec) {
+            Text(it, maxLines = 1, style = KotogramTheme.typography.displayMedium)
+        }
     }
 }
 
@@ -346,3 +346,17 @@ private fun LazyListState.thumbPosition(sections: List<FastScrollerSection>): Fl
     }
     return position.coerceIn(0f, 1f)
 }
+
+// Adapted from AOSP's AccelerateDecelerateInterpolator, the default of the platform's animators.
+private val AccelerateDecelerate = Easing { ((cos((it + 1) * PI) / 2) + 0.5).toFloat() }
+private val ShowSpec = tween<Float>(durationMillis = 150, easing = AccelerateDecelerate)
+private val HideSpec = tween<Float>(durationMillis = 300, easing = AccelerateDecelerate)
+private val SectionSpec = tween<Float>(durationMillis = 50, easing = AccelerateDecelerate)
+private val HideDelay = 1500.milliseconds
+private const val MIN_PAGES = 4
+private val TouchTarget = 48.dp
+private val ThumbWidth = 8.dp
+private val MinThumbHeight = 48.dp
+private val BubbleMinSize = 88.dp
+private val BubblePadding = 22.dp
+private val BubbleGap = 16.dp

@@ -45,7 +45,7 @@ fun LottieImage(
     colors: Map<String, Color> = emptyMap(),
 ) {
     val context = LocalPlatformContext.current
-    val imageLoader = LocalImageLoader.current ?: remember(context) { ImageLoader(context) }
+    val imageLoader = rememberImageLoader()
     val spec = remember(model, imageLoader) {
         val options = Options(context)
         val key = imageLoader.components.key(model, options) ?: model.toString()
@@ -59,9 +59,9 @@ private suspend fun ImageLoader.fetchBytes(
     options: Options,
 ): ByteArray {
     val data = components.map(model, options)
-    val (fetcher, _) = checkNotNull(components.newFetcher(data, options, this)) {
+    val fetcher = checkNotNull(components.newFetcher(data, options, this)) {
         "No fetcher for $data"
-    }
+    }.first
     val result = fetcher.fetch() as? SourceFetchResult ?: error("$data isn't a source")
     return result.source.use { it.source().readByteArray() }
 }
@@ -76,14 +76,15 @@ private fun LottieImage(
 ) {
     val composition by rememberLottieComposition(spec)
     val dynamicProperties = rememberLottieDynamicProperties(colors) {
-        colors.forEach { (keyPath, color) -> repaint(keyPath, color) }
+        colors.forEach { repaint(it.key, it.value) }
     }
+    val properties = dynamicProperties.takeIf { colors.isNotEmpty() }
     Image(
-        painter = rememberLottiePainter(
-            composition = composition,
-            iterations = iterations,
-            dynamicProperties = dynamicProperties.takeIf { colors.isNotEmpty() },
-        ),
+        painter = if (iterations == 0) {
+            rememberLottiePainter(composition = composition, progress = { 0f }, dynamicProperties = properties)
+        } else {
+            rememberLottiePainter(composition = composition, iterations = iterations, dynamicProperties = properties)
+        },
         contentDescription = null,
         modifier = modifier,
     )

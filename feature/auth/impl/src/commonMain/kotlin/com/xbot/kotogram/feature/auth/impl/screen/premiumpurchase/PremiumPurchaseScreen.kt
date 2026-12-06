@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,7 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.isSpecified
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
+import com.xbot.kotogram.core.designsystem.component.GlassButton
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
 import com.xbot.kotogram.core.designsystem.media.mediaQuery
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
@@ -109,7 +109,7 @@ private fun BackAction(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ProminentButton(
+    GlassButton(
         text = stringResource(Res.string.navigation_back),
         onClick = onBackClick,
         modifier = if (style.contentMaxWidth.isSpecified) {

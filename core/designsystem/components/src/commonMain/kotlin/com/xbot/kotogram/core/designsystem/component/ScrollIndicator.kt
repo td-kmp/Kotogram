@@ -1,6 +1,7 @@
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -10,6 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
@@ -27,17 +34,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.xbot.kotogram.core.designsystem.KotogramTheme
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolver
+import com.xbot.kotogram.core.designsystem.style.theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.graphics.lerp as lerpColor
 
 @Composable
 fun ScrollIndicator(
@@ -63,9 +65,8 @@ private fun ScrollIndicator(
     modifier: Modifier = Modifier,
     style: ScrollIndicatorStyle = ScrollIndicatorStyle,
 ) {
-    val indicatorStyle = rememberStyle(::ScrollIndicatorStyleScope, ScrollIndicatorStyle.Default then style)
     with(LocalScrollIndicatorOverride.current) {
-        ScrollIndicatorOverrideScope(state, modifier, indicatorStyle).ScrollIndicator()
+        ScrollIndicatorOverrideScope(state, modifier, style).ScrollIndicator()
     }
 }
 
@@ -77,19 +78,19 @@ internal interface ScrollIndicatorOverride {
 internal class ScrollIndicatorOverrideScope(
     val state: ScrollIndicatorState,
     val modifier: Modifier,
-    val style: ScrollIndicatorStyleScope,
+    val style: ScrollIndicatorStyle,
 )
 
 // Adapted from AOSP's View.awakenScrollBars: shown at once, faded after a rest, and four rests long when it appears.
 internal object DefaultScrollIndicatorOverride : ScrollIndicatorOverride {
     @Composable
     override fun ScrollIndicatorOverrideScope.ScrollIndicator() {
-        val awake by produceState(false, state, style) {
+        val awake by produceState(false, state) {
             var rests = INITIAL_RESTS
             snapshotFlow { state.isScrollInProgress }.collectLatest { scrolling ->
                 value = true
                 if (!scrolling) {
-                    val rest = style.hideDelay * rests
+                    val rest = HideDelay * rests
                     rests = 1
                     delay(rest)
                     value = false
@@ -97,57 +98,65 @@ internal object DefaultScrollIndicatorOverride : ScrollIndicatorOverride {
             }
         }
         val shown = awake && state.isScrollable
-        val alpha by animateFloatAsState(if (shown) 1f else 0f, if (shown) style.showSpec else style.hideSpec)
-        context(style) {
-            ScrollIndicatorBar(
-                position = { state.positionFraction },
-                size = { state.sizeFraction },
-                modifier = modifier.graphicsLayer { this.alpha = alpha },
-            )
-        }
+        val alpha by animateFloatAsState(if (shown) 1f else 0f, if (shown) snap() else HideSpec)
+        val resolver = rememberStyleResolver(ScrollIndicatorStyle.Default, style, ::ScrollIndicatorStyleScopeImpl)
+        ScrollIndicatorBar(
+            position = { state.positionFraction },
+            size = { state.sizeFraction },
+            resolver = resolver,
+            modifier = modifier.styleResolver(resolver).graphicsLayer { this.alpha = alpha },
+        )
     }
 }
 
 // Adapted from Wear Compose Material 3's ScrollIndicator: its track, thumb and gaps, drawn straight along the whole edge.
 @Composable
-context(style: ScrollIndicatorStyleScope)
 internal fun ScrollIndicatorBar(
     position: () -> Float,
     size: () -> Float,
+    resolver: StyleResolver,
     modifier: Modifier = Modifier,
+    width: Dp = IndicatorWidth,
+    minLength: Dp = MinIndicatorLength,
 ) {
     Spacer(
         modifier
-            .padding(end = style.edgePadding)
-            .width(style.indicatorWidth)
-            .drawBehind { drawIndicator(position(), size()) },
+            .padding(end = EdgePadding)
+            .width(width)
+            .drawBehind {
+                resolver.resolve {
+                    drawIndicator(position(), size(), minLength, IndicatorColor.value, TrackColor.value)
+                }
+            },
     )
 }
 
 // Adapted from AOSP's ScrollBarUtils.getThumbLength: as long as the part in view, and no shorter than the minimum.
-context(style: ScrollIndicatorStyleScope)
 internal fun Density.indicatorThumbLength(
     trackLength: Float,
     sizeFraction: Float,
+    minLength: Dp,
 ): Float {
-    val minLength = style.minIndicatorHeight.toPx().coerceAtMost(trackLength)
-    return (trackLength * sizeFraction).coerceIn(minLength, trackLength)
+    val min = minLength.toPx().coerceAtMost(trackLength)
+    return (trackLength * sizeFraction).coerceIn(min, trackLength)
 }
 
-context(style: ScrollIndicatorStyleScope)
 private fun DrawScope.drawIndicator(
     position: Float,
     sizeFraction: Float,
+    minLength: Dp,
+    indicatorColor: Color,
+    trackColor: Color,
 ) {
-    val gapHeight = style.gapHeight.toPx()
+    val gapHeight = GapHeight.toPx()
     val gap = size.width + gapHeight
     val length = size.height + gapHeight
     val origin = -gapHeight / 2
-    val thumb = indicatorThumbLength(size.height, sizeFraction) + gapHeight
+    val thumb = indicatorThumbLength(size.height, sizeFraction, minLength) + gapHeight
     val start = position.coerceIn(0f, 1f) * (length - thumb)
-    drawSegment(origin, start, gap, style.trackColor)
-    drawSegment(origin + start, thumb, gap, style.indicatorColor)
-    drawSegment(origin + start + thumb, length - start - thumb, gap, style.trackColor)
+    drawSegment(origin, start, gap, trackColor)
+    drawSegment(origin + start, thumb, gap, indicatorColor)
+    drawSegment(origin + start + thumb, length - start - thumb, gap, trackColor)
 }
 
 private fun DrawScope.drawSegment(
@@ -176,103 +185,33 @@ internal val LocalScrollIndicatorOverride: ProvidableCompositionLocal<ScrollIndi
 
 private const val INITIAL_RESTS = 4
 
-@Suppress("MagicNumber")
-fun interface ScrollIndicatorStyle : ComponentStyle<ScrollIndicatorStyleScope> {
+fun interface ScrollIndicatorStyle : CustomStyle<ScrollIndicatorStyleScope> {
     companion object : ScrollIndicatorStyle {
         override fun ScrollIndicatorStyleScope.applyStyle() {}
 
         val Default = ScrollIndicatorStyle {
             indicatorColor(theme.colors.onSurfaceVariant)
             trackColor(theme.colors.outlineVariant)
-            indicatorWidth(4.dp)
-            minIndicatorHeight(8.dp)
-            gapHeight(3.dp)
-            edgePadding(2.dp)
-            showSpec(snap())
-            hideSpec(tween(250, easing = LinearEasing))
-            hideDelay(300.milliseconds)
         }
     }
 }
 
-infix fun ScrollIndicatorStyle.then(other: ScrollIndicatorStyle): ScrollIndicatorStyle = when {
-    other === ScrollIndicatorStyle -> this
+interface ScrollIndicatorStyleScope : StyleScope {
+    fun indicatorColor(value: Color) = IndicatorColor.provide(value)
 
-    this === ScrollIndicatorStyle -> other
-
-    else -> ScrollIndicatorStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
+    fun trackColor(value: Color) = TrackColor.provide(value)
 }
 
-@Suppress("TooManyFunctions")
-class ScrollIndicatorStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<ScrollIndicatorStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+internal class ScrollIndicatorStyleScopeImpl(
+    style: StyleScope,
+) : StyleScope by style,
+    ScrollIndicatorStyleScope
 
-    var indicatorColor: Color = Color.Unspecified
-        private set
-
-    var trackColor: Color = Color.Unspecified
-        private set
-
-    var indicatorWidth: Dp = Dp.Unspecified
-        private set
-
-    var minIndicatorHeight: Dp = Dp.Unspecified
-        private set
-
-    var gapHeight: Dp = Dp.Unspecified
-        private set
-
-    var edgePadding: Dp = Dp.Unspecified
-        private set
-
-    var showSpec: AnimationSpec<Float> = snap()
-        private set
-
-    var hideSpec: AnimationSpec<Float> = snap()
-        private set
-
-    var hideDelay: Duration = Duration.ZERO
-        private set
-
-    fun indicatorColor(color: Color) {
-        indicatorColor = color
-    }
-
-    fun trackColor(color: Color) {
-        trackColor = color
-    }
-
-    fun indicatorWidth(width: Dp) {
-        indicatorWidth = width
-    }
-
-    fun minIndicatorHeight(height: Dp) {
-        minIndicatorHeight = height
-    }
-
-    fun gapHeight(height: Dp) {
-        gapHeight = height
-    }
-
-    fun edgePadding(padding: Dp) {
-        edgePadding = padding
-    }
-
-    fun showSpec(spec: AnimationSpec<Float>) {
-        showSpec = spec
-    }
-
-    fun hideSpec(spec: AnimationSpec<Float>) {
-        hideSpec = spec
-    }
-
-    fun hideDelay(delay: Duration) {
-        hideDelay = delay
-    }
-}
+private val IndicatorColor = stylePropertyOf("ScrollIndicator.IndicatorColor", ::lerpColor) { Color.Unspecified }
+private val TrackColor = stylePropertyOf("ScrollIndicator.TrackColor", ::lerpColor) { Color.Unspecified }
+private val IndicatorWidth = 4.dp
+private val MinIndicatorLength = 8.dp
+private val GapHeight = 3.dp
+private val EdgePadding = 2.dp
+private val HideSpec = tween<Float>(250, easing = LinearEasing)
+private val HideDelay = 300.milliseconds

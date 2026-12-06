@@ -1,22 +1,27 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import androidx.lifecycle.ViewModel
+import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
 import com.xbot.kotogram.feature.auth.api.AuthStep
-import com.xbot.kotogram.feature.auth.domain.LoginEntry
-import com.xbot.kotogram.feature.auth.domain.model.LoginFlow
-import com.xbot.kotogram.feature.auth.domain.model.LoginMethod
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
 import com.xbot.kotogram.feature.auth.impl.extensions.toAuthStep
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
+import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
+import com.xbot.kotogram.feature.auth.impl.model.LoginMethod
+import io.xbot.tdlib.api.AuthorizationState
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class AuthViewModel(
     private val flow: LoginFlow,
     private val loginEntry: LoginEntry,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
+    private val accountRepository: AccountRepository,
 ) : ViewModel(),
     OrbitContainerHost<AuthScreenState, AuthScreenState, Nothing> {
 
@@ -26,7 +31,7 @@ internal class AuthViewModel(
 
     override val container =
         orbitContainer<AuthScreenState, Nothing>(AuthScreenState(flow = flow)) {
-            combine(loginEntry.method, authRepository.authorizationState, dismissedStep, ::Triple)
+            combine(loginEntry.method, authRepository.authorizationState, dismissedStep, ::AuthInputs)
                 .collect { (method, authorizationState, dismissed) ->
                     val step = authorizationState.toAuthStep()
                     if (dismissed != null && step != dismissed) dismissedStep.value = null
@@ -43,10 +48,10 @@ internal class AuthViewModel(
 
     fun onAction(action: AuthScreenAction) {
         when (action) {
-            AuthScreenAction.OnBack -> onBack()
-            AuthScreenAction.OnEntrySubmitted -> dismissedStep.value = null
-            AuthScreenAction.OnPhoneLoginClick -> loginEntry.method.value = LoginMethod.PhoneNumber
-            AuthScreenAction.OnQrLoginClick -> onQrLoginClick()
+            OnBack -> onBack()
+            OnEntrySubmitted -> dismissedStep.value = null
+            OnPhoneLoginClick -> loginEntry.method.value = LoginMethod.PhoneNumber
+            OnQrLoginClick -> onQrLoginClick()
         }
     }
 
@@ -55,11 +60,11 @@ internal class AuthViewModel(
     }
 
     private fun onQrLoginClick() = intent {
-        if (flow != LoginFlow.QrCodeFirst) return@intent
+        if (flow != QrCodeFirst) return@intent
         loginEntry.method.value = LoginMethod.QrCode
         // Workaround: past a step the server answers AUTH_TOKEN_ALREADY_ACCEPTED, so sign-in starts over as in Unigram.
         if (authRepository.authorizationState.first().toAuthStep() != null) {
-            authRepository.restartSignIn()
+            withContext(NonCancellable) { accountRepository.restartAuth() }
         }
     }
 
@@ -68,7 +73,7 @@ internal class AuthViewModel(
         step: AuthStep?,
         dismissed: AuthStep?,
     ): List<AuthStep> {
-        val entry = if (method == LoginMethod.QrCode && step == null) {
+        val entry = if (method == QrCode && step == null) {
             AuthStep.QrCode
         } else {
             AuthStep.PhoneNumber
@@ -76,3 +81,9 @@ internal class AuthViewModel(
         return listOfNotNull(entry, step?.takeUnless { it == dismissed })
     }
 }
+
+private data class AuthInputs(
+    val method: LoginMethod,
+    val authorizationState: AuthorizationState,
+    val dismissed: AuthStep?,
+)

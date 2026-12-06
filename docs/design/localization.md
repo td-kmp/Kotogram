@@ -1,6 +1,6 @@
 # Kotogram — strings from Telegram's language packs
 
-Status: **English bundled; "Continue in …", switching and updates as macOS and iOS; the whole pack in memory; Android and iOS declare the pack's languages, and a language chosen for the app in the system's settings is followed** (2026-11-11). A language list in settings is not done. Open questions at the end.
+Status: **English bundled; "Continue in …", switching and updates as macOS and iOS; the whole pack in memory; Android and iOS declare the pack's languages, and a language chosen for the app in the system's settings is followed** (2026-11-11). Since 2026-12-05 it is `core:telegram`'s localization area, after iOS's `TelegramEngine.Localization` ([03-localization.md](../research/core-telegram/03-localization.md)), with the data for a language list in settings and an after-login offer; their screens are not done. Open questions at the end.
 
 ## What the reference clients do
 
@@ -45,60 +45,63 @@ None of them ties the platform's per-app language to its pack; that tie is our d
 
 ## Design (ours, after Telegram X, Unigram, macOS and iOS)
 
-`core:account` owns no subsystem: it gives every feature a few extension points, and the language is a feature. Compose reads the strings through a port in `core:resources`.
+The language is `core:telegram`'s localization area: TDLib's packs behind iOS's names. Compose builds the strings in `core:resources` from `core:telegram:api`, as iOS's TelegramPresentationData builds `PresentationStrings` from `LocalizationSettings`.
 
 ```
-core:resources        Compose's side; doesn't depend on core:account
+core:resources        Compose's side, over core:telegram:api
   Localization        @Immutable port: language (LanguagePackInfo, null for English), string(key)
   BundledLocalization English from the bundle; LocalLocalization's default, so previews need nothing
-  LocalizationSource  StateFlow<Localization?>: null until the chosen language is ready
+  PackLocalization    the pack, then its base; LanguageState.toLocalization() is null while Loading
   ProvideLocalization LocalLocalization, LocalLayoutDirection and Compose's environment pinned to en
   StringResource      @Immutable sealed: String, Text, Plural (a PluralStringResource)
   stringResource, pluralStringResource, annotatedStringResource; Localization.getString outside composition
   ComposeResourcesInternals.kt   the one file that reaches into Compose resources' internals
   generateLanguagePackKeys       LanguagePackKeys: resource name -> pack key
-core:account          extension points; nothing about languages
-  TdlibOptions        Flow<Map<String, OptionValue>>: the first ones before setTdlibParameters, then each change
-  AccountUpdates      followers of an account's updates
-  AppClient           the app's requests through a live instance, a signed-in account's first
-  AppStorage          tdlibDirectory (apart for the test DC) and the app's one DataStore
-  AppCoroutineScope   the qualifier of the app's CoroutineScope
-feature:language
-  domain  LanguagePack(info, strings, baseStrings); LanguageState: Loading, Bundled, Loaded(pack)
-          LanguageRepository: state, apply(id): Either; LanguageSuggestionRepository: suggestion (per account)
-  data    DefaultLanguageRepository (single); ChosenLanguageStore (the chosen LanguagePackInfo as TDLib's JSON)
-          PlatformLanguage: a language chosen in the system as a pack id, and sync after a switch;
-          AndroidPlatformLanguage (LocaleManager, Android 13 and later), IosPlatformLanguage (the bundle's
-          preferred localization); none below Android 13, on the JVM and the web
-          per account: LanguageOptions : TdlibOptions, LanguagePackUpdates and SuggestedLanguagePack : AccountUpdates,
-          DefaultLanguageSuggestionRepository
-  impl    PackLocalization (the pack, then its base), DefaultLocalizationSource
+core:telegram:api     package localization
+  LanguagePack(info, strings, baseStrings); LanguageState: Loading, Bundled, Loaded(pack)
+  LocalizationRepository (root): state, synchronizedLocalizationListState(), requestLocalizationPreview,
+                      downloadAndApplyLocalization, removeSavedLocalization
+  SuggestedLocalizationRepository (account and sign-in): currentlySuggestedLocalization(extractKeys),
+                      markSuggestedLocalizationAsSeen; SuggestedLocalizationInfo
+  CountryRepository (account and sign-in): getCountriesList, getCountryCode, getPhoneNumberInfo
+core:telegram:impl    package localization
+  DefaultLocalizationRepository (single); ChosenLanguageStore (the chosen LanguagePackInfo as TDLib's JSON);
+                      SuggestedLocalizationStore (the last suggestion seen, one for the app)
+  PlatformLanguage    a language chosen in the system as a pack id, and sync after a switch;
+                      AndroidPlatformLanguage (LocaleManager, Android 13 and later), IosPlatformLanguage (the
+                      bundle's preferred localization); none below Android 13, on the JVM and the web
+  every instance      LocalizationOptions : TdlibOptions, ManagedLocalizationUpdates : ManagedOperation
+  account, sign-in    SuggestedLanguagePack : ManagedOperation, DefaultCountryRepository, and
+                      DefaultSuggestedLocalizationRepository or UnauthorizedSuggestedLocalizationRepository
 feature:auth:impl     LanguageSuggestion, a component with its own ViewModel and store, over the flow's first step only
-shared                App: the splash until the localization is ready, then ProvideLocalization; isStarting() waits too
+shared                App: the splash until the language is read, then ProvideLocalization; isStarting() waits too
 ```
 
 | Where | Pattern | Backed by |
 |---|---|---|
-| `TdlibOptions`, `AccountUpdates`, `AppClient`, `AppStorage` | plug-ins bound in Koin, open–closed | our design; TDLib's queues checked above |
-| `Localization`, `LocalizationSource` | ports and adapters | `LocalConfiguration`; AnilibriaRefresh's `ProvideAppLocale` |
+| `TdlibOptions`, `ManagedOperation`, `AppClient`, `AppStorage` | plug-ins bound in Koin, open–closed | our design; TDLib's queues checked above |
+| `Localization` over `LanguageState` | port and adapter | `LocalConfiguration`; iOS's `PresentationStrings` over `LocalizationSettings` |
 | a snapshot in `staticCompositionLocalOf` | immutable value | `LocalConfiguration` |
 | pack, then base, then bundle | lookup chain | Telegram X's `Lang.getStringImpl`, macOS's `primaryLanguage`/`secondaryLanguage` |
-| `apply` in `appScope` | work that shouldn't be cancelled | Android's "Coroutines & patterns for work that shouldn't be cancelled" |
+| `downloadAndApplyLocalization` in `appScope` | work that shouldn't be cancelled | Android's "Coroutines & patterns for work that shouldn't be cancelled" |
 | `ComposeResourcesInternals.kt` | one place for internal API | — |
 | `Localization` over its source | as Compose's fonts (`FontFamily.Resolver`, `FontLoadingStrategy`, `AndroidFont.TypefaceLoader` under Google Fonts), but one gate for the whole UI where fonts reflow each text | ui-text 1.12.1: CMP's `SkiaFontLoader` has no `Async` path, so remote fonts there are Compose resources' `Font(Res.font…)` and `preloadFont` |
 
 ### How it works
 
-- **Options.** `LanguageOptions` gives `localization_target` = `macos`, `language_pack_database_path` = `<tdlibDirectory>/langpack` and `language_pack_id`, the stored choice (`OptionValueEmpty` for English: TDLib keeps the last one in its binlog). `AccountManager.setUp` sends every `TdlibOptions`' first options without waiting for their answers, then `setTdlibParameters`, then each change; `TdClient.send` keeps the order of its calls (tdlib-kmp alpha03). Checked on 2026-11-07 on the desktop: TDLib received `setOption` ×3, then `setTdlibParameters`.
-- **Start.** `DefaultLanguageRepository` reads the stored info; without one it is `Bundled` at once. With one it releases `language_pack_id` first (every instance waits for it to start) and then asks `AppClient` for the whole pack and its base. That request waits in TDLib's queue and runs right after the managers exist.
-- **Switch.** `apply` runs in `appScope` under the repository's mutex: `getLanguagePackInfo` (its id may differ from the one asked for), the pack and its base, the store, then the state; `LanguageOptions` sends the new `language_pack_id` to every instance. `apply("en")` clears the choice.
+- **Options.** `LocalizationOptions` gives `localization_target` = `macos`, `language_pack_database_path` = `<tdlibDirectory>/langpack` and `language_pack_id`, the stored choice (`OptionValueEmpty` for English: TDLib keeps the last one in its binlog). `InstanceOptions` sends every `TdlibOptions`' first options without waiting for their answers, then `setTdlibParameters`, then each change; `TdClient.send` keeps the order of its calls (tdlib-kmp alpha03). Checked on 2026-11-07 on the desktop: TDLib received `setOption` ×3, then `setTdlibParameters`.
+- **Start.** `DefaultLocalizationRepository` reads the stored info; without one it is `Bundled` at once. With one it releases `language_pack_id` first (every instance waits for it to start) and then asks `AppClient` for the whole pack and its base. That request waits in TDLib's queue and runs right after the managers exist.
+- **Switch.** `downloadAndApplyLocalization`, iOS's order, runs in `appScope` under the repository's mutex: `getLanguagePackInfo` (its id may differ from the one asked for), the pack and its base, the store, then the state; `LocalizationOptions` sends the new `language_pack_id` to every instance, which re-inits its connection with that code (TDLib's `OptionManager`). `downloadAndApplyLocalization("en")` clears the choice.
 - **Where the choice lives.** `ChosenLanguageStore` is the app's one store of it, on every platform, as Telegram X keeps the chosen pack in its own settings (`Settings.KEY_LANGUAGE_CURRENT`: id, base, plural code, RTL) and sends `language_pack_id` to every client (`Tdlib.updateLanguageParameters`). TDLib can't be that store: `language_pack_id` lives in each instance's options (`OptionManager`'s `option_pmc_`), one per account, and a new sign-in starts on an empty database; it keeps a pack's info only after `getLocalizationTargetInfo(only_local = false)` (`!server2`), not after `getLanguagePackInfo` (`on_get_language` updates only listed entries).
-- **The system's choice** (`PlatformLanguage`, Android 13 and later and iOS). It gives the pack of a language chosen for the app in the system's settings, `null` without one. After the start (from the store, as everywhere) the repository switches to each value that isn't the language in use, the way a tap does but with nobody waiting: the state changes when the pack is here. After a switch, by `apply` or by following, it calls `sync`.
+- **The system's choice** (`PlatformLanguage`, Android 13 and later and iOS). It gives the pack of a language chosen for the app in the system's settings, `null` without one. After the start (from the store, as everywhere) the repository switches to each value that isn't the language in use, the way a tap does but with nobody waiting: the state changes when the pack is here. After a switch, by a tap or by following, it calls `sync`.
   - **Android** (`AndroidPlatformLanguage`, [per-app language preferences](https://developer.android.com/guide/topics/resources/app-languages), framework API): `LocaleManager.getApplicationLocales`, matched to the declared languages (`LocaleConfig`) with `LocaleList.matchesLanguageAndScript` (`zh-HK` is `zh-Hant`, `pt-PT` is `pt-BR`); an empty list is no choice. Read again on every configuration change (`ComponentCallbacks` as a `callbackFlow`). `sync` is `LocaleManager.setApplicationLocales` unless the system already has that language. Below Android 13 there is no system setting, so there is nothing to follow or tell, and the store keeps the choice. AppCompat was dropped on 2026-11-11: below 13 it only kept a second copy of the choice (`autoStoreLocales`, a blocking read on the main thread), needed an `AppCompatActivity`, its theme and a workaround for reading its store before an activity attached. What goes with it: below 13 Material 3's own strings from Android resources and Compose's text locale stay in the system's language, and after an update from Android 12 the system shows no app language until the next switch (AppCompat's one-time handoff, `syncRequestedAndStoredLocales`).
   - **iOS** (`IosPlatformLanguage`): `NSBundle.mainBundle.preferredLocalizations`, the language iOS picked for the app among its `.lproj` folders, with Apple's matching; read once, since iOS restarts the app when it changes. iOS can't be told a switch made in the app, so following every start would undo it: the adapter follows only a localization that differs from the one at the last `sync`, kept in the app's `NSUserDefaults` (own); the first start only records it. A switch that fails isn't synced and is tried again at the next start. Reading `AppleLanguages` from the app's own defaults domain, the first take, relied on where iOS happens to keep a per-app choice, and was dropped.
   - **A pack's id** is the declared tag in lower case (`zh-Hans` is `zh-hans`), which holds for the 25 languages of `macos`.
-- **Updates.** `LanguagePackUpdates` passes each `updateLanguagePackStrings` of the chosen pack or its base to the repository, under the same mutex: changed strings replace theirs, deleted ones go, none reads the pack again from the database. Every account listens, since any instance may be the one that sends it.
-- **The button.** `SuggestedLanguagePack` follows `suggested_language_pack_id` of its instance; `DefaultLanguageSuggestionRepository` drops it while it is the stored choice and fetches its one string through that account's client.
+- **Updates.** `ManagedLocalizationUpdates` passes each `updateLanguagePackStrings` of the chosen pack or its base to the repository, under the same mutex: changed strings replace theirs, deleted ones go, none reads the pack again from the database. Every account listens, since any instance may be the one that sends it.
+- **The button.** `SuggestedLanguagePack` follows `suggested_language_pack_id` of its instance. `UnauthorizedSuggestedLocalizationRepository` drops it while it is the stored choice and fetches, through that instance's client, every language and the asked string, as iOS's `currentlySuggestedLocalization(extractKeys:)`. A tap marks it seen, as iOS's splash.
+- **After sign-in** (data only; the dialog comes with the chat list): `DefaultSuggestedLocalizationRepository` offers the server's suggestion unless it is English, in use, or the last one seen. `SuggestedLocalizationStore` keeps that one for the whole app in `app.preferences_pb`, as Telegram X's `getLastRecommendedLanguagePackId`; iOS keeps it per account.
+- **The list** (data only; the screen comes with settings): `synchronizedLocalizationListState()` gives TDLib's local list at once, then the server's, and the local one again after a switch or a removal. `removeSavedLocalization` is `deleteLanguagePack`, which TDLib refuses for the pack in use and its base.
+- **Countries:** `CountryRepository` is TDLib's `getCountries`, `getCountryCode` and `getPhoneNumberInfo`, the test DC's numbers added. TDLib keeps the list in memory for the process, in the instance's language; unlike iOS, nothing is stored.
 
 ### Measured on Android (2026-11-11, an Android 37 emulator on an M-series Mac, debug build)
 
@@ -123,9 +126,13 @@ The app's language set with `cmd locale set-app-locales`. Switching in the runni
 - **Markup**, as macOS's `parseMarkdownIntoAttributedString` (TGUIKit `Markdown.swift`): only `**bold**` (374 strings) and `[text](url)` (199, 93 of them with an empty url, an action of the screen such as `· [Edit]()`). The template is parsed first and the arguments go in after, so an argument's own text is never markup. A url with `://` becomes `LinkAnnotation.Url`, any other `LinkAnnotation.Clickable` with the url as its tag, for `onLinkClick`. `stringResource` keeps only the text.
 - **Arguments:** `%@` (809), `%1$@` (516), `%d` (385), `%2$@` (297) and fewer of the rest; bare ones are numbered in order across the string, links included. 32 strings use `{name}` placeholders, which nothing fills yet.
 
+### Dates
+
+`relativeDateString(epochSeconds)` in `core:resources` writes a chat's date as Telegram for iOS's `stringForRelativeTimestamp` does: the time today, the short weekday for the six days before (and later this year), day and month this year, day, month and two-digit year before. The rule is common code (kotlinx-datetime); the words and order are the platform's own, from CLDR skeletons (`Hm`/`hm`/`jm`, `E`, `Md`, `yyMd`): ICU's `DateFormat.getInstanceForSkeleton` on Android (API 24), `NSDateFormatter.setLocalizedDateFormatFromTemplate` on iOS, `DateTimeFormatter.ofLocalizedPattern` on the JVM (it resolves only CLDR's own skeletons, so the year's pattern is `yMd` cut to two digits), `Intl.DateTimeFormat` on the web. The language is the app's (the language pack's `pluralCode`, English while it's bundled), the region the system's, so a British English system writes 13/10 and an American one 10/13; the hour cycle is the system's on Android (`DateFormat.is24HourFormat`), iOS (`j` in the current locale) and the web (`hourCycle`), the language's on the JVM. Weekdays get a capital first letter, as Telegram's own strings have it (CLDR's Russian is "пн"). Chat rows keep TDLib's `date` and format it while composing, so a change of language or hour cycle shows at once. `DateFormatsTest` checks Russian, American and British English on the JVM.
+
 ## Not done yet
 
-- A language list in settings (`getLocalizationTargetInfo`, with `translated_string_count`), and macOS's after-login offer.
+- The screens of the language list in settings and of the after-login offer (their data is in `core:telegram`).
 - Android 14's `setOverrideLocaleConfig` with the server's list of packs: the declared list is the pack's languages as of 2026-11-11, and a new one needs a release.
 - Strings of the sign-in screens bundled per language, as Telegram X's built-in strings, so that the first start is in the system's language at once (put off on 2026-11-11).
 - `UIPrefersShowingLanguageSettings` on iOS, which shows the language row even with one preferred language.
@@ -136,7 +143,7 @@ The app's language set with `cmd locale set-app-locales`. Switching in the runni
 
 ## Tests
 
-`PluralFormTest`, `LocalizationTest` and `TelegramTextTest` (`core:resources`): CLDR forms for `en`, `ru`, `ar`, `pt`, the pack-key lookup, markup and arguments. `DefaultLanguageRepositoryTest` (`feature:language:data`, a fake `AppClient`): start, a slow TDLib, switch, failure, English, updates, and a fake platform (no choice in the system, a choice loading behind the bundled English, one already stored, a change, a choice taken back, a language without a pack, a followed or applied switch synced and a failed one not). `LanguagePacksTest`: a tag's pack id, and that `locales_config.xml`, the `.lproj` folders and the Xcode project's regions list the same languages. The matching is the platforms' own and runs only on a device. `LocalizationTest` (`feature:language:impl`): pack, base and bundle. `AccountManagerTest`: options before the parameters, and only changed options sent again. `AuthViewModelTest`: the button on the first sign-in only. `KoinGraphTest` (real TDLib): `language_pack_database_path` applied and the bundled localization ready.
+`PluralFormTest`, `LocalizationTest` and `TelegramTextTest` (`core:resources`): CLDR forms for `en`, `ru`, `ar`, `pt`, the pack-key lookup, markup and arguments. `DefaultLocalizationRepositoryTest` (`core:telegram:impl`, a fake `AppClient`): start, a slow TDLib, switch, failure, English, updates, the list, preview and removal, and a fake platform (no choice in the system, a choice loading behind the bundled English, one already stored, a change, a choice taken back, a language without a pack, a followed or applied switch synced and a failed one not). `LocalizationsTest`: a tag's pack id, and that `locales_config.xml`, the `.lproj` folders and the Xcode project's regions list the same languages. The matching is the platforms' own and runs only on a device. `PackLocalizationTest` (`core:resources`): pack, base and bundle. On the fake TDLib (`core:telegram:impl`): `LocalizationOptionsTest` (every instance's options, an update from any instance), `SuggestedLocalizationRepositoryTest` (the sign-in's and the account's rules), `DefaultCountryRepositoryTest` (both scopes, a test number). `LanguageSuggestionViewModelTest`: the button on the first sign-in only, its string, the tap. `KoinGraphTest` (real TDLib): `language_pack_database_path` applied and the bundled localization ready.
 
 ## Open questions
 

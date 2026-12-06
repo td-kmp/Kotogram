@@ -24,30 +24,28 @@ import org.jetbrains.compose.resources.plural.PluralRuleList
 import org.jetbrains.compose.resources.plural.cldrPluralRuleListIndexByLocale
 import org.jetbrains.compose.resources.plural.cldrPluralRuleLists
 
-private const val BUNDLED_LANGUAGE = "en"
-
 private val ruleLists = Array(cldrPluralRuleLists.size) { index ->
     lazy {
-        val rules = cldrPluralRuleLists[index].map { (category, rule) -> PluralRule(category, rule) }
+        val rules = cldrPluralRuleLists[index].map { PluralRule(it.first, it.second) }
         PluralRuleList(rules.toTypedArray())
     }
 }
 
-private val categories = listOf(
+private val categories = [
     PluralCategory.ZERO,
     PluralCategory.ONE,
     PluralCategory.TWO,
     PluralCategory.FEW,
     PluralCategory.MANY,
     PluralCategory.OTHER,
-)
+]
 
 internal fun pluralForm(
     value: LanguagePackStringValuePluralized,
     pluralCode: String,
     quantity: Int,
 ): String {
-    val forms = with(value) { listOf(zeroValue, oneValue, twoValue, fewValue, manyValue, otherValue) }
+    val forms = with(value) { [zeroValue, oneValue, twoValue, fewValue, manyValue, otherValue] }
     return forms[formIndex(pluralCode, quantity)].ifEmpty { value.otherValue }
 }
 

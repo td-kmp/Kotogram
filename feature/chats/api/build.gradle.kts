@@ -11,7 +11,9 @@ kotlin {
     android {
         namespace = "com.xbot.kotogram.feature.chats.api"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -33,5 +35,6 @@ kotlin {
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
         api(projects.core.navigation.api)
+        api(libs.tdlib.client)
     }
 }

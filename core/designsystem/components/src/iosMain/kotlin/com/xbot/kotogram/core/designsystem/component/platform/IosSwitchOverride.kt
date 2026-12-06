@@ -40,7 +40,7 @@ internal object IosSwitchOverride : SwitchOverride {
             }
         }
         val size = remember(switch) { switch.intrinsicContentSize.useContents { DpSize(width.dp, height.dp) } }
-        val trackColor = style.checkedTrackColor.toUIColor()
+        val trackColor = KotogramTheme.colors.primary.toUIColor()
         val interactive = onCheckedChange != null
         val dark = KotogramTheme.colors.surface.isDark()
         OverlayView(

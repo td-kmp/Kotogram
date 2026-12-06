@@ -13,7 +13,9 @@ kotlin {
     android {
         namespace = "com.xbot.kotogram.feature.auth.impl"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -34,9 +36,7 @@ kotlin {
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
-        implementation(projects.feature.auth.domain)
-        implementation(projects.feature.language.domain)
-        implementation(projects.core.account)
+        implementation(projects.core.telegram.api)
         implementation(projects.feature.auth.api)
         implementation(projects.core.navigation.api)
         implementation(projects.core.designsystem.components)

@@ -4,12 +4,14 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import arrow.core.left
-import com.xbot.kotogram.feature.auth.domain.LoginEntry
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
-import com.xbot.kotogram.feature.auth.domain.model.EnteredPhoneNumber
-import com.xbot.kotogram.feature.auth.domain.model.LoginFlow
-import com.xbot.kotogram.feature.auth.impl.FakeAuthRepository
+import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeRequestError
+import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
 import com.xbot.kotogram.feature.auth.impl.FakeCountryRepository
+import com.xbot.kotogram.feature.auth.impl.FakeUnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
+import com.xbot.kotogram.feature.auth.impl.model.EnteredPhoneNumber
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
+import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.CountryInfo
 import kotlinx.coroutines.test.TestScope
@@ -26,7 +28,8 @@ class PhoneViewModelTest {
     private val uzbekistan = country(code = "UZ", name = "Uzbekistan", callingCode = "998")
 
     private val loginEntry = LoginEntry(LoginFlow.QrCodeFirst)
-    private val repository = FakeAuthRepository()
+    private val repository = FakeUnauthorizedAuthRepository()
+    private val accounts = FakeAccountRepository(repository)
     private val entered = EnteredPhoneNumber(
         country = uzbekistan,
         callingCode = "998",
@@ -41,7 +44,7 @@ class PhoneViewModelTest {
             { phoneNumber.setTextAndPlaceCursorAtEnd(entered.callingCode + entered.number) },
             { onAction(PhoneScreenAction.OnSubmit) },
         )
-        assertEquals(1, repository.restarts)
+        assertEquals(1, accounts.restarts)
         assertEquals(entered, loginEntry.pendingPhoneNumber.value)
         assertTrue(repository.phoneNumbers.isEmpty())
     }
@@ -50,7 +53,7 @@ class PhoneViewModelTest {
     fun theNextAccountSendsThePendingNumber() = runTest {
         loginEntry.pendingPhoneNumber.value = entered
         val state = phoneScreen()
-        assertEquals(listOf(entered.international), repository.phoneNumbers)
+        assertEquals([entered.international], repository.phoneNumbers)
         assertNull(loginEntry.pendingPhoneNumber.value)
         assertEquals(entered.number, state.number)
         assertEquals(uzbekistan, state.country)
@@ -60,7 +63,7 @@ class PhoneViewModelTest {
     fun thePendingNumberIsOnScreenFromTheStart() = runTest {
         loginEntry.pendingPhoneNumber.value = entered
         val viewModel =
-            PhoneViewModel(SavedStateHandle(), loginEntry, FakeCountryRepository(listOf(russia)), repository)
+            PhoneViewModel(SavedStateHandle(), loginEntry, FakeCountryRepository([russia]), repository, accounts)
         val initial = viewModel.container.stateFlow.value
         assertEquals(uzbekistan, initial.country)
         assertEquals(entered.callingCode + entered.number, viewModel.phoneNumber.text.toString())
@@ -70,9 +73,9 @@ class PhoneViewModelTest {
     @Test
     fun aRejectedPendingNumberStaysOnScreen() = runTest {
         loginEntry.pendingPhoneNumber.value = entered
-        repository.phoneNumberResult = AuthError.InvalidPhoneNumber.left()
+        repository.phoneNumberResult = AuthorizationCodeRequestError.InvalidPhoneNumber.left()
         val state = phoneScreen()
-        assertEquals(AuthError.InvalidPhoneNumber, state.error)
+        assertEquals(AuthorizationCodeRequestError.InvalidPhoneNumber.localizedMessage(), state.error)
         assertEquals(entered.callingCode, state.callingCode)
         assertEquals(entered.number, state.number)
     }
@@ -92,7 +95,7 @@ class PhoneViewModelTest {
             { onAction(PhoneScreenAction.OnSubmit) },
         )
         assertEquals(false, state.canSubmit)
-        assertEquals(emptyList(), repository.phoneNumbers)
+        assertEquals([], repository.phoneNumbers)
     }
 
     @Test
@@ -112,8 +115,9 @@ class PhoneViewModelTest {
         val viewModel = PhoneViewModel(
             SavedStateHandle(),
             loginEntry,
-            FakeCountryRepository(listOf(russia, uzbekistan)),
+            FakeCountryRepository([russia, uzbekistan]),
             repository,
+            accounts,
         )
         viewModel.testWithInternalState(this) {
             val onCreate = runOnCreate()
@@ -143,6 +147,6 @@ class PhoneViewModelTest {
         englishName = name,
         flagEmoji = "",
         isHidden = false,
-        callingCodes = listOf(callingCode),
+        callingCodes = [callingCode],
     )
 }

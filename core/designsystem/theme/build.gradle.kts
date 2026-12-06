@@ -12,7 +12,9 @@ kotlin {
     android {
         namespace = "com.xbot.kotogram.core.designsystem.theme"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -55,7 +57,7 @@ kotlin {
         }
         jvmMain.dependencies {
             api(libs.nucleus.application)
-            implementation(libs.nucleus.decorated.window.material3)
+            implementation(libs.nucleus.window.material3)
         }
     }
 }

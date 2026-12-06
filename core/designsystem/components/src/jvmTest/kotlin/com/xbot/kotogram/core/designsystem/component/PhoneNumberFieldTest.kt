@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.xbot.kotogram.core.designsystem.KotogramTheme
@@ -89,12 +90,16 @@ class PhoneNumberFieldTest {
 
     @Test
     fun isTwoRowsHigh() {
-        for ((laptop, height) in listOf(false to 100.dp, true to 80.dp)) {
-            runComposeUiTest {
-                setField(TextFieldState("998"), pattern = "-- --- -- --", laptop = laptop)
-                assertEquals(height, onNodeWithTag(FIELD_TAG).getUnclippedBoundsInRoot().height, "laptop $laptop")
-            }
-        }
+        assertFieldHeight(laptop = false, height = 100.dp)
+        assertFieldHeight(laptop = true, height = 80.dp)
+    }
+
+    private fun assertFieldHeight(
+        laptop: Boolean,
+        height: Dp,
+    ) = runComposeUiTest {
+        setField(TextFieldState("998"), pattern = "-- --- -- --", laptop = laptop)
+        assertEquals(height, onNodeWithTag(FIELD_TAG).getUnclippedBoundsInRoot().height, "laptop $laptop")
     }
 
     private fun ComposeUiTest.setField(

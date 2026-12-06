@@ -16,7 +16,6 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -104,7 +103,7 @@ internal fun StyledButton(
         MaterialButton(
             onClick = onClick,
             modifier = modifier.then(pressFeedback(source)).heightIn(min = style.minHeight),
-            enabled = state == ButtonState.Enabled,
+            enabled = state == Enabled,
             shape = style.shape,
             colors = style.buttonColors().during(state),
             elevation = null,
@@ -122,7 +121,7 @@ internal fun StyledButton(
 private fun pressFeedback(source: MutableInteractionSource): Modifier =
     if (currentPlatform.isApple) Modifier.indication(source, KotogramTheme.indication) else Modifier
 
-private fun ButtonColors.during(state: ButtonState): ButtonColors = if (state == ButtonState.Loading) {
+private fun ButtonColors.during(state: ButtonState): ButtonColors = if (state == Loading) {
     copy(disabledContainerColor = containerColor, disabledContentColor = contentColor)
 } else {
     this
@@ -136,12 +135,12 @@ private fun ButtonContent(
 ) {
     Box(contentAlignment = Alignment.Center) {
         Row(
-            modifier = Modifier.alpha(if (state == ButtonState.Loading) 0f else 1f),
+            modifier = Modifier.alpha(if (state == Loading) 0f else 1f),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
-        if (state == ButtonState.Loading) {
+        if (state == Loading) {
             val contentColor = LocalContentColor.current
             ProgressIndicator(
                 modifier = Modifier.size(style.progressSize),
@@ -181,7 +180,7 @@ fun interface ButtonStyle : ComponentStyle<ButtonStyleScope> {
             contentColor(theme.colors.onPrimary)
             disabledContainerColor(theme.colors.onSurface.copy(alpha = 0.1f))
             disabledContentColor(theme.colors.onSurfaceVariant.copy(alpha = 0.38f))
-            textStyle(theme.typography.labelLarge.merge(fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
+            textStyle(theme.typography.labelLarge)
             progressSize(22.dp)
             ripple(true)
         }
@@ -190,7 +189,6 @@ fun interface ButtonStyle : ComponentStyle<ButtonStyleScope> {
             laptop {
                 minHeight(36.dp)
                 contentPadding(PaddingValues(horizontal = 15.dp, vertical = 6.dp))
-                textStyle(theme.typography.labelLarge)
                 progressSize(18.dp)
             }
         }
@@ -221,7 +219,7 @@ fun interface TextButtonStyle : ComponentStyle<ButtonStyleScope> {
             contentColor(theme.colors.primary)
             disabledContainerColor(Color.Transparent)
             disabledContentColor(theme.colors.onSurfaceVariant.copy(alpha = 0.38f))
-            textStyle(theme.typography.bodyLarge.merge(fontSize = 16.sp))
+            textStyle(theme.typography.bodyLarge)
             progressSize(22.dp)
             ripple(true)
         }
@@ -230,7 +228,6 @@ fun interface TextButtonStyle : ComponentStyle<ButtonStyleScope> {
             laptop {
                 minHeight(36.dp)
                 contentPadding(PaddingValues(horizontal = 10.dp, vertical = 6.dp))
-                textStyle(theme.typography.bodyLarge)
                 progressSize(18.dp)
             }
         }

@@ -1,14 +1,25 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import androidx.lifecycle.ViewModel
-import com.xbot.kotogram.feature.chats.domain.repository.ChatRepository
-import com.xbot.kotogram.feature.media.domain.repository.CustomEmojiRepository
+import com.xbot.kotogram.core.designsystem.component.AvatarShape
+import com.xbot.kotogram.core.telegram.messages.ChatListRepository
+import com.xbot.kotogram.core.telegram.messages.StoryListRepository
+import com.xbot.kotogram.core.telegram.network.NetworkRepository
+import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
+import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
+import com.xbot.kotogram.feature.chats.impl.extensions.delayedAfterReady
 import io.xbot.tdlib.api.ChatList
+import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListMain
+import io.xbot.tdlib.api.StoryListArchive
+import io.xbot.tdlib.api.StoryListMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -18,29 +29,62 @@ import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class ChatListViewModel(
-    private val repository: ChatRepository,
+    private val chatListRepository: ChatListRepository,
+    private val storyListRepository: StoryListRepository,
+    private val folderRepository: ChatFolderRepository,
     private val customEmojiRepository: CustomEmojiRepository,
+    private val networkRepository: NetworkRepository,
 ) : ViewModel(),
     OrbitContainerHost<ChatListScreenState, ChatListScreenState, Nothing> {
 
     private val selected = MutableStateFlow<ChatList>(ChatListMain)
+    private val requestedTopics = HashSet<Long>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val container = orbitContainer<ChatListScreenState, Nothing>(ChatListScreenState()) {
         repeatOnSubscription {
             coroutineScope {
                 launch {
-                    repository.folderTabs().collect { tabs -> reduce { state.copy(tabs = tabs) } }
+                    folderRepository.folders.collect { folders ->
+                        reduce { state.copy(tabs = folders?.entries.orEmpty()) }
+                    }
+                }
+                launch {
+                    chatListRepository.archive().collect { archive -> reduce { state.copy(archive = archive) } }
+                }
+                launch {
+                    networkRepository.networkState.delayedAfterReady().collect { connection ->
+                        reduce { state.copy(connection = connection) }
+                    }
+                }
+                launch { chatListRepository.loadMore(ChatListArchive) }
+                launch {
+                    for (list in [StoryListMain, StoryListArchive]) {
+                        do {
+                            val hasMore = storyListRepository.loadMoreActiveStories(list).getOrNull() == true
+                        } while (hasMore)
+                    }
+                }
+                val latestRows = Channel<List<ChatListRow>>(Channel.CONFLATED)
+                launch {
+                    for (rows in latestRows) {
+                        resolveCustomEmoji(rows)
+                        loadForumTopics(rows)
+                    }
                 }
                 selected
                     .flatMapLatest { list ->
                         val mapper = ChatListRowMapper()
-                        repository.chatList(list).map(mapper::map)
+                        chatListRepository.chatList(list).map(mapper::map).distinctUntilChanged { old, new ->
+                            old ===
+                                new
+                        }
                     }
                     .flowOn(Dispatchers.Default)
+                    .conflate()
                     .collect { rows ->
                         reduce { state.copy(rows = rows) }
-                        resolveCustomEmoji(rows)
+                        latestRows.trySend(rows)
                     }
             }
         }
@@ -48,8 +92,9 @@ internal class ChatListViewModel(
 
     fun onAction(action: ChatListScreenAction) {
         when (action) {
-            ChatListScreenAction.OnEndReached -> onEndReached()
-            is ChatListScreenAction.OnFolderSelect -> onFolderSelect(action.chatList)
+            OnEndReached -> onEndReached()
+            is OnFolderSelect -> onFolderSelect(action.chatList)
+            OnEditClick, OnNewStoryClick, OnComposeClick -> Unit
         }
     }
 
@@ -61,12 +106,21 @@ internal class ChatListViewModel(
         }
     }
 
+    private suspend fun loadForumTopics(rows: List<ChatListRow>) {
+        for (row in rows) {
+            val isForum = row.avatar.shape == RoundedRect
+            if (isForum && row.topics.isEmpty() && requestedTopics.add(row.chatId)) {
+                chatListRepository.loadMoreForumTopics(row.chatId)
+            }
+        }
+    }
+
     private fun onFolderSelect(chatList: ChatList) = intent {
         if (chatList == state.selected) return@intent
         reduce {
             state.copy(
                 selected = chatList,
-                rows = emptyList(),
+                rows = [],
                 isComplete = false,
                 loadFailed = false,
             )
@@ -78,7 +132,7 @@ internal class ChatListViewModel(
         if (state.isLoading || state.isComplete) return@intent
         val list = state.selected
         reduce { state.copy(isLoading = true, loadFailed = false) }
-        repository.loadMore(list).fold(
+        chatListRepository.loadMore(list).fold(
             ifLeft = { reduce { state.copy(isLoading = false, loadFailed = true) } },
             ifRight = { hasMore -> reduce { state.copy(isLoading = false, isComplete = !hasMore) } },
         )

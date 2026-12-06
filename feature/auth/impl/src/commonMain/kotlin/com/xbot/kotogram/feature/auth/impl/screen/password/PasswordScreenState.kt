@@ -1,6 +1,6 @@
 package com.xbot.kotogram.feature.auth.impl.screen.password
 
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.resources.StringResource
 
 internal data class PasswordScreenState(
     val hint: String = "",
@@ -8,5 +8,5 @@ internal data class PasswordScreenState(
     val recoveryEmailPattern: String = "",
     val isRecovering: Boolean = false,
     val isSubmitting: Boolean = false,
-    val error: AuthError? = null,
+    val error: StringResource? = null,
 )

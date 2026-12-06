@@ -1,8 +1,9 @@
+@file:OptIn(androidx.compose.foundation.style.ExperimentalFoundationStyleApi::class)
+
 package com.xbot.kotogram.core.designsystem.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.EaseOut
@@ -31,6 +32,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.CustomStyle
+import androidx.compose.foundation.style.NestedStyleKey
+import androidx.compose.foundation.style.NestedStyleProviderStyleScope
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.StyleResolver
+import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.StyleState
+import androidx.compose.foundation.style.StyleStateKey
+import androidx.compose.foundation.style.animate
+import androidx.compose.foundation.style.border
+import androidx.compose.foundation.style.contentColor
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.rememberUpdatedStyleState
+import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleable
+import androidx.compose.foundation.style.toCommonStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,9 +64,10 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -79,18 +98,20 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.platform.OneTimeCodeImeOptions
-import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
-import com.xbot.kotogram.core.designsystem.style.ComponentStyle
-import com.xbot.kotogram.core.designsystem.style.DefaultStyleResolver
-import com.xbot.kotogram.core.designsystem.style.MediaQueryInfo
-import com.xbot.kotogram.core.designsystem.style.StyleResolver
-import com.xbot.kotogram.core.designsystem.style.rememberStyle
+import com.xbot.kotogram.core.designsystem.style.laptop
+import com.xbot.kotogram.core.designsystem.style.rememberNestedStyleResolver
+import com.xbot.kotogram.core.designsystem.style.rememberStyleResolvers
+import com.xbot.kotogram.core.designsystem.style.styleResolvers
+import com.xbot.kotogram.core.designsystem.style.theme
+import com.xbot.kotogram.core.designsystem.style.then
 import kotlin.math.roundToInt
 
 @Composable
@@ -110,57 +131,56 @@ fun CodeField(
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
     val inputTransformation = remember(length) { CodeInputTransformation(length) }
 
-    @Suppress("NAME_SHADOWING")
-    val style = rememberStyle(::CodeFieldStyleScope, CodeFieldStyle.Adaptive then style)
+    // Workaround: the style's node starts listening after the first frame, and a focus requested earlier would be lost.
+    val focused by interactionSource.collectIsFocusedAsState()
+    val fieldState = rememberUpdatedStyleState(null) {
+        it.isEnabled = enabled
+        it.isFocused = focused
+        it[FieldError] = isError
+    }
+    val resolvers = rememberStyleResolvers(CodeFieldStyle.Adaptive, style, ::CodeFieldStyleScopeImpl, fieldState)
+    val texts = rememberCodeTexts()
     val shake = remember { Animatable(0f) }
     LaunchedEffect(isError) {
-        if (isError) shake.shake(style)
+        if (isError) shake.shake()
     }
     LaunchedEffect(state) {
-        snapshotFlow { state.selection to state.text.length }.collect { (selection, end) ->
-            if (selection != TextRange(end)) state.edit { placeCursorAtEnd() }
+        snapshotFlow { state.selection == TextRange(state.text.length) }.collect { atEnd ->
+            if (!atEnd) state.edit { placeCursorAtEnd() }
         }
     }
-    context(style) {
-        val colors = materialTextFieldColors(
-            focusedIndicatorColor = style.focusedIndicatorColor,
-            unfocusedIndicatorColor = style.unfocusedIndicatorColor,
-            disabledIndicatorColor = style.disabledIndicatorColor,
-            errorIndicatorColor = style.errorIndicatorColor,
-            labelColor = style.labelColor,
+    CompositionLocalProvider(LocalTextSelectionColors provides HiddenSelectionColors) {
+        BasicTextField(
+            state = state,
+            modifier = modifier.semantics { contentType = ContentType.SmsOtpCode }.styleResolvers(resolvers),
+            enabled = enabled,
+            inputTransformation = inputTransformation,
+            textStyle = texts.digit,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = onKeyboardAction,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            interactionSource = interactionSource,
+            cursorBrush = SolidColor(Color.Transparent),
+            decorator = TextFieldDecorator { innerTextField ->
+                CodeFieldDecoration(
+                    innerTextField = innerTextField,
+                    text = state.text,
+                    length = length,
+                    enabled = enabled,
+                    isError = isError,
+                    supportingText = supportingText,
+                    shakeOffset = { shake.value },
+                    focused = focused,
+                    style = resolvers.properties,
+                    fieldState = fieldState,
+                    texts = texts,
+                )
+            },
         )
-        CompositionLocalProvider(LocalTextSelectionColors provides HiddenSelectionColors) {
-            BasicTextField(
-                state = state,
-                modifier = modifier.semantics { contentType = ContentType.SmsOtpCode },
-                enabled = enabled,
-                inputTransformation = inputTransformation,
-                textStyle = style.textStyle,
-                keyboardOptions = keyboardOptions,
-                onKeyboardAction = onKeyboardAction,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                interactionSource = interactionSource,
-                cursorBrush = SolidColor(Color.Transparent),
-                decorator = TextFieldDecorator { innerTextField ->
-                    CodeFieldDecoration(
-                        innerTextField = innerTextField,
-                        text = state.text,
-                        length = length,
-                        enabled = enabled,
-                        isError = isError,
-                        supportingText = supportingText,
-                        shakeOffset = { shake.value },
-                        interactionSource = interactionSource,
-                        colors = colors,
-                    )
-                },
-            )
-        }
     }
 }
 
 @Composable
-context(style: CodeFieldStyleScope)
 private fun CodeFieldDecoration(
     innerTextField: @Composable () -> Unit,
     text: CharSequence,
@@ -169,48 +189,35 @@ private fun CodeFieldDecoration(
     isError: Boolean,
     supportingText: @Composable (() -> Unit)?,
     shakeOffset: () -> Float,
-    interactionSource: InteractionSource,
-    colors: TextFieldColors,
+    focused: Boolean,
+    style: StyleResolver,
+    fieldState: StyleState,
+    texts: CodeTexts,
 ) {
-    val focused by interactionSource.collectIsFocusedAsState()
     val activeIndex = minOf(text.length, length - 1)
-    val supportingColor by animateColorAsState(
-        targetValue = colors.supportingTextColor(enabled, isError, focused),
-        animationSpec = style.borderSpec,
-        label = "CodeFieldSupportingText",
-    )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier.offset { IntOffset(shakeOffset().dp.roundToPx(), 0) },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.matchParentSize().alpha(0f)) { innerTextField() }
-            CodeCells(length, text, activeIndex, focused, enabled, isError, colors)
+            CodeCells(length, text, activeIndex, focused, enabled, isError, style, texts)
         }
         AnimatedContent(
             targetState = supportingText,
-            transitionSpec = {
-                fadeIn(tween(style.digitMillis)) togetherWith
-                    fadeOut(tween(style.digitMillis))
-            },
+            transitionSpec = { fadeIn(tween(DIGIT_MILLIS)) togetherWith fadeOut(tween(DIGIT_MILLIS)) },
             contentKey = { it != null },
             label = "CodeFieldSupportingText",
         ) { content ->
             if (content != null) {
-                Box(Modifier.padding(top = style.supportingGap)) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides supportingColor,
-                        LocalTextStyle provides style.supportingTextStyle,
-                        content = content,
-                    )
-                }
+                val resolver = rememberNestedStyleResolver(CodeSupportingKey, fieldState)
+                Box(Modifier.styleable(resolver)) { ProvideTextStyle(texts.supporting, content) }
             }
         }
     }
 }
 
 @Composable
-context(style: CodeFieldStyleScope)
 private fun CodeCells(
     length: Int,
     text: CharSequence,
@@ -218,7 +225,8 @@ private fun CodeCells(
     focused: Boolean,
     enabled: Boolean,
     isError: Boolean,
-    colors: TextFieldColors,
+    style: StyleResolver,
+    texts: CodeTexts,
 ) {
     Layout(
         content = {
@@ -228,55 +236,47 @@ private fun CodeCells(
                     active = focused && enabled && index == activeIndex,
                     enabled = enabled,
                     isError = isError,
-                    colors = colors,
+                    texts = texts,
                 )
             }
         },
-        measurePolicy = remember(style) { CodeCellsMeasurePolicy(style) },
+        measurePolicy = remember(style, texts) { CodeCellsMeasurePolicy(style, texts.digit.fontSize) },
     )
 }
 
 @Composable
-context(style: CodeFieldStyleScope)
 private fun CodeCell(
     digit: Char?,
     active: Boolean,
     enabled: Boolean,
     isError: Boolean,
-    colors: TextFieldColors,
+    texts: CodeTexts,
 ) {
-    val borderColor by animateColorAsState(
-        targetValue = if (active) {
-            colors.indicatorColor(
-                enabled,
-                isError,
-                focused = true,
-            )
-        } else {
-            Color.Transparent
-        },
-        animationSpec = style.borderSpec,
-        label = "CodeCellBorder",
-    )
-    val textColor = colors.textColor(enabled, isError, active)
-    val rise = with(LocalDensity.current) { style.digitRise.roundToPx() }
+    val cellState = rememberUpdatedStyleState(null) {
+        it.isEnabled = enabled
+        it[CellActive] = active
+        it[FieldError] = isError
+    }
+    val resolver = rememberNestedStyleResolver(CellKey, cellState)
+    val onSurface = KotogramTheme.colors.onSurface
+    val textColor = if (enabled) onSurface else onSurface.copy(alpha = DISABLED_ALPHA)
+    val rise = with(LocalDensity.current) { DigitRise.roundToPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.containerColor(enabled, isError, active), style.shape)
-            .border(style.activeBorderWidth, borderColor, style.shape),
+            .styleable(resolver),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
             targetState = digit,
             transitionSpec = {
-                val digitSpec = tween<Float>(style.digitMillis, easing = EaseOut)
+                val digitSpec = tween<Float>(DIGIT_MILLIS, easing = EaseOut)
                 (
                     fadeIn(digitSpec) +
-                        slideInVertically(tween(style.digitMillis, easing = EaseOut)) { rise } +
-                        scaleIn(style.digitSpring, initialScale = style.digitScale)
+                        slideInVertically(tween(DIGIT_MILLIS, easing = EaseOut)) { rise } +
+                        scaleIn(DigitSpring, initialScale = DIGIT_SCALE)
                     ) togetherWith (
-                    fadeOut(digitSpec) + scaleOut(digitSpec, style.digitScale)
+                    fadeOut(digitSpec) + scaleOut(digitSpec, DIGIT_SCALE)
                     ) using SizeTransform(clip = false)
             },
             contentAlignment = Alignment.Center,
@@ -285,7 +285,7 @@ private fun CodeCell(
             if (shown != null) {
                 BasicText(
                     text = shown.toString(),
-                    style = style.textStyle.copy(color = textColor),
+                    style = texts.digit.copy(color = textColor),
                     softWrap = false,
                     maxLines = 1,
                 )
@@ -295,15 +295,16 @@ private fun CodeCell(
 }
 
 private class CodeCellsMeasurePolicy(
-    private val style: CodeFieldStyleScope,
+    private val style: StyleResolver,
+    private val fontSize: TextUnit,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
         val count = measurables.size
-        val gap = style.cellSpacing.roundToPx()
-        val fontSize = style.textStyle.fontSize
+        val gap = style.resolve { CellSpacing.value }.roundToPx()
+        val cellSize = style.resolve { CellSize.value }
         val fontScale = if (fontSize.isSp) {
             maxOf(
                 1f,
@@ -312,8 +313,8 @@ private class CodeCellsMeasurePolicy(
         } else {
             1f
         }
-        val cellWidth = (style.cellSize.width.toPx() * fontScale).roundToInt()
-        val height = (style.cellSize.height.toPx() * fontScale).roundToInt()
+        val cellWidth = (cellSize.width.toPx() * fontScale).roundToInt()
+        val height = (cellSize.height.toPx() * fontScale).roundToInt()
         val gaps = gap * (count - 1).coerceAtLeast(0)
         val fitting = if (constraints.hasBoundedWidth &&
             count > 0
@@ -368,13 +369,13 @@ private class CodeInputTransformation(
     }
 }
 
-private suspend fun Animatable<Float, *>.shake(style: CodeFieldStyleScope) {
-    snapTo(-style.shakeDistance)
+private suspend fun Animatable<Float, *>.shake() {
+    snapTo(-SHAKE_DISTANCE)
     animateTo(
-        targetValue = style.shakeDistance,
+        targetValue = SHAKE_DISTANCE,
         animationSpec = repeatable(
-            iterations = style.shakeLegs,
-            animation = tween(style.shakeLegMillis, easing = LinearEasing),
+            iterations = SHAKE_LEGS,
+            animation = tween(SHAKE_LEG_MILLIS, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
     )
@@ -410,211 +411,92 @@ private fun CodeFieldPreview() {
 @Composable
 private fun CodeFieldLaptopPreview() = CodeFieldPreview()
 
+@Immutable
+private class CodeTexts(
+    val digit: TextStyle,
+    val supporting: TextStyle,
+)
+
+@Composable
+private fun rememberCodeTexts(): CodeTexts {
+    val typography = KotogramTheme.typography
+    return remember(typography) {
+        CodeTexts(
+            digit = typography.headlineMedium.merge(fontFeatureSettings = "tnum"),
+            supporting = typography.bodySmall.merge(textAlign = TextAlign.Center),
+        )
+    }
+}
+
 @Suppress("MagicNumber")
-fun interface CodeFieldStyle : ComponentStyle<CodeFieldStyleScope> {
+fun interface CodeFieldStyle : CustomStyle<CodeFieldStyleScope> {
     companion object : CodeFieldStyle {
         override fun CodeFieldStyleScope.applyStyle() {}
 
         val Default = CodeFieldStyle {
+            val colors = theme.colors
             cellSize(DpSize(43.dp, 51.dp))
             cellSpacing(15.dp)
-            shape(RoundedCornerShape(15.dp))
-            textStyle(
-                theme.typography.headlineSmall.merge(
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Normal,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
-            activeBorderWidth(1.dp)
-            focusedIndicatorColor(theme.colors.primary)
-            unfocusedIndicatorColor(Color.Transparent)
-            disabledIndicatorColor(Color.Transparent)
-            errorIndicatorColor(theme.colors.error)
-            labelColor(theme.colors.onSurfaceVariant)
-            supportingTextStyle(theme.typography.bodyMedium.merge(textAlign = TextAlign.Center))
-            supportingGap(theme.spacing.small)
-            digitRise(5.dp)
-            digitScale(0.1f)
-            digitMillis(200)
-            digitSpring(spring(dampingRatio = 0.656f, stiffness = 180f))
-            borderSpec(tween(200))
-            shakeDistance(3f)
-            shakeLegs(8)
-            shakeLegMillis(40)
+            cell {
+                shape(RoundedCornerShape(15.dp))
+                background(colors.surfaceContainerHighest)
+                border(1.dp, Color.Transparent)
+                animate(tween(200)) {
+                    state(CellActive) {
+                        borderColor(colors.primary)
+                        state(FieldError) { borderColor(colors.error) }
+                    }
+                }
+            }
+            supporting {
+                contentPaddingTop(theme.spacing.small)
+                animate(tween(200)) {
+                    contentColor(colors.onSurfaceVariant)
+                    state(FieldError) { contentColor(colors.error) }
+                    disabled { contentColor(colors.onSurface.copy(alpha = DISABLED_ALPHA)) }
+                }
+            }
         }
 
         val Adaptive = Default then CodeFieldStyle {
             laptop {
                 cellSize(DpSize(40.dp, 40.dp))
                 cellSpacing(8.dp)
-                shape(theme.shapes.medium)
-                textStyle(
-                    theme.typography.headlineSmall.merge(
-                        fontSize = 24.sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                )
+                cell { shape(theme.shapes.medium) }
             }
         }
     }
 }
 
-infix fun CodeFieldStyle.then(other: CodeFieldStyle): CodeFieldStyle = when {
-    other === CodeFieldStyle -> this
+interface CodeFieldStyleScope :
+    StyleScope,
+    NestedStyleProviderStyleScope {
+    fun cellSize(value: DpSize) = CellSize.provide(value)
 
-    this === CodeFieldStyle -> other
+    fun cellSpacing(value: Dp) = CellSpacing.provide(value)
 
-    else -> CodeFieldStyle {
-        with(this@then) { applyStyle() }
-        with(other) { applyStyle() }
-    }
+    fun cell(style: Style) = provideNestedStyle(CellKey, style.toCommonStyle())
+
+    fun supporting(style: Style) = provideNestedStyle(CodeSupportingKey, style.toCommonStyle())
 }
 
-@Suppress("TooManyFunctions")
-class CodeFieldStyleScope(
-    val theme: KotogramTheme.Values,
-    override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<CodeFieldStyleScope>,
-    StyleResolver by DefaultStyleResolver() {
+private class CodeFieldStyleScopeImpl(
+    style: StyleScope,
+    nested: NestedStyleProviderStyleScope,
+) : StyleScope by style,
+    NestedStyleProviderStyleScope by nested,
+    CodeFieldStyleScope
 
-    var cellSize: DpSize = DpSize.Unspecified
-        private set
-
-    var cellSpacing: Dp = Dp.Unspecified
-        private set
-
-    var shape: Shape = RectangleShape
-        private set
-
-    var textStyle: TextStyle = TextStyle.Default
-        private set
-
-    var activeBorderWidth: Dp = Dp.Unspecified
-        private set
-
-    var focusedIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var unfocusedIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var disabledIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var errorIndicatorColor: Color = Color.Unspecified
-        private set
-
-    var labelColor: Color = Color.Unspecified
-        private set
-
-    var supportingTextStyle: TextStyle = TextStyle.Default
-        private set
-
-    var supportingGap: Dp = Dp.Unspecified
-        private set
-
-    var digitRise: Dp = Dp.Unspecified
-        private set
-
-    var digitScale: Float = 1f
-        private set
-
-    var digitMillis: Int = 0
-        private set
-
-    var digitSpring: FiniteAnimationSpec<Float> = snap()
-        private set
-
-    var borderSpec: AnimationSpec<Color> = snap()
-        private set
-
-    var shakeDistance: Float = 0f
-        private set
-
-    var shakeLegs: Int = 0
-        private set
-
-    var shakeLegMillis: Int = 0
-        private set
-
-    fun cellSize(size: DpSize) {
-        cellSize = size
-    }
-
-    fun cellSpacing(spacing: Dp) {
-        cellSpacing = spacing
-    }
-
-    fun shape(shape: Shape) {
-        this.shape = shape
-    }
-
-    fun textStyle(style: TextStyle) {
-        textStyle = style
-    }
-
-    fun activeBorderWidth(width: Dp) {
-        activeBorderWidth = width
-    }
-
-    fun focusedIndicatorColor(color: Color) {
-        focusedIndicatorColor = color
-    }
-
-    fun unfocusedIndicatorColor(color: Color) {
-        unfocusedIndicatorColor = color
-    }
-
-    fun disabledIndicatorColor(color: Color) {
-        disabledIndicatorColor = color
-    }
-
-    fun errorIndicatorColor(color: Color) {
-        errorIndicatorColor = color
-    }
-
-    fun labelColor(color: Color) {
-        labelColor = color
-    }
-
-    fun supportingTextStyle(style: TextStyle) {
-        supportingTextStyle = style
-    }
-
-    fun supportingGap(gap: Dp) {
-        supportingGap = gap
-    }
-
-    fun digitRise(rise: Dp) {
-        digitRise = rise
-    }
-
-    fun digitScale(scale: Float) {
-        digitScale = scale
-    }
-
-    fun digitMillis(millis: Int) {
-        digitMillis = millis
-    }
-
-    fun digitSpring(spec: FiniteAnimationSpec<Float>) {
-        digitSpring = spec
-    }
-
-    fun borderSpec(spec: AnimationSpec<Color>) {
-        borderSpec = spec
-    }
-
-    fun shakeDistance(distance: Float) {
-        shakeDistance = distance
-    }
-
-    fun shakeLegs(legs: Int) {
-        shakeLegs = legs
-    }
-
-    fun shakeLegMillis(millis: Int) {
-        shakeLegMillis = millis
-    }
-}
+private val CellActive = StyleStateKey(false)
+private val CellKey = NestedStyleKey("CodeField.Cell")
+private val CodeSupportingKey = NestedStyleKey("CodeField.Supporting")
+private val CellSize = stylePropertyOf("CodeField.CellSize", ::lerp) { DpSize.Zero }
+private val CellSpacing = stylePropertyOf("CodeField.CellSpacing", ::lerp) { 0.dp }
+private val DigitRise = 5.dp
+private const val DIGIT_SCALE = 0.1f
+private const val DIGIT_MILLIS = 200
+private val DigitSpring = spring<Float>(dampingRatio = 0.656f, stiffness = 180f)
+private const val SHAKE_DISTANCE = 3f
+private const val SHAKE_LEGS = 8
+private const val SHAKE_LEG_MILLIS = 40
+private const val DISABLED_ALPHA = 0.38f

@@ -83,7 +83,8 @@ private suspend fun NSItemProvider.loadImageBytes(): ByteArray? = withContext(Di
 
 @OptIn(ExperimentalForeignApi::class)
 private fun UIImage.toJpeg(): NSData {
-    val (width, height) = size.useContents { width to height }
+    val width = size.useContents { this.width }
+    val height = size.useContents { this.height }
     val scale = minOf(1.0, PHOTO_MAX_SIDE / maxOf(width, height))
     val format = UIGraphicsImageRendererFormat.defaultFormat().apply { this.scale = 1.0 }
     val renderer =

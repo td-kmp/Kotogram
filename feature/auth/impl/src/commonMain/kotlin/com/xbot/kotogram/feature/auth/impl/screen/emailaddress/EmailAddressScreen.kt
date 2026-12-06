@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,8 +36,9 @@ import androidx.compose.ui.unit.isSpecified
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
+import com.xbot.kotogram.core.designsystem.component.GlassButton
 import com.xbot.kotogram.core.designsystem.component.LottieImage
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextField
 import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
 import com.xbot.kotogram.core.designsystem.media.mediaQuery
@@ -49,7 +49,7 @@ import com.xbot.kotogram.core.resources.authemailsetup_placeholder
 import com.xbot.kotogram.core.resources.authemailsetup_title
 import com.xbot.kotogram.core.resources.login_next
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationSendEmailCodeError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -142,7 +142,7 @@ internal fun EmailAddressScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -174,7 +174,7 @@ private fun EmailAddressAction(
     onAction: (EmailAddressScreenAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ProminentButton(
+    GlassButton(
         text = stringResource(Res.string.login_next),
         onClick = { onAction(EmailAddressScreenAction.OnSubmit) },
         state = ButtonState.of(enabled = email.text.isNotBlank(), loading = state.isSubmitting),
@@ -205,7 +205,7 @@ private fun EmailAddressScreenLaptopPreview(
 private class EmailAddressScreenStateProvider : PreviewParameterProvider<EmailAddressScreenState> {
     override val values = sequenceOf(
         EmailAddressScreenState(),
-        EmailAddressScreenState(error = AuthError.InvalidEmail),
+        EmailAddressScreenState(error = AuthorizationSendEmailCodeError.InvalidEmail.localizedMessage()),
     )
 }
 

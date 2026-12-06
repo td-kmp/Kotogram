@@ -6,7 +6,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.AuthorizationStateWaitPassword
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
@@ -19,7 +20,7 @@ import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class PasswordViewModel(
     savedStateHandle: SavedStateHandle,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<PasswordScreenState, PasswordScreenState, Nothing> {
 
@@ -57,8 +58,8 @@ internal class PasswordViewModel(
 
     fun onAction(action: PasswordScreenAction) {
         when (action) {
-            PasswordScreenAction.OnSubmit -> onSubmit()
-            PasswordScreenAction.OnForgotPassword -> onForgotPassword()
+            OnSubmit -> onSubmit()
+            OnForgotPassword -> onForgotPassword()
         }
     }
 
@@ -66,9 +67,10 @@ internal class PasswordViewModel(
         if (state.isSubmitting) return@intent
         reduce { state.copy(isSubmitting = true, error = null) }
         val result = if (state.isRecovering) {
-            authRepository.recoverAuthenticationPassword(recoveryCode.text.toString())
+            authRepository.recoverAuthenticationPassword(recoveryCode.text.toString(), newPassword = "", newHint = "")
+                .mapLeft { it.localizedMessage() }
         } else {
-            authRepository.checkAuthenticationPassword(password.text.toString())
+            authRepository.checkAuthenticationPassword(password.text.toString()).mapLeft { it.localizedMessage() }
         }
         reduce { state.copy(isSubmitting = false, error = result.leftOrNull()) }
     }
@@ -76,7 +78,7 @@ internal class PasswordViewModel(
     private fun onForgotPassword() = intent {
         if (!state.hasRecoveryEmail) return@intent
         authRepository.requestAuthenticationPasswordRecovery().fold(
-            ifLeft = { error -> reduce { state.copy(error = error) } },
+            ifLeft = { error -> reduce { state.copy(error = error.localizedMessage()) } },
             ifRight = { reduce { state.copy(isRecovering = true, error = null) } },
         )
     }

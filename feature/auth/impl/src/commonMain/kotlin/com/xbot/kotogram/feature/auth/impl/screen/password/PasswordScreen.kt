@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,10 +36,11 @@ import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
 import com.xbot.kotogram.core.designsystem.component.CodeField
+import com.xbot.kotogram.core.designsystem.component.GlassButton
 import com.xbot.kotogram.core.designsystem.component.IconButton
 import com.xbot.kotogram.core.designsystem.component.LottieImage
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
 import com.xbot.kotogram.core.designsystem.component.SecureTextField
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextButton
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
@@ -55,7 +55,7 @@ import com.xbot.kotogram.core.resources.login_passwordforgot
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.twostepauth_recoverysent
 import com.xbot.kotogram.core.resources.twostepauth_recoverytitle
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationPasswordVerificationError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -161,7 +161,7 @@ internal fun PasswordScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -233,7 +233,7 @@ private fun PasswordAction(
     onAction: (PasswordScreenAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ProminentButton(
+    GlassButton(
         text = stringResource(Res.string.login_next),
         onClick = { onAction(PasswordScreenAction.OnSubmit) },
         state = ButtonState.of(enabled = true, loading = state.isSubmitting),
@@ -272,7 +272,7 @@ private class PasswordScreenStateProvider : PreviewParameterProvider<PasswordScr
     )
     override val values = sequenceOf(
         protected,
-        protected.copy(error = AuthError.InvalidPassword),
+        protected.copy(error = AuthorizationPasswordVerificationError.InvalidPassword.localizedMessage()),
         protected.copy(isRecovering = true),
     )
 }

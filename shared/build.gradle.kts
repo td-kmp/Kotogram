@@ -12,7 +12,9 @@ kotlin {
     android {
         namespace = "com.xbot.kotogram.shared"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -39,24 +41,32 @@ kotlin {
     jvmToolchain(25)
 
     sourceSets {
+        androidMain.dependencies {
+            implementation(libs.androidx.webkit)
+            implementation(libs.androidx.work.runtime)
+            implementation(libs.koin.android)
+        }
+        jvmMain.dependencies {
+            implementation(libs.nucleus.webview)
+            implementation(libs.nucleus.notification.common)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
         commonMain.dependencies {
-            implementation(projects.core.account)
+            api(projects.core.telegram.api)
+            implementation(projects.core.telegram.impl)
             implementation(projects.core.designsystem.components)
-            implementation(projects.feature.media.data)
+            implementation(projects.core.media)
             implementation(projects.core.navigation.impl)
             implementation(projects.core.resources)
             implementation(projects.feature.auth.api)
-            implementation(projects.feature.auth.data)
             implementation(projects.feature.auth.impl)
             implementation(projects.feature.chats.api)
-            implementation(projects.feature.chats.data)
             implementation(projects.feature.chats.impl)
-            implementation(projects.feature.language.data)
-            implementation(projects.feature.language.impl)
+            implementation(projects.feature.settings.api)
+            implementation(projects.feature.settings.impl)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
@@ -75,6 +85,7 @@ kotlin {
             implementation(libs.koin.compose.navigation3)
             implementation(libs.kermit)
             implementation(libs.kermit.koin)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

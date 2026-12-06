@@ -1,0 +1,20 @@
+package com.xbot.kotogram.core.telegram.peers
+
+import android.icu.text.Transliterator
+
+// Adapted from CoreFoundation's CFStringTransform: the ICU transforms its kCFStringTransform constants name.
+internal class AndroidStringTransliteration : StringTransliteration {
+    private val combiningMarks = Transliterator.getInstance(STRIP_COMBINING_MARKS)
+    private val latin = Transliterator.getInstance(TO_LATIN)
+
+    override fun stripCombiningMarks(string: String): String = synchronized(this) {
+        combiningMarks.transliterate(string)
+    }
+
+    override fun toLatin(string: String): String = synchronized(this) { latin.transliterate(string) }
+
+    private companion object {
+        const val STRIP_COMBINING_MARKS = "NFD; [:Mn:] Remove; NFC"
+        const val TO_LATIN = "Any-Latin"
+    }
+}

@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,8 +32,9 @@ import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
 import com.xbot.kotogram.core.designsystem.component.CodeField
+import com.xbot.kotogram.core.designsystem.component.GlassButton
 import com.xbot.kotogram.core.designsystem.component.LottieImage
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
 import com.xbot.kotogram.core.designsystem.media.mediaQuery
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
@@ -43,7 +43,7 @@ import com.xbot.kotogram.core.resources.login_header_code
 import com.xbot.kotogram.core.resources.login_new_code_email
 import com.xbot.kotogram.core.resources.login_next
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationEmailVerificationError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -140,13 +140,13 @@ internal fun EmailCodeScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
                         }
                         if (nextVisible) {
-                            ProminentButton(
+                            GlassButton(
                                 text = stringResource(Res.string.login_next),
                                 onClick = { onAction(EmailCodeScreenAction.OnSubmit) },
                                 state = ButtonState.of(
@@ -177,7 +177,8 @@ private fun EmailCodeScreenLaptopPreview(
 
 private class EmailCodeScreenStateProvider : PreviewParameterProvider<EmailCodeScreenState> {
     private val sent = EmailCodeScreenState(emailPattern = "j*****@g****.com", codeLength = 6)
-    override val values = sequenceOf(sent, sent.copy(error = AuthError.InvalidCode))
+    override val values =
+        sequenceOf(sent, sent.copy(error = AuthorizationEmailVerificationError.InvalidCode.localizedMessage()))
 }
 
 private const val STICKER = "files/letter.lottie"

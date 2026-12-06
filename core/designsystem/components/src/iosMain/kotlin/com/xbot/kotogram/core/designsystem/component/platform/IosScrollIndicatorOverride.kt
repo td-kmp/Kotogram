@@ -33,9 +33,7 @@ internal object IosScrollIndicatorOverride : ScrollIndicatorOverride {
         val currentState by rememberUpdatedState(state)
         val mirror = remember { ScrollMirror { scope.launch { currentState.scrollToFraction(it) } } }
         LaunchedEffect(mirror, state) {
-            snapshotFlow { state.positionFraction to state.sizeFraction }.collect { (position, size) ->
-                mirror.update(position, size)
-            }
+            snapshotFlow { state.positionFraction to state.sizeFraction }.collect { mirror.update(it.first, it.second) }
         }
         OverlayView(
             factory = {

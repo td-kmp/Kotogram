@@ -12,9 +12,11 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.xbot.kotogram.core.designsystem.media.LocalUiMediaScope
 import com.xbot.kotogram.core.designsystem.style.LocalMediaQueryInfo
 import com.xbot.kotogram.core.designsystem.theme.DayClassicColorScheme
@@ -32,30 +34,35 @@ import com.xbot.kotogram.core.designsystem.theme.rememberKotogramTypography
 @Composable
 fun KotogramTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = kotogramColorScheme(darkTheme, dynamicColor)
     val spacing = remember { KotogramSpacing() }
+    val mediaQueryInfo = platformMediaQueryInfo()
     CompositionLocalProvider(
         LocalKotogramSpacing provides spacing,
         LocalUiMediaScope provides platformUiMediaScope(),
-        LocalMediaQueryInfo provides platformMediaQueryInfo(),
+        LocalMediaQueryInfo provides mediaQueryInfo,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = rememberKotogramTypography(),
+            typography = rememberKotogramTypography(laptop = mediaQueryInfo.isLaptop),
             shapes = KotogramShapes,
         ) {
-            CompositionLocalProvider(*indicationOverrides(), content = content)
+            CompositionLocalProvider(
+                *indicationOverrides(),
+                LocalKotogramTheme provides KotogramTheme.values,
+                content = content,
+            )
         }
     }
 }
 
-private fun indicationOverrides(): Array<ProvidedValue<*>> = if (currentPlatform.isApple) {
-    arrayOf(LocalIndication provides DimIndication, LocalRippleConfiguration provides null)
+internal fun indicationOverrides(): Array<ProvidedValue<*>> = if (currentPlatform.isApple) {
+    [LocalIndication provides DimIndication, LocalRippleConfiguration provides null]
 } else {
-    emptyArray()
+    []
 }
 
 @Composable
@@ -66,6 +73,9 @@ internal fun kotogramColorScheme(
     val dynamicColorScheme = if (dynamicColor) platformDynamicColorScheme(darkTheme) else null
     return dynamicColorScheme ?: if (darkTheme) NightAccentColorScheme else DayClassicColorScheme
 }
+
+val LocalKotogramTheme: ProvidableCompositionLocal<KotogramTheme.Values> =
+    staticCompositionLocalOf { error("No KotogramTheme") }
 
 object KotogramTheme {
     val colors: ColorScheme

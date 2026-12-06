@@ -22,6 +22,7 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(projects.shared)
             implementation(projects.core.designsystem.theme)
+            implementation(projects.core.designsystem.components)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)

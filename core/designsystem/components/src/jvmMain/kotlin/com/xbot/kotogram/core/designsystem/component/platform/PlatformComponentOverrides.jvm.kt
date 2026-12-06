@@ -5,10 +5,10 @@ import androidx.compose.runtime.ProvidedValue
 import com.xbot.kotogram.core.designsystem.appkit.MacGlassButton
 import com.xbot.kotogram.core.designsystem.component.AppleTopBarOverride
 import com.xbot.kotogram.core.designsystem.component.LocalCheckboxOverride
+import com.xbot.kotogram.core.designsystem.component.LocalGlassButtonOverride
 import com.xbot.kotogram.core.designsystem.component.LocalGlassIconButtonOverride
 import com.xbot.kotogram.core.designsystem.component.LocalMenuOverride
 import com.xbot.kotogram.core.designsystem.component.LocalProgressIndicatorOverride
-import com.xbot.kotogram.core.designsystem.component.LocalProminentButtonOverride
 import com.xbot.kotogram.core.designsystem.component.LocalScrollIndicatorOverride
 import com.xbot.kotogram.core.designsystem.component.LocalSwitchOverride
 import com.xbot.kotogram.core.designsystem.component.LocalTopBarOverride
@@ -17,16 +17,17 @@ import dev.nucleusframework.window.tao.LocalTaoWindow
 
 @Composable
 internal actual fun platformComponentOverrides(): Array<ProvidedValue<*>> {
-    if (!currentPlatform.isApple || LocalTaoWindow.current == null) return emptyArray()
+    if (!currentPlatform.isApple) return []
+    val native = LocalTaoWindow.current != null
     return listOfNotNull(
-        LocalProgressIndicatorOverride provides MacSpinnerOverride,
-        LocalMenuOverride provides MacPopUpMenuOverride,
-        LocalSwitchOverride provides MacSwitchOverride,
-        LocalCheckboxOverride provides MacCheckboxOverride,
-        LocalScrollIndicatorOverride provides MacScrollIndicatorOverride,
         LocalTopBarOverride provides AppleTopBarOverride,
-        if (hasGlassButtons) LocalProminentButtonOverride provides MacGlassProminentButtonOverride else null,
-        if (hasGlassButtons) LocalGlassIconButtonOverride provides MacGlassIconButtonOverride else null,
+        if (native) LocalProgressIndicatorOverride provides MacSpinnerOverride else null,
+        if (native) LocalMenuOverride provides MacPopUpMenuOverride else null,
+        if (native) LocalSwitchOverride provides MacSwitchOverride else null,
+        if (native) LocalCheckboxOverride provides MacCheckboxOverride else null,
+        if (native) LocalScrollIndicatorOverride provides MacScrollIndicatorOverride else null,
+        if (native && hasGlassButtons) LocalGlassButtonOverride provides MacGlassButtonOverride else null,
+        if (native && hasGlassButtons) LocalGlassIconButtonOverride provides MacGlassIconButtonOverride else null,
     ).toTypedArray()
 }
 

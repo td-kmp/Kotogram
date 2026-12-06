@@ -12,8 +12,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -27,6 +25,8 @@ import com.xbot.kotogram.catalog.model.CatalogExample
 import com.xbot.kotogram.catalog.model.CatalogPage
 import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
+import com.xbot.kotogram.core.designsystem.component.Icon
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextField
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 
@@ -36,7 +36,7 @@ internal val TextFieldPage = CatalogPage(
     name = "TextField",
     description = "Telegram for macOS's input over BasicTextField on a laptop, larger and with a focus ring on " +
         "touch screens. It takes a TextFieldState, plus a title and a suggestion above the field.",
-    examples = listOf(
+    examples = [
         CatalogExample("Placeholder") {
             TextField(state = rememberTextFieldState(), placeholder = { Text("Enter a username") })
         },
@@ -93,7 +93,7 @@ internal val TextFieldPage = CatalogPage(
         CatalogExample("Focused: a ring on touch screens, none on a laptop") {
             FocusedTextField()
         },
-    ),
+    ],
 )
 
 @Composable

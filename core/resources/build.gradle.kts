@@ -14,7 +14,9 @@ kotlin {
     android {
         namespace = "com.xbot.kotogram.core.resources"
         compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt())
+            version = release(libs.versions.android.compilesdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
+            }
         }
         minSdk {
             version = release(libs.versions.android.minsdk.get().toInt())
@@ -40,8 +42,10 @@ kotlin {
     dependencies {
         api(libs.compose.resources)
         api(libs.compose.ui)
+        api(projects.core.telegram.api)
         api(libs.tdlib.client)
         api(libs.kotlinx.coroutines.core)
+        implementation(libs.kotlinx.datetime)
         implementation(libs.compose.runtime)
     }
 

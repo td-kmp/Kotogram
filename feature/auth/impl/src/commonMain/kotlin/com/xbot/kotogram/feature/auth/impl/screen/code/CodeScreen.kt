@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,14 +38,16 @@ import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
 import com.xbot.kotogram.core.designsystem.component.CodeField
+import com.xbot.kotogram.core.designsystem.component.GlassButton
 import com.xbot.kotogram.core.designsystem.component.LottieImage
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextButton
 import com.xbot.kotogram.core.designsystem.component.TextField
 import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
 import com.xbot.kotogram.core.designsystem.media.mediaQuery
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
+import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.annotatedStringResource
 import com.xbot.kotogram.core.resources.editaccount_changenumber
 import com.xbot.kotogram.core.resources.extensions.description
@@ -57,9 +58,9 @@ import com.xbot.kotogram.core.resources.login_sendsmsifnotreceivedappcode
 import com.xbot.kotogram.core.resources.login_willcall
 import com.xbot.kotogram.core.resources.login_willsendsms
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.extensions.length
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeVerificationError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
+import com.xbot.kotogram.feature.auth.impl.extensions.length
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.AuthenticationCodeTypeCall
@@ -152,13 +153,13 @@ internal fun CodeScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
                         }
                         if (nextVisible) {
-                            ProminentButton(
+                            GlassButton(
                                 text = stringResource(Res.string.login_next),
                                 onClick = { onAction(CodeScreenAction.OnSubmit) },
                                 state = ButtonState.of(
@@ -200,7 +201,7 @@ private fun CodeHeader(
 private fun CodeInput(
     info: AuthenticationCodeInfo?,
     code: TextFieldState,
-    error: AuthError?,
+    error: StringResource?,
     onAction: (CodeScreenAction) -> Unit,
     focusRequester: FocusRequester,
 ) {
@@ -295,6 +296,9 @@ private class CodeScreenStateProvider : PreviewParameterProvider<CodeScreenState
                 nextType = AuthenticationCodeTypeCall(length = 5),
             ),
         ),
-        CodeScreenState(info = info.copy(nextType = null), error = AuthError.InvalidCode),
+        CodeScreenState(
+            info = info.copy(nextType = null),
+            error = AuthorizationCodeVerificationError.InvalidCode.localizedMessage(),
+        ),
     )
 }

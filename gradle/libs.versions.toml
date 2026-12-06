@@ -1,24 +1,29 @@
 [versions]
+icu4j = "79.1"
 # Android
-android-minsdk = "24"
+android-minsdk = "29"
 android-targetsdk = "37"
 android-compilesdk = "37"
+android-minorsdk = "1"
 android-gradle-plugin = "9.4.1"
 android-desugar-jdk = "2.1.5"
 
 # Kotlin
-kotlin = "2.4.20"
-compose-multiplatform = "1.12.1"
-compose-material3 = "1.12.0-alpha03"
+kotlin = "2.5.0"
+compose-multiplatform = "1.13.0"
+compose-material3 = "1.13.0"
 
 # AndroidX
 androidx-activity = "1.13.0"
 androidx-core = "1.16.0"
+androidx-work = "2.12.0"
+androidx-webkit = "1.18.0"
 androidx-core-splashscreen = "1.2.0"
 
 # Jetbrains
 kotlinx-coroutines = "1.11.0"
-kotlinx-serialization = "1.11.0"
+intellij-coroutines = "1.11.0-intellij-1"
+kotlinx-serialization = "1.13.0"
 kotlinx-collections-immutable = "0.5.2"
 kotlinx-browser = "0.5.0"
 kotlinx-datetime = "0.8.0"
@@ -29,22 +34,25 @@ androidx-datastore = "1.3.0-rc01"
 okio = "3.18.2"
 androidx-lifecycle = "2.11.0"
 androidx-window = "1.5.0"
-androidx-navigation3 = "1.2.0-rc01"
+androidx-navigation3 = "1.2.0"
 androidx-navigation3-runtime = "1.2.0"
 androidx-navigationevent = "1.1.0"
 
 # Libraries
-tdlib = "1.8.69-1.0.0-alpha02"
+tdlib = "1.8.71-1.0.0-alpha04"
 calf = "0.14.0"
+filekit = "0.17.1"
 coil = "3.6.3"
-haze = "2.0.1"
+haze = "2.2.0"
+graphics-shapes = "1.1.0"
 compottie = "2.3.3"
 qrose = "1.3.1"
-nucleus = "3.0.0-dev-202611061347"
+nucleus = "3.0.3"
 nna = "0.8.0"
 roborazzi = "1.77.0"
 orbit = "12.0.1"
 koin = "4.2.2"
+leakcanary = "2.14"
 buildkonfig = "0.23.0"
 
 # Code quality
@@ -54,6 +62,8 @@ detekt = "2.0.0-alpha.6"
 compose-rules = "0.6.8"
 
 [libraries]
+icu4j = { group = "com.ibm.icu", name = "icu4j", version.ref = "icu4j" }
+intellij-coroutines = { group = "org.jetbrains.intellij.deps.kotlinx", name = "kotlinx-coroutines-core-jvm", version.ref = "intellij-coroutines" }
 # Android
 android-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "android-desugar-jdk" }
 
@@ -69,6 +79,8 @@ compose-resources = { group = "org.jetbrains.compose.components", name = "compon
 # AndroidX
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidx-activity" }
 androidx-core = { group = "androidx.core", name = "core", version.ref = "androidx-core" }
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "androidx-work" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "androidx-webkit" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidx-core-splashscreen" }
 
 # Jetbrains
@@ -80,6 +92,7 @@ kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime",
 kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 arrow-core = { group = "io.arrow-kt", name = "arrow-core", version.ref = "arrow" }
 androidx-datastore-preferences-core = { group = "androidx.datastore", name = "datastore-preferences-core", version.ref = "androidx-datastore" }
+androidx-datastore-core-okio = { group = "androidx.datastore", name = "datastore-core-okio", version.ref = "androidx-datastore" }
 okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
 kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
@@ -87,6 +100,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
@@ -103,15 +117,19 @@ coil-core = { group = "io.coil-kt.coil3", name = "coil-core", version.ref = "coi
 coil-compose-core = { group = "io.coil-kt.coil3", name = "coil-compose-core", version.ref = "coil" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
+androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphics-shapes" }
 compottie = { group = "io.github.alexzhirkevich", name = "compottie", version.ref = "compottie" }
 compottie-dot = { group = "io.github.alexzhirkevich", name = "compottie-dot", version.ref = "compottie" }
 qrose = { group = "io.github.alexzhirkevich", name = "qrose", version.ref = "qrose" }
 qrose-encoder-matrix = { group = "io.github.alexzhirkevich", name = "qrose-encoder-matrix", version.ref = "qrose" }
 calf-permissions = { group = "com.mohamedrejeb.calf", name = "calf-permissions", version.ref = "calf" }
 calf-file-picker = { group = "com.mohamedrejeb.calf", name = "calf-file-picker", version.ref = "calf" }
+filekit-core = { group = "io.github.vinceglb", name = "filekit-core", version.ref = "filekit" }
+nucleus-webview = { group = "dev.nucleusframework", name = "nucleus.webview", version.ref = "nucleus" }
+nucleus-notification-common = { group = "dev.nucleusframework", name = "nucleus.notification-common", version.ref = "nucleus" }
 nucleus-application = { group = "dev.nucleusframework", name = "nucleus.nucleus-application", version.ref = "nucleus" }
-nucleus-decorated-window-tao = { group = "dev.nucleusframework", name = "nucleus.decorated-window-tao", version.ref = "nucleus" }
-nucleus-decorated-window-material3 = { group = "dev.nucleusframework", name = "nucleus.decorated-window-material3", version.ref = "nucleus" }
+nucleus-window-runtime = { group = "dev.nucleusframework", name = "nucleus.window-runtime", version.ref = "nucleus" }
+nucleus-window-material3 = { group = "dev.nucleusframework", name = "nucleus.window-material3", version.ref = "nucleus" }
 orbit-core = { group = "org.orbit-mvi", name = "orbit-core", version.ref = "orbit" }
 orbit-viewmodel = { group = "org.orbit-mvi", name = "orbit-viewmodel", version.ref = "orbit" }
 orbit-compose = { group = "org.orbit-mvi", name = "orbit-compose", version.ref = "orbit" }
@@ -119,6 +137,7 @@ orbit-test = { group = "org.orbit-mvi", name = "orbit-test", version.ref = "orbi
 koin-core = { group = "io.insert-koin", name = "koin-core", version.ref = "koin" }
 koin-core-viewmodel = { group = "io.insert-koin", name = "koin-core-viewmodel", version.ref = "koin" }
 koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = "koin" }
+leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 koin-compose = { group = "io.insert-koin", name = "koin-compose", version.ref = "koin" }
 koin-compose-viewmodel = { group = "io.insert-koin", name = "koin-compose-viewmodel", version.ref = "koin" }
 koin-compose-navigation3 = { group = "io.insert-koin", name = "koin-compose-navigation3", version.ref = "koin" }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,10 +30,11 @@ import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.animation.rememberNavTransitions
 import com.xbot.kotogram.core.designsystem.component.Checkbox
+import com.xbot.kotogram.core.designsystem.component.GlassButton
 import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.ProgressIndicator
-import com.xbot.kotogram.core.designsystem.component.ProminentButton
 import com.xbot.kotogram.core.designsystem.component.Switch
+import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextButton
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import kotlinx.coroutines.delay
@@ -47,7 +47,7 @@ internal val TransitionsPage = CatalogPage(
         "controls. On macOS and iOS those lie over the Compose canvas, so nothing Compose draws covers them: the " +
         "transition clips the screen underneath to the part still seen, and the controls are cut with it. " +
         "-Dcatalog.autoplay=true pushes and pops by itself.",
-    examples = listOf(CatalogExample("Push and pop") { TransitionsExample() }),
+    examples = [CatalogExample("Push and pop") { TransitionsExample() }],
 )
 
 @Composable
@@ -109,9 +109,9 @@ private fun TransitionScreen(
             Toggles()
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            ProminentButton("Next", onClick = onNext)
+            GlassButton("Next", onClick = onNext)
             Box(Modifier.background(Marker).padding(spacing.small)) { TextButton(onClick = onNext) { Text("Compose") } }
-            ProminentButton("Next", onClick = onNext)
+            GlassButton("Next", onClick = onNext)
         }
     }
 }

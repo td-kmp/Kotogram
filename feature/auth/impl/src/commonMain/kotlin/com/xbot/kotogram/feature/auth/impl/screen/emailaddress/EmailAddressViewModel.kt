@@ -6,14 +6,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import kotlinx.coroutines.flow.drop
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class EmailAddressViewModel(
     savedStateHandle: SavedStateHandle,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<EmailAddressScreenState, EmailAddressScreenState, Nothing> {
 
@@ -29,7 +30,7 @@ internal class EmailAddressViewModel(
 
     fun onAction(action: EmailAddressScreenAction) {
         when (action) {
-            EmailAddressScreenAction.OnSubmit -> onSubmit()
+            OnSubmit -> onSubmit()
         }
     }
 
@@ -38,6 +39,6 @@ internal class EmailAddressViewModel(
         if (address.isEmpty() || state.isSubmitting) return@intent
         reduce { state.copy(isSubmitting = true, error = null) }
         val error = authRepository.setAuthenticationEmailAddress(address).leftOrNull()
-        reduce { state.copy(isSubmitting = false, error = error) }
+        reduce { state.copy(isSubmitting = false, error = error?.localizedMessage()) }
     }
 }
