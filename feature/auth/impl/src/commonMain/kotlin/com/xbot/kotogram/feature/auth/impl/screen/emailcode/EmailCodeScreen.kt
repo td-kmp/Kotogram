@@ -43,7 +43,7 @@ import com.xbot.kotogram.core.resources.login_header_code
 import com.xbot.kotogram.core.resources.login_new_code_email
 import com.xbot.kotogram.core.resources.login_next
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationEmailVerificationError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -140,7 +140,7 @@ internal fun EmailCodeScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -177,7 +177,8 @@ private fun EmailCodeScreenLaptopPreview(
 
 private class EmailCodeScreenStateProvider : PreviewParameterProvider<EmailCodeScreenState> {
     private val sent = EmailCodeScreenState(emailPattern = "j*****@g****.com", codeLength = 6)
-    override val values = sequenceOf(sent, sent.copy(error = AuthError.InvalidCode))
+    override val values =
+        sequenceOf(sent, sent.copy(error = AuthorizationEmailVerificationError.InvalidCode.localizedMessage()))
 }
 
 private const val STICKER = "files/letter.lottie"

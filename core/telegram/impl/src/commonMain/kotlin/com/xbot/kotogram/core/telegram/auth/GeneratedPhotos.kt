@@ -1,0 +1,63 @@
+package com.xbot.kotogram.core.telegram.auth
+
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.request
+import io.xbot.tdlib.api.Error
+import io.xbot.tdlib.api.FinishFileGeneration
+import io.xbot.tdlib.api.InputFile
+import io.xbot.tdlib.api.InputFileGenerated
+import io.xbot.tdlib.api.UpdateFileGenerationStart
+import io.xbot.tdlib.api.WriteGeneratedFilePart
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+// Adapted from TDLib's file generation: a photo in memory becomes a file TDLib asks for once it uploads it.
+internal class GeneratedPhotos : ManagedOperation {
+    private val pending = MutableStateFlow(emptyMap<String, ByteArray>())
+
+    @OptIn(ExperimentalUuidApi::class)
+    fun add(jpeg: ByteArray): InputFile {
+        val conversion = CONVERSION_PREFIX + Uuid.random()
+        pending.update { it + (conversion to jpeg) }
+        return InputFileGenerated(
+            originalPath = "photo.jpg",
+            conversion = conversion,
+            expectedSize = jpeg.size.toLong(),
+        )
+    }
+
+    override fun start(instance: TdlibInstance) {
+        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            instance.client.updatesOf<UpdateFileGenerationStart>().collect { update ->
+                if (update.conversion.startsWith(CONVERSION_PREFIX)) generate(instance, update)
+            }
+        }
+    }
+
+    private suspend fun generate(
+        instance: TdlibInstance,
+        update: UpdateFileGenerationStart,
+    ) {
+        val jpeg = pending.value[update.conversion]
+        val written = jpeg?.let {
+            instance.client.request(WriteGeneratedFilePart(generationId = update.generationId, data = it))
+        }
+        val error = when {
+            written == null -> Error(code = FAILED, message = "The photo is no longer in memory")
+            written.isLeft() -> Error(code = FAILED, message = written.leftOrNull().toString())
+            else -> null
+        }
+        instance.client.request(FinishFileGeneration(generationId = update.generationId, error = error))
+        pending.update { it - update.conversion }
+    }
+
+    private companion object {
+        const val CONVERSION_PREFIX = "kotogram_photo#"
+        const val FAILED = 400
+    }
+}

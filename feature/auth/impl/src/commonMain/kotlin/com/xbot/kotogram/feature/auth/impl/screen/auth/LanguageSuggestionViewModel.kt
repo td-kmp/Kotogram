@@ -1,26 +1,28 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import androidx.lifecycle.ViewModel
+import com.xbot.kotogram.core.telegram.account.AccountRepository
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationRepository
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class LanguageSuggestionViewModel(
     private val suggestedLocalizationRepository: SuggestedLocalizationRepository,
     private val localizationRepository: LocalizationRepository,
-    private val authRepository: AuthRepository,
+    private val accountRepository: AccountRepository,
 ) : ViewModel(),
     OrbitContainerHost<LanguageSuggestionState, LanguageSuggestionState, Nothing> {
 
     override val container = orbitContainer<LanguageSuggestionState, Nothing>(LanguageSuggestionState()) {
         combine(
             suggestedLocalizationRepository.currentlySuggestedLocalization(extractKeys = [CONTINUE_ON_LANGUAGE]),
-            authRepository.isFirstSignIn,
+            accountRepository.activeAccounts.map { it.accounts.isEmpty() }.distinctUntilChanged(),
         ) { info, isFirst ->
             info?.takeIf { isFirst }?.let(::suggestionOf)
         }.collect { suggestion -> reduce { state.copy(suggestion = suggestion) } }

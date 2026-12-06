@@ -1,9 +1,10 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import com.xbot.kotogram.feature.auth.api.AuthStep
-import com.xbot.kotogram.feature.auth.domain.LoginEntry
-import com.xbot.kotogram.feature.auth.domain.model.LoginFlow
-import com.xbot.kotogram.feature.auth.impl.FakeAuthRepository
+import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
+import com.xbot.kotogram.feature.auth.impl.FakeUnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
+import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.AuthenticationCodeTypeSms
 import io.xbot.tdlib.api.AuthorizationStateWaitCode
@@ -20,7 +21,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AuthViewModelTest {
-    private val repository = FakeAuthRepository()
+    private val repository = FakeUnauthorizedAuthRepository()
+    private val accounts = FakeAccountRepository(repository)
 
     @Test
     fun theQrCodeIsTheEntryBeforeTheFirstStep() = runTest {
@@ -69,7 +71,7 @@ class AuthViewModelTest {
             [AuthStep.PhoneNumber],
             backStack(LoginFlow.QrCodeFirst, AuthScreenAction.OnPhoneLoginClick),
         )
-        assertEquals(0, repository.restarts)
+        assertEquals(0, accounts.restarts)
     }
 
     @Test
@@ -79,7 +81,7 @@ class AuthViewModelTest {
             [AuthStep.QrCode],
             backStack(LoginFlow.QrCodeFirst, AuthScreenAction.OnQrLoginClick),
         )
-        assertEquals(1, repository.restarts)
+        assertEquals(1, accounts.restarts)
     }
 
     @Test
@@ -114,7 +116,7 @@ class AuthViewModelTest {
         afterAction: () -> Unit = {},
     ): AuthScreenState {
         lateinit var state: AuthScreenState
-        AuthViewModel(flow, LoginEntry(flow), repository).testWithInternalState(this) {
+        AuthViewModel(flow, LoginEntry(flow), repository, accounts).testWithInternalState(this) {
             val onCreate = runOnCreate()
             runCurrent()
             action?.let(containerHost::onAction)

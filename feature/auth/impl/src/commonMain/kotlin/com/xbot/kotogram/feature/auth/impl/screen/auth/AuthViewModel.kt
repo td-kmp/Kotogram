@@ -1,23 +1,27 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import androidx.lifecycle.ViewModel
+import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
 import com.xbot.kotogram.feature.auth.api.AuthStep
-import com.xbot.kotogram.feature.auth.domain.LoginEntry
-import com.xbot.kotogram.feature.auth.domain.model.LoginFlow
-import com.xbot.kotogram.feature.auth.domain.model.LoginMethod
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
 import com.xbot.kotogram.feature.auth.impl.extensions.toAuthStep
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
+import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
+import com.xbot.kotogram.feature.auth.impl.model.LoginMethod
 import io.xbot.tdlib.api.AuthorizationState
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class AuthViewModel(
     private val flow: LoginFlow,
     private val loginEntry: LoginEntry,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
+    private val accountRepository: AccountRepository,
 ) : ViewModel(),
     OrbitContainerHost<AuthScreenState, AuthScreenState, Nothing> {
 
@@ -60,7 +64,7 @@ internal class AuthViewModel(
         loginEntry.method.value = LoginMethod.QrCode
         // Workaround: past a step the server answers AUTH_TOKEN_ALREADY_ACCEPTED, so sign-in starts over as in Unigram.
         if (authRepository.authorizationState.first().toAuthStep() != null) {
-            authRepository.restartSignIn()
+            withContext(NonCancellable) { accountRepository.restartAuth() }
         }
     }
 

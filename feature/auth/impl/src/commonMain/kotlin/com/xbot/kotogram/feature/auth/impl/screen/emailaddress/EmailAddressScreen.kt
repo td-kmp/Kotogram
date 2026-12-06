@@ -49,7 +49,7 @@ import com.xbot.kotogram.core.resources.authemailsetup_placeholder
 import com.xbot.kotogram.core.resources.authemailsetup_title
 import com.xbot.kotogram.core.resources.login_next
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationSendEmailCodeError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -142,7 +142,7 @@ internal fun EmailAddressScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -205,7 +205,7 @@ private fun EmailAddressScreenLaptopPreview(
 private class EmailAddressScreenStateProvider : PreviewParameterProvider<EmailAddressScreenState> {
     override val values = sequenceOf(
         EmailAddressScreenState(),
-        EmailAddressScreenState(error = AuthError.InvalidEmail),
+        EmailAddressScreenState(error = AuthorizationSendEmailCodeError.InvalidEmail.localizedMessage()),
     )
 }
 

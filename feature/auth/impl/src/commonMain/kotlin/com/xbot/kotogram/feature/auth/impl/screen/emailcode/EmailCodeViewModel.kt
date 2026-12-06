@@ -7,7 +7,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.AuthorizationStateWaitEmailCode
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
@@ -19,7 +20,7 @@ import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class EmailCodeViewModel(
     savedStateHandle: SavedStateHandle,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<EmailCodeScreenState, EmailCodeScreenState, Nothing> {
 
@@ -61,6 +62,6 @@ internal class EmailCodeViewModel(
         reduce { state.copy(isSubmitting = true, error = null) }
         val error = authRepository.checkAuthenticationEmailCode(value).leftOrNull()
         if (error != null) code.clearText()
-        reduce { state.copy(isSubmitting = false, error = error) }
+        reduce { state.copy(isSubmitting = false, error = error?.localizedMessage()) }
     }
 }

@@ -7,11 +7,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
+import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
 import com.xbot.kotogram.core.telegram.localization.CountryRepository
-import com.xbot.kotogram.feature.auth.domain.LoginEntry
-import com.xbot.kotogram.feature.auth.domain.extensions.acceptsPhoneNumber
-import com.xbot.kotogram.feature.auth.domain.model.EnteredPhoneNumber
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.acceptsPhoneNumber
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
+import com.xbot.kotogram.feature.auth.impl.model.EnteredPhoneNumber
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.CountryInfo
@@ -29,7 +31,8 @@ internal class PhoneViewModel(
     savedStateHandle: SavedStateHandle,
     private val loginEntry: LoginEntry,
     private val countryRepository: CountryRepository,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
+    private val accountRepository: AccountRepository,
 ) : ViewModel(),
     OrbitContainerHost<PhoneScreenState, PhoneScreenState, PhoneScreenSideEffect> {
 
@@ -131,7 +134,7 @@ internal class PhoneViewModel(
         if (authorizationState is AuthorizationStateWaitOtherDeviceConfirmation) {
             reduce { state.copy(isSubmitting = true, error = null) }
             loginEntry.pendingPhoneNumber.value = phoneNumber
-            authRepository.restartSignIn()
+            accountRepository.restartAuth()
         } else {
             submit(phoneNumber)
         }
@@ -140,7 +143,7 @@ internal class PhoneViewModel(
     private suspend fun Syntax<PhoneScreenState, PhoneScreenSideEffect>.submit(phoneNumber: EnteredPhoneNumber) {
         reduce { state.copy(isSubmitting = true, error = null) }
         authRepository.setAuthenticationPhoneNumber(phoneNumber.international).fold(
-            ifLeft = { error -> reduce { state.copy(isSubmitting = false, error = error) } },
+            ifLeft = { error -> reduce { state.copy(isSubmitting = false, error = error.localizedMessage()) } },
             ifRight = {
                 reduce { state.copy(isSubmitting = false) }
                 postSideEffect(PhoneScreenSideEffect.Submitted)

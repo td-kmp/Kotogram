@@ -7,8 +7,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
-import com.xbot.kotogram.feature.auth.domain.extensions.length
-import com.xbot.kotogram.feature.auth.domain.repository.AuthRepository
+import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.feature.auth.impl.extensions.length
+import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.AuthorizationStateWaitCode
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -22,7 +23,7 @@ import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class CodeViewModel(
     savedStateHandle: SavedStateHandle,
-    private val authRepository: AuthRepository,
+    private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<CodeScreenState, CodeScreenState, Nothing> {
 
@@ -68,7 +69,7 @@ internal class CodeViewModel(
     private fun onResend() = intent {
         if (!state.canResend) return@intent
         authRepository.resendAuthenticationCode().onLeft { error ->
-            reduce { state.copy(error = error) }
+            reduce { state.copy(error = error.localizedMessage()) }
         }
     }
 
@@ -78,7 +79,7 @@ internal class CodeViewModel(
         reduce { state.copy(isSubmitting = true, error = null) }
         val error = authRepository.checkAuthenticationCode(value).leftOrNull()
         if (error != null) code.clearText()
-        reduce { state.copy(isSubmitting = false, error = error) }
+        reduce { state.copy(isSubmitting = false, error = error?.localizedMessage()) }
     }
 
     private companion object {

@@ -79,7 +79,19 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: `core:telegram`, stage 7 (background work)**, uncommitted
+**2026-12-06: `core:telegram`, stage 8 (signing in)**, uncommitted
+([research/core-telegram/08-auth.md](research/core-telegram/08-auth.md)):
+- **The developer's decisions:**
+  - the sign-in and the signed-in account's `Auth`, as iOS's two;
+  - iOS's error type per request; TDLib's request names;
+  - also the account reset, the "code didn't arrive" report, the email reset, and recovery with a new password.
+- **New:** `UnauthorizedAuthRepository` and `AuthRepository` in `core:telegram:api`'s `auth` package, with iOS's error
+  types. `feature:auth` is `api` and `impl` only, so no feature has a `domain` or `data` any more.
+- **A finding in tdlib-kmp** (§10): `PhoneNumberAuthenticationSettings.firebaseAuthenticationSettings` is non-null,
+  though TDLib asks third-party apps for null. So the phone number still goes without settings and login tokens.
+- **Not yet:** screens for the new requests and for two-step verification.
+
+**2026-12-06: `core:telegram`, stage 7 (background work)**, committed (`6285b77`)
 ([research/core-telegram/07-background.md](research/core-telegram/07-background.md)):
 - **The developer's decisions** (§11): parity between the platforms by Apple's and Google's rules. Media being sent and
   downloads get a system task from the moment they start: a continued processing task on iOS 26, a UIDT job on Android

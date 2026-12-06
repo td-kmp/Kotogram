@@ -16,7 +16,8 @@ Stages:
 4. The account's store, the chat list, folders, forums and topics: done ([04-chat-list.md](../research/core-telegram/04-chat-list.md)).
 5. Messages, history and sending: done ([05-messages.md](../research/core-telegram/05-messages.md)).
 6. Files, progress, downloads, storage; the image pipeline in `core:media`: done ([06-files.md](../research/core-telegram/06-files.md)).
-7. Background work for sending and downloads, the same on Android and iOS: built, not yet checked on a device ([07-background.md](../research/core-telegram/07-background.md)).
+7. Background work for sending and downloads, the same on Android and iOS: done, not yet checked on a device ([07-background.md](../research/core-telegram/07-background.md)).
+8. Signing in and the account's two-step verification, the last old `domain` and `data` moved in: built ([08-auth.md](../research/core-telegram/08-auth.md)).
 
 Decided on 2026-12-05, after how Telegram for iOS splits it:
 

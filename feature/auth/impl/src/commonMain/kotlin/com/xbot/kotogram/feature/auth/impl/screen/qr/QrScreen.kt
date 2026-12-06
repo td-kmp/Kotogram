@@ -50,7 +50,7 @@ import com.xbot.kotogram.core.resources.login_qr_cancel
 import com.xbot.kotogram.core.resources.login_qr_title
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.voiceover_login_qrcode
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.ExportAuthTransferTokenError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -196,7 +196,7 @@ private fun ColumnScope.QrInstructions(
     }
     state.error?.let { error ->
         Spacer(Modifier.height(style.betweenSteps))
-        Text(text = stringResource(error.localizedMessage()), style = style.errorTextStyle)
+        Text(text = stringResource(error), style = style.errorTextStyle)
     }
 }
 
@@ -257,6 +257,6 @@ private class QrScreenStateProvider : PreviewParameterProvider<QrScreenState> {
     override val values = sequenceOf(
         QrScreenState(),
         QrScreenState(link = "tg://login?token=AQFJjO1qHocdoolqLtckd6dPS98k1HhnVDFilU_N_v6psw"),
-        QrScreenState(error = AuthError.TooManyAttempts(retryAfter = 30.seconds)),
+        QrScreenState(error = ExportAuthTransferTokenError.LimitExceeded.localizedMessage()),
     )
 }

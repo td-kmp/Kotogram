@@ -54,7 +54,7 @@ import com.xbot.kotogram.core.resources.login_phonefieldplaceholder
 import com.xbot.kotogram.core.resources.login_qr_login
 import com.xbot.kotogram.core.resources.searchfield_search
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeRequestError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.CountryInfo
@@ -176,7 +176,7 @@ internal fun PhoneScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -310,7 +310,7 @@ private class PhoneScreenStateProvider : PreviewParameterProvider<PhoneScreenSta
         empty,
         entered,
         entered.copy(isSubmitting = true),
-        entered.copy(error = AuthError.InvalidPhoneNumber),
+        entered.copy(error = AuthorizationCodeRequestError.InvalidPhoneNumber.localizedMessage()),
     )
 }
 

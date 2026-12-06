@@ -55,7 +55,7 @@ import com.xbot.kotogram.core.resources.login_passwordforgot
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.twostepauth_recoverysent
 import com.xbot.kotogram.core.resources.twostepauth_recoverytitle
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.AuthorizationPasswordVerificationError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import org.orbitmvi.orbit.compose.collectAsState
@@ -161,7 +161,7 @@ internal fun PasswordScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -272,7 +272,7 @@ private class PasswordScreenStateProvider : PreviewParameterProvider<PasswordScr
     )
     override val values = sequenceOf(
         protected,
-        protected.copy(error = AuthError.InvalidPassword),
+        protected.copy(error = AuthorizationPasswordVerificationError.InvalidPassword.localizedMessage()),
         protected.copy(isRecovering = true),
     )
 }

@@ -4,6 +4,8 @@ import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.polymorphic
 import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.feature.auth.api.AuthRoute
+import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
+import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import com.xbot.kotogram.feature.auth.impl.screen.auth.AuthScreen
 import com.xbot.kotogram.feature.auth.impl.screen.auth.AuthViewModel
 import com.xbot.kotogram.feature.auth.impl.screen.auth.LanguageSuggestionViewModel
@@ -17,6 +19,7 @@ import com.xbot.kotogram.feature.auth.impl.screen.registration.RegistrationViewM
 import kotlinx.serialization.modules.subclass
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import org.koin.dsl.navigation3.navigation
@@ -28,6 +31,9 @@ val authImplModule = module {
     }
 
     navigation<AuthRoute> { AuthScreen(viewModel = koinViewModel()) }
+
+    single<LoginFlow> { platformLoginFlow }
+    singleOf(::LoginEntry)
 
     scope(UnauthorizedAccountScope) {
         viewModelOf(::AuthViewModel)

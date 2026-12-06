@@ -1,7 +1,7 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
-import com.xbot.kotogram.feature.auth.impl.FakeAuthRepository
+import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
 import com.xbot.kotogram.feature.auth.impl.FakeLocalizationRepository
 import com.xbot.kotogram.feature.auth.impl.FakeSuggestedLocalizationRepository
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LanguageSuggestionViewModelTest {
-    private val auth = FakeAuthRepository()
+    private val accounts = FakeAccountRepository()
     private val localizations = FakeLocalizationRepository()
     private val suggestions = FakeSuggestedLocalizationRepository()
     private val russian = SuggestedLocalizationInfo(
@@ -37,7 +37,7 @@ class LanguageSuggestionViewModelTest {
     @Test
     fun noLanguageIsOfferedWhenAnotherAccountIsSignedIn() = runTest {
         suggestions.suggestion.value = russian
-        auth.isFirstSignIn.value = false
+        accounts.signInAnotherAccount()
         assertNull(state().suggestion)
     }
 
@@ -58,7 +58,7 @@ class LanguageSuggestionViewModelTest {
 
     private suspend fun TestScope.state(action: LanguageSuggestionAction? = null): LanguageSuggestionState {
         lateinit var state: LanguageSuggestionState
-        LanguageSuggestionViewModel(suggestions, localizations, auth).testWithInternalState(this) {
+        LanguageSuggestionViewModel(suggestions, localizations, accounts).testWithInternalState(this) {
             val onCreate = runOnCreate()
             runCurrent()
             action?.let(containerHost::onAction)

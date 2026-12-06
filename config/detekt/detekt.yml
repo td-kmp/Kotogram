@@ -43,7 +43,7 @@ style:
         reason: 'Strings come from Telegram''s language pack first: use com.xbot.kotogram.core.resources.extensions.getString.'
       - value: 'org.jetbrains.compose.resources.getPluralString'
         reason: 'Plurals come from Telegram''s language pack first: use com.xbot.kotogram.core.resources.extensions.getString.'
-    excludes: ['**/core/telegram/impl/**', '**/feature/*/data/**']
+    excludes: ['**/core/telegram/impl/**']
   # Screens use core:designsystem; Material 3 only where it has no counterpart there.
   ForbiddenImport/designSystem:
     active: true

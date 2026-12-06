@@ -59,6 +59,7 @@ import com.xbot.kotogram.core.designsystem.media.derivedMediaQuery
 import com.xbot.kotogram.core.designsystem.media.mediaQuery
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
+import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.annotatedStringResource
 import com.xbot.kotogram.core.resources.login_new_register_footer
 import com.xbot.kotogram.core.resources.login_new_register_header
@@ -69,7 +70,7 @@ import com.xbot.kotogram.core.resources.login_register_lastname_placeholder
 import com.xbot.kotogram.core.resources.navigation_back
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.termsofservice_title
-import com.xbot.kotogram.feature.auth.domain.model.AuthError
+import com.xbot.kotogram.core.telegram.auth.SignUpError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import kotlinx.coroutines.Dispatchers
@@ -157,7 +158,7 @@ internal fun RegistrationScreenContent(
                         ) { error ->
                             if (error != null) {
                                 Text(
-                                    text = stringResource(error.localizedMessage()),
+                                    text = stringResource(error),
                                     style = style.errorTextStyle,
                                 )
                             }
@@ -233,7 +234,7 @@ context(style: RegistrationScreenStyleScope)
 private fun NameFields(
     firstName: TextFieldState,
     lastName: TextFieldState,
-    error: AuthError?,
+    error: StringResource?,
     onAction: (RegistrationScreenAction) -> Unit,
     focusRequester: FocusRequester,
 ) {
@@ -320,6 +321,6 @@ private fun RegistrationScreenLaptopPreview(
 private class RegistrationScreenStateProvider : PreviewParameterProvider<RegistrationScreenState> {
     override val values = sequenceOf(
         RegistrationScreenState(),
-        RegistrationScreenState(error = AuthError.InvalidName),
+        RegistrationScreenState(error = SignUpError.InvalidFirstName.localizedMessage()),
     )
 }

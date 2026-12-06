@@ -71,7 +71,7 @@ class SharedAccountContext internal constructor(
     suspend fun closeAll() = instances.closeAll()
 
     // Workaround: TDLib leaves QR sign-in only through a log out, so a sign-in starts over in a new instance.
-    suspend fun restartAuth() {
+    override suspend fun restartAuth() {
         accountManager.transaction {
             removeAuth()
             createAuth()
