@@ -1,8 +1,23 @@
-# Handoff (2026-12-02)
+# Handoff (2026-12-07)
 
 For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). This file is status: replace it when it goes stale.
 
 ## Where things stand
+
+**2026-12-07: KTG-9 merged into `main`** ([PR #3](https://github.com/td-kmp/Kotogram/pull/3)), to go on from another
+machine:
+- **Today:** files on the web as tdweb keeps them, picked files through FileKit's `PlatformFile`
+  (`FileRepository.inputFile`), streaming (`downloadFilePart`; on the web `streamUrl` with a service worker), and paged
+  lists that leave the store with their last viewer ([research/web-files.md](research/web-files.md)).
+- **td-pack:** this Mac's `main` was stale (2026-10-18); it now follows GitHub (`df597dc`, tvOS and watchOS included),
+  and the old local commit is on `backup/trim-web-comments`. TDLib is still 1.8.71: no 1.8.72 on 2026-12-07, and
+  `master` is 12 fixes past td-pack's `fb93d53`.
+- **On another machine:** `local.properties` needs `telegram.api.id` and `telegram.api.hash` (never in git); JDK 25;
+  run `kotlinWasmUpgradeYarnLock` only after changing an npm dependency.
+- **Not run yet:** today's web work in a browser (the OPFS cache, uploads, the stream worker) and uploads on a device.
+- **Next, the developer's pick:** the later stages of `telegram-core.md` (boosts and statistics, business, communities,
+  folder links, direct messages topics, welcome messages) or the native modules (the calls' media engine, TON
+  signing). Still open from before: folders and badges §8, store billing in the shell, the device checks of stage 7.
 
 **2026-12-05, evening: `core:telegram`, stage 1 (accounts)**, committed on `feature/KTG-9-chat-list` after the upgrade:
 - **Upgrade:** Kotlin 2.5.0, tdlib-kmp `1.8.71-1.0.0-alpha04` (TDLib 1.8.71), serialization 1.13. A `Workaround:` puts
