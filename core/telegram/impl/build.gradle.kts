@@ -79,6 +79,7 @@ kotlin {
             implementation(libs.koin.android)
         }
         jvmMain.dependencies {
+            implementation(libs.icu4j)
             implementation(projects.core.platform.linux)
             implementation(projects.core.platform.macos)
             implementation(projects.core.platform.windows)

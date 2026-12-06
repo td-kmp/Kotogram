@@ -107,7 +107,10 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   auctions and the default paid reaction follow TDLib's updates; received gifts, transactions, subscriptions, resale and
   crafting lists are live as iOS's contexts (`PageLoader` keeps TDLib's page objects). Not built: TON, buying Stars,
   revenue.
-- **Next:** stage 10 is done. Open: the developer's next area (see `telegram-core.md`).
+- **After part 5:** the three simplifications were made exact (`10-chat.md` §12): members matched by name as iOS with
+  transliteration per platform (ICU4J on the desktop, web open: ICU4X or ICU in wasm being weighed), Stars transactions
+  merged on top, the block list's count from the old values.
+- **Next:** the web's transliteration, then the developer's next area (see `telegram-core.md`).
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

@@ -442,3 +442,22 @@ transactions and subscriptions live, as iOS's contexts.
   `StarTransactions`, …) through `PageLoader`, so their extra fields (the notifications flag, the balance, the resale
   filters) stay with them.
 - Not built: the TON wallet, on-chain gifts and withdrawals, buying Stars, revenue.
+
+**The three simplifications made exact (2026-12-06, after the developer asked why):**
+
+- A member in a list with a search query is matched as iOS matches it
+  (`ChannelMemberCategoryListContext.replayUpdates`, `PeerNameIndexRepresentation.matchesByTokens`,
+  `Postbox/Sources/PeerNameIndexRepresentation.swift:55-125`, `StringIndexTokens.swift`): every word of the query must
+  start a word of the name, its Latin spelling, a username or the phone. `StringIndexTokenizer` ports
+  `stringIndexTokens` and `postboxTransformedString` over per-platform parts: the ICU transforms CoreFoundation names
+  (`kCFStringTransformStripCombiningMarks` = `NFD; [:Mn:] Remove; NFC`, `kCFStringTransformToLatin` = `Any-Latin`,
+  swift-corelibs-foundation `CFStringTransform.c:447-449`) through Foundation on iOS, `android.icu` on Android and
+  ICU4J 79.1 on the desktop (the developer's choice; 15.3 MB); words through `CFStringTokenizer` on iOS,
+  `java.text.BreakIterator` on Android and the desktop, `Intl.Segmenter` on the web. The web has no transliteration
+  yet: browsers have none, and the developer asked about ICU4X or ICU compiled to wasm.
+- This account's Stars transactions put the new ones on top when the balance changes and keep the loaded rest, as
+  iOS's `StarsTransactionsContext` does (`Stars.swift:1253-1287`); TDLib has no update for a new transaction.
+- The block list's count is exact: `BlockListsReducer` runs before the peers and the chats replace their values and
+  compares a chat's old `blockList` (or a user's old full info, when there's no chat) with the new one, so a sender past
+  the loaded pages is counted too. TDLib reports a block only for a chat or a full info it has
+  (`MessagesManager.cpp:16362-16410`, `:28716`); only the rest is applied after the request.

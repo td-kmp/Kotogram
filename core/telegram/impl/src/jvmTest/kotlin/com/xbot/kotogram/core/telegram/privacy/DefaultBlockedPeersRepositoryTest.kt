@@ -48,9 +48,11 @@ class DefaultBlockedPeersRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 0, limit = 50)] =
             MessageSenders(totalCount = 1, senders = [user(2)])
-        for (userId in [2L, 4L]) {
-            tdLib.sendUpdate(client, UpdateNewChat(chat(userId).copy(type = ChatTypePrivate(userId = userId))))
-        }
+        tdLib.sendUpdate(
+            client,
+            UpdateNewChat(chat(2).copy(type = ChatTypePrivate(userId = 2), blockList = BlockListMain)),
+        )
+        tdLib.sendUpdate(client, UpdateNewChat(chat(4).copy(type = ChatTypePrivate(userId = 4))))
         val blocked = account.koinScope.get<BlockedPeersRepository>()
 
         watching(blocked.blockedMessageSenders(BlockListMain)) { list ->
@@ -62,6 +64,27 @@ class DefaultBlockedPeersRepositoryTest {
             blocked.setMessageSenderBlockList(user(5), BlockListMain)
 
             assertEquals(2, list.filterNotNull().first { it.items == listOf(user(5), user(4)) }.totalCount)
+        }
+    }
+
+    @Test
+    fun theCountFollowsChangesPastTheLoadedPages() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 0, limit = 50)] =
+            MessageSenders(totalCount = 5, senders = [user(2), user(3)])
+        val blockedChat = chat(9).copy(type = ChatTypePrivate(userId = 9), blockList = BlockListMain)
+        tdLib.sendUpdate(client, UpdateNewChat(blockedChat))
+        tdLib.sendUpdate(client, UpdateNewChat(chat(8).copy(type = ChatTypePrivate(userId = 8))))
+        val blocked = account.koinScope.get<BlockedPeersRepository>()
+
+        watching(blocked.blockedMessageSenders(BlockListMain)) { list ->
+            list.filterNotNull().first { it.isLoaded }
+            tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 9, blockList = null))
+            list.filterNotNull().first { it.totalCount == 4 && it.items == listOf(user(2), user(3)) }
+            tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 8, blockList = BlockListMain))
+
+            list.filterNotNull().first { it.totalCount == 5 && it.items == listOf(user(8), user(2), user(3)) }
         }
     }
 

@@ -37,10 +37,11 @@ internal fun SupergroupMembersFilter?.takes(
         member.status.isChatMember
 }
 
-internal fun SupergroupMembersFilter?.hasQuery(): Boolean = when (this) {
-    is SupergroupMembersFilterSearch, is SupergroupMembersFilterMention -> true
-    is SupergroupMembersFilterContacts -> query.isNotEmpty()
-    is SupergroupMembersFilterBanned -> query.isNotEmpty()
-    is SupergroupMembersFilterRestricted -> query.isNotEmpty()
-    null, SupergroupMembersFilterRecent, SupergroupMembersFilterAdministrators, SupergroupMembersFilterBots -> false
+internal fun SupergroupMembersFilter?.query(): String = when (this) {
+    is SupergroupMembersFilterSearch -> query
+    is SupergroupMembersFilterMention -> query
+    is SupergroupMembersFilterContacts -> query
+    is SupergroupMembersFilterBanned -> query
+    is SupergroupMembersFilterRestricted -> query
+    null, SupergroupMembersFilterRecent, SupergroupMembersFilterAdministrators, SupergroupMembersFilterBots -> ""
 }

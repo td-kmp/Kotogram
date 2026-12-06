@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.prepending
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PageLoader
@@ -75,7 +76,7 @@ internal class DefaultStarsRepository(
         if (ownerId == me()) {
             launch {
                 store.state.map { it.payments.ownedStarCount }.distinctUntilChanged().drop(1).collect {
-                    transactions.refresh { it == key }
+                    transactions.refreshFirstPage(key, StarTransactions::prepending)
                 }
             }
         }

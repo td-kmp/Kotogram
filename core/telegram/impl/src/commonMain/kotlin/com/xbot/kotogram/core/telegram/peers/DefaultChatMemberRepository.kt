@@ -4,7 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.adding
-import com.xbot.kotogram.core.telegram.extensions.hasQuery
+import com.xbot.kotogram.core.telegram.extensions.query
 import com.xbot.kotogram.core.telegram.extensions.removing
 import com.xbot.kotogram.core.telegram.extensions.replacing
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -33,6 +33,7 @@ import io.xbot.tdlib.api.GetSupergroupMembers
 import io.xbot.tdlib.api.JoinChat
 import io.xbot.tdlib.api.LeaveChat
 import io.xbot.tdlib.api.MessageSender
+import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.SearchChatMembers
 import io.xbot.tdlib.api.SetChatMemberStatus
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.map
 internal class DefaultChatMemberRepository(
     private val store: AccountStore,
     private val client: TdClient,
+    private val tokenizer: StringIndexTokenizer,
 ) : ChatMemberRepository {
     private val members = PagedListLoader(
         store = store,
@@ -176,22 +178,39 @@ internal class DefaultChatMemberRepository(
     ) {
         val type = store.state.value.peers.chats[chatId]?.type as? ChatTypeSupergroup ?: return
         client.request(GetChatMember(chatId = chatId, memberId = memberId)).onRight { member ->
-            val user = (member.memberId as? MessageSenderUser)?.let { store.state.value.peers.users[it.userId] }
+            val peers = store.state.value.peers
+            val user = (member.memberId as? MessageSenderUser)?.let { peers.users[it.userId] }
+            val indexTokens = when (val id = member.memberId) {
+                is MessageSenderUser -> user?.let(tokenizer::indexTokens).orEmpty()
+
+                is MessageSenderChat -> peers.chats[id.chatId]?.let { chat ->
+                    val supergroupId = (chat.type as? ChatTypeSupergroup)?.supergroupId
+                    tokenizer.indexTokens(
+                        chat.title,
+                        peers.supergroups[supergroupId]?.usernames?.activeUsernames.orEmpty(),
+                    )
+                }.orEmpty()
+            }
             members.edit { key, list ->
-                if (key.supergroupId == type.supergroupId) list.taking(member, key.filter, user) else list
+                if (key.supergroupId == type.supergroupId) list.taking(member, key.filter, user, indexTokens) else list
             }
         }
     }
 
+    // Adapted from Telegram iOS's ChannelMemberCategoryListContext.replayUpdates: a query is matched by name tokens.
     private fun PagedList<ChatMember>.taking(
         member: ChatMember,
         filter: SupergroupMembersFilter?,
         user: User?,
-    ): PagedList<ChatMember> = when {
-        !filter.takes(member, user) -> removing { it.memberId == member.memberId }
-        items.any { it.memberId == member.memberId } -> replacing(member, ChatMember::memberId)
-        filter.hasQuery() -> this
-        else -> adding(member, ChatMember::memberId)
+        indexTokens: List<String>,
+    ): PagedList<ChatMember> {
+        val query = filter.query()
+        val isTaken = filter.takes(member, user) && (query.isEmpty() || tokenizer.matchesByTokens(indexTokens, query))
+        return when {
+            !isTaken -> removing { it.memberId == member.memberId }
+            items.any { it.memberId == member.memberId } -> replacing(member, ChatMember::memberId)
+            else -> adding(member, ChatMember::memberId)
+        }
     }
 
     private companion object {

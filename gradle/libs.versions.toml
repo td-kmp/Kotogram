@@ -1,4 +1,5 @@
 [versions]
+icu4j = "79.1"
 # Android
 android-minsdk = "29"
 android-targetsdk = "37"
@@ -60,6 +61,7 @@ detekt = "2.0.0-alpha.6"
 compose-rules = "0.6.8"
 
 [libraries]
+icu4j = { group = "com.ibm.icu", name = "icu4j", version.ref = "icu4j" }
 intellij-coroutines = { group = "org.jetbrains.intellij.deps.kotlinx", name = "kotlinx-coroutines-core-jvm", version.ref = "intellij-coroutines" }
 # Android
 android-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "android-desugar-jdk" }

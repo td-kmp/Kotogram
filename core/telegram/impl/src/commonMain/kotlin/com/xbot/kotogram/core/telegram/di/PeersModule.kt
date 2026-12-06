@@ -27,11 +27,13 @@ import com.xbot.kotogram.core.telegram.peers.PeerInfoRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
 import com.xbot.kotogram.core.telegram.peers.ReportRepository
 import com.xbot.kotogram.core.telegram.peers.SecretChatRepository
+import com.xbot.kotogram.core.telegram.peers.StringIndexTokenizer
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
 
 internal val peersModule = module {
+    single { StringIndexTokenizer(platformStringTransliteration(), platformWordTokenizer()) }
     scope(AccountScope) {
         scopedOf(::DefaultPeerRepository) { bind<PeerRepository>() }
         scopedOf(::DefaultChatFolderRepository) { bind<ChatFolderRepository>() }

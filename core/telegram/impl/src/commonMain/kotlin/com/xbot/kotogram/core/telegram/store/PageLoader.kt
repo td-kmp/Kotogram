@@ -58,6 +58,15 @@ internal class PageLoader<K : Any, P : Any>(
         withPages(state, all)
     }
 
+    suspend fun refreshFirstPage(
+        key: K,
+        merging: (P, P) -> P,
+    ) = loading.withLock {
+        page(key, "").onRight { first ->
+            store.update { state -> put(state, key, pages(state)[key]?.let { merging(it, first) } ?: first) }
+        }.onLeft { Logger.e { "A list wasn't loaded: $it" } }
+    }
+
     suspend fun refresh(predicate: (K) -> Boolean) {
         for (key in pages(store.state.value).keys.filter(predicate)) refresh(key)
     }

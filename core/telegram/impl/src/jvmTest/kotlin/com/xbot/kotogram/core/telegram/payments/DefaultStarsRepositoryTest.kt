@@ -47,16 +47,24 @@ class DefaultStarsRepositoryTest {
         val account = signIn(userId = ME)
         val client = clientOf(account.id)
         val firstPage = GetStarTransactions(ownerId = MessageSenderUser(ME), limit = 50)
-        tdLib.results[firstPage] = StarTransactions(starAmount = StarAmount(), transactions = [transaction("a")])
+        tdLib.results[firstPage] =
+            StarTransactions(starAmount = StarAmount(), transactions = [transaction("a")], nextOffset = "1")
+        tdLib.results[GetStarTransactions(ownerId = MessageSenderUser(ME), offset = "1", limit = 50)] =
+            StarTransactions(starAmount = StarAmount(), transactions = [transaction("z")])
         val stars = account.koinScope.get<StarsRepository>()
 
         watching(stars.starTransactions(MessageSenderUser(ME), subscriptionId = "", direction = null)) { list ->
             list.first { it?.transactions?.size == 1 }
-            tdLib.results[firstPage] =
-                StarTransactions(starAmount = StarAmount(), transactions = [transaction("b"), transaction("a")])
+            stars.loadMoreStarTransactions(MessageSenderUser(ME), subscriptionId = "", direction = null)
+            list.first { it?.transactions?.size == 2 }
+            tdLib.results[firstPage] = StarTransactions(
+                starAmount = StarAmount(),
+                transactions = [transaction("b"), transaction("a")],
+                nextOffset = "2",
+            )
             tdLib.sendUpdate(client, UpdateOwnedStarCount(StarAmount(starCount = 10)))
 
-            list.first { page -> page?.transactions?.map { it.id } == listOf("b", "a") }
+            list.first { page -> page?.transactions?.map { it.id } == listOf("b", "a", "z") }
         }
     }
 

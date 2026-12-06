@@ -12,6 +12,8 @@ import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.BlockMessageSenderFromReplies
 import io.xbot.tdlib.api.GetBlockedMessageSenders
 import io.xbot.tdlib.api.MessageSender
+import io.xbot.tdlib.api.MessageSenderChat
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.SetMessageSenderBlockList
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
@@ -40,8 +42,15 @@ internal class DefaultBlockedPeersRepository(
         senderId: MessageSender,
         blockList: BlockList?,
     ): Either<TelegramError, Unit> =
-        client.request(SetMessageSenderBlockList(senderId = senderId, blockList = blockList))
-            .map { store.update { BlockListsReducer.withSender(it, senderId, blockList) } }
+        client.request(SetMessageSenderBlockList(senderId = senderId, blockList = blockList)).map {
+            // Workaround: TDLib reports a block only for a chat or a full info it has, the rest is applied here.
+            val peers = store.state.value.peers
+            val isReported = when (senderId) {
+                is MessageSenderUser -> senderId.userId in peers.chats || senderId.userId in peers.userFullInfos
+                is MessageSenderChat -> senderId.chatId in peers.chats
+            }
+            if (!isReported) store.update { BlockListsReducer.withSender(it, senderId, blockList) }
+        }
 
     override suspend fun blockMessageSenderFromReplies(
         messageId: Long,

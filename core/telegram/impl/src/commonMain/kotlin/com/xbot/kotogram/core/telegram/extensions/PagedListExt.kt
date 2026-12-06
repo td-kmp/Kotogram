@@ -41,4 +41,7 @@ internal fun <T> PagedList<T>.removing(predicate: (T) -> Boolean): PagedList<T> 
     return if (removed == 0) this else copy(items = kept, totalCount = maxOf(0, totalCount - removed))
 }
 
+internal fun <T> PagedList<T>.leaving(item: T): PagedList<T> =
+    copy(items = items - item, totalCount = maxOf(0, totalCount - 1))
+
 internal fun <T> PagedList<T>.cleared(): PagedList<T> = copy(items = [], totalCount = 0, canLoadMore = false)

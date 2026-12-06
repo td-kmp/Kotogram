@@ -52,8 +52,9 @@ internal class AccountStore : ManagedOperation {
             update: Update,
         ): AccountState = REDUCERS.fold(state) { reduced, reducer -> reducer(reduced, update) }
 
-        // Workaround: ChatListsReducer needs a chat's old positions, so it runs before ChatsReducer replaces them.
+        // Workaround: BlockListsReducer and ChatListsReducer read old values before Peers and Chats replace them.
         private val REDUCERS: List<(AccountState, Update) -> AccountState> = [
+            BlockListsReducer::reduce,
             PeersReducer::reduce,
             ChatListsReducer::reduce,
             ChatsReducer::reduce,
@@ -68,7 +69,6 @@ internal class AccountStore : ManagedOperation {
             ReactionsReducer::reduce,
             SpeechRecognitionReducer::reduce,
             OnlineMemberCountsReducer::reduce,
-            BlockListsReducer::reduce,
             PaymentsReducer::reduce,
             OptionsReducer::reduce,
         ]

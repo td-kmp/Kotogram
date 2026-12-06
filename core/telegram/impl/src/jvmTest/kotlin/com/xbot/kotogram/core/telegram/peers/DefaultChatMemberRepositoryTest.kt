@@ -14,12 +14,18 @@ import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.SupergroupMembersFilter
 import io.xbot.tdlib.api.SupergroupMembersFilterBanned
 import io.xbot.tdlib.api.SupergroupMembersFilterRecent
+import io.xbot.tdlib.api.SupergroupMembersFilterSearch
 import io.xbot.tdlib.api.UpdateChatOnlineMemberCount
 import io.xbot.tdlib.api.UpdateNewChat
+import io.xbot.tdlib.api.UpdateUser
+import io.xbot.tdlib.api.User
+import io.xbot.tdlib.api.UserStatusEmpty
+import io.xbot.tdlib.api.UserTypeRegular
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class DefaultChatMemberRepositoryTest {
     private val root = Files.createTempDirectory("kotogram-members").toString()
@@ -54,6 +60,35 @@ class DefaultChatMemberRepositoryTest {
 
                 recent.filterNotNull().first { it.items.isEmpty() && it.totalCount == 0 }
                 banned.filterNotNull().first { it.items.map(ChatMember::memberId) == listOf(USER) }
+            }
+        }
+    }
+
+    @Test
+    fun aMemberJoinsASearchListWhenTheirNameMatches() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.sendUpdate(client, UpdateNewChat(chat(CHAT)))
+        tdLib.sendUpdate(
+            client,
+            UpdateUser(
+                User(id = 2, firstName = "Иван", lastName = "Петров", status = UserStatusEmpty, type = UserTypeRegular),
+            ),
+        )
+        account.koinScope.get<PeerRepository>().user(2).first { it != null }
+        tdLib.results[membersPage(SupergroupMembersFilterSearch(query = "petr"))] = ChatMembers()
+        tdLib.results[membersPage(SupergroupMembersFilterSearch(query = "sidorov"))] = ChatMembers()
+        tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusMember())
+        val members = account.koinScope.get<ChatMemberRepository>()
+
+        watching(members.supergroupMembers(CHAT, SupergroupMembersFilterSearch(query = "petr"))) { found ->
+            watching(members.supergroupMembers(CHAT, SupergroupMembersFilterSearch(query = "sidorov"))) { other ->
+                found.filterNotNull().first { it.isLoaded }
+                other.filterNotNull().first { it.isLoaded }
+                members.setChatMemberStatus(CHAT, USER, ChatMemberStatusMember())
+
+                found.filterNotNull().first { it.items.map(ChatMember::memberId) == listOf(USER) }
+                assertTrue(other.value?.items.orEmpty().isEmpty())
             }
         }
     }
