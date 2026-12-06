@@ -127,7 +127,10 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Seen once (2026-12-06):** `:shared:jvmTest` aborted after its tests passed: `libtdjsonjava.dylib` freed a pointer
   it didn't allocate (macOS report `java-2026-12-06-214230.ips`); a rerun passed. TDLib's JNI library, not Kotogram's
   code; watch whether it repeats.
-- **Next:** stage 17, calls; the roadmap is in `telegram-core.md`.
+- **Stage 17 (calls):** TDLib's side only: `CallRepository`, `CallListRepository` (the history as live pages) and
+  `GroupCallRepository` (group calls, video chats, live stories); the media engine (tgcalls, WebRTC on the web) is a
+  module of its own later, after a research of its build (`17-calls.md`).
+- **Next:** stage 18, notices and Premium; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

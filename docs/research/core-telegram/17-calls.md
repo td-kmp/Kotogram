@@ -52,3 +52,14 @@ The roadmap's stage 17, after iOS's `TelegramEngine.Calls`, with the live storie
   calls and conference calls count, and a missed one is incoming and missed or declined, as TDLib's
   `get_message_content_index_mask` decides. `deleteAllCallMessages` empties the lists.
 - A flaky test of the message history (the history opened before the store had the chat) now waits for the chat.
+
+## 6. Built: part 2, group calls, video chats and live stories
+
+- `GroupCallRepository`: `groupCall` (asked once, then `updateGroupCall`), `groupCallParticipants` in TDLib's order
+  (an empty `order` takes a participant out, as TDLib says) with `loadMoreGroupCallParticipants` (the participants
+  come as updates, as iOS's `GroupCallParticipantsContext` loads them), `groupCallParticipantUserIds`
+  (`updateGroupCallParticipants`), `groupCallVerificationState`, `groupCallMessages` (new, deleted and failed ones),
+  `groupCallMessageLevels`, `liveStoryTopDonors` (asked once, then `updateLiveStoryTopDonors`), and
+  `groupCallPaidReactions` as events. Every action on a call, a participant or a message is a request whose result
+  TDLib reports in these updates; video chats, group calls, conference encryption, streams, recording, screen
+  sharing, invites and live stories (`startLiveStory`, `joinLiveStory`, the streamer, the senders, paid reactions).

@@ -45,6 +45,7 @@ internal class AccountState(
     val bots: BotsState = BotsState(),
     val aiCompose: AiComposeState = AiComposeState(),
     val calls: CallsState = CallsState(),
+    val groupCalls: GroupCallsState = GroupCallsState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -79,6 +80,7 @@ internal class AccountState(
         bots: BotsState = this.bots,
         aiCompose: AiComposeState = this.aiCompose,
         calls: CallsState = this.calls,
+        groupCalls: GroupCallsState = this.groupCalls,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -110,6 +112,7 @@ internal class AccountState(
         bots,
         aiCompose,
         calls,
+        groupCalls,
         options,
     )
 }

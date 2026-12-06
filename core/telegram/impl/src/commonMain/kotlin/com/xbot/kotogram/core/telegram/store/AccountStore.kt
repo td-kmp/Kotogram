@@ -79,6 +79,7 @@ internal class AccountStore : ManagedOperation {
             BotsReducer::reduce,
             AiComposeReducer::reduce,
             CallsReducer::reduce,
+            GroupCallsReducer::reduce,
             OptionsReducer::reduce,
         ]
     }
