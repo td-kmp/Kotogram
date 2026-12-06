@@ -18,5 +18,6 @@ val telegramImplModule = module {
         resolveModule,
         themesModule,
         callsModule,
+        noticesModule,
     )
 }

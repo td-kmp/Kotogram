@@ -130,7 +130,9 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Stage 17 (calls):** TDLib's side only: `CallRepository`, `CallListRepository` (the history as live pages) and
   `GroupCallRepository` (group calls, video chats, live stories); the media engine (tgcalls, WebRTC on the web) is a
   module of its own later, after a research of its build (`17-calls.md`).
-- **Next:** stage 18, notices and Premium; the roadmap is in `telegram-core.md`.
+- **Stage 18 (notices and Premium):** `NoticesRepository` (suggestions, a frozen account, age verification, the app's
+  configuration) and `PremiumRepository`; store billing waits for the shell (`18-notices-premium.md`).
+- **Next:** stage 19, importing history; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
