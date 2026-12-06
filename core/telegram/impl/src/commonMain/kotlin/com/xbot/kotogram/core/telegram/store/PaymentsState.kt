@@ -1,6 +1,9 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.AffiliateType
 import io.xbot.tdlib.api.AvailableGift
+import io.xbot.tdlib.api.ConnectedAffiliatePrograms
+import io.xbot.tdlib.api.FoundAffiliatePrograms
 import io.xbot.tdlib.api.GiftAuctionState
 import io.xbot.tdlib.api.GiftCollection
 import io.xbot.tdlib.api.GiftsForCrafting
@@ -24,6 +27,8 @@ internal class PaymentsState(
     val giftsForCrafting: PersistentMap<Long, GiftsForCrafting> = persistentMapOf(),
     val giftAuctionStates: PersistentMap<Long, GiftAuctionState> = persistentMapOf(),
     val activeGiftAuctions: List<GiftAuctionState> = [],
+    val foundAffiliatePrograms: PersistentMap<FoundAffiliateProgramsKey, FoundAffiliatePrograms> = persistentMapOf(),
+    val connectedAffiliatePrograms: PersistentMap<AffiliateType, ConnectedAffiliatePrograms> = persistentMapOf(),
 ) {
     @Suppress("LongParameterList")
     fun copy(
@@ -37,6 +42,10 @@ internal class PaymentsState(
         giftsForCrafting: PersistentMap<Long, GiftsForCrafting> = this.giftsForCrafting,
         giftAuctionStates: PersistentMap<Long, GiftAuctionState> = this.giftAuctionStates,
         activeGiftAuctions: List<GiftAuctionState> = this.activeGiftAuctions,
+        foundAffiliatePrograms: PersistentMap<FoundAffiliateProgramsKey, FoundAffiliatePrograms> =
+            this.foundAffiliatePrograms,
+        connectedAffiliatePrograms: PersistentMap<AffiliateType, ConnectedAffiliatePrograms> =
+            this.connectedAffiliatePrograms,
     ) = PaymentsState(
         ownedStarCount,
         starTransactions,
@@ -48,5 +57,7 @@ internal class PaymentsState(
         giftsForCrafting,
         giftAuctionStates,
         activeGiftAuctions,
+        foundAffiliatePrograms,
+        connectedAffiliatePrograms,
     )
 }

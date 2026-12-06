@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.di
 
 import com.xbot.kotogram.core.telegram.account.AccountScope
+import com.xbot.kotogram.core.telegram.payments.AffiliateProgramRepository
+import com.xbot.kotogram.core.telegram.payments.DefaultAffiliateProgramRepository
 import com.xbot.kotogram.core.telegram.payments.DefaultPaymentRepository
 import com.xbot.kotogram.core.telegram.payments.DefaultStarGiftAuctionRepository
 import com.xbot.kotogram.core.telegram.payments.DefaultStarGiftCollectionRepository
@@ -21,6 +23,7 @@ import org.koin.dsl.module
 internal val paymentsModule = module {
     scope(AccountScope) {
         scopedOf(::ReceivedGiftLists)
+        scopedOf(::DefaultAffiliateProgramRepository) { bind<AffiliateProgramRepository>() }
         scopedOf(::DefaultStarsRepository) { bind<StarsRepository>() }
         scopedOf(::DefaultStarGiftRepository) { bind<StarGiftRepository>() }
         scopedOf(::DefaultStarGiftCollectionRepository) { bind<StarGiftCollectionRepository>() }

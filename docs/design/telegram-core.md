@@ -26,7 +26,7 @@ Stages:
 12. Links (iOS's `Resolve`): `t.me` and `tg://` links, deep links, a user by phone number or link, support. Built ([12-links.md](../research/core-telegram/12-links.md)).
 13. Chat themes and backgrounds (iOS's `Themes`). Built ([13-themes.md](../research/core-telegram/13-themes.md)).
 14. Stories (iOS's stories in `Messages`). Built ([14-stories.md](../research/core-telegram/14-stories.md)).
-15. Bots and Web Apps: mini apps, the attachment menu, commands, a guard bot's approval of a join.
+15. Bots and Web Apps: mini apps, the attachment menu, commands, a guard bot's approval of a join. Built ([15-bots.md](../research/core-telegram/15-bots.md)).
 16. AI (iOS's `Agent`): summaries, composing and fixing text.
 17. Calls and video chats: TDLib's signalling; the media engine (tgcalls, WebRTC) is a native part of its own.
 18. Suggestions from the server, Premium, the app's configuration (iOS's `Notices`).

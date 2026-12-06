@@ -122,3 +122,11 @@ The roadmap's stage 15, after iOS's bot files in TelegramCore.
   `shareChatWithBot`.
 - `ChatSearchRepository`: a bot's similar bots as a store view, as similar chats are, with their count and
   `openBotSimilarBot`.
+
+## 9. Built: part 4, affiliate programs
+
+- `payments.AffiliateProgramRepository` (iOS's `EngineSuggestedStarRefBotsContext` and
+  `EngineConnectedStarRefBotsContext`): the programs found for an affiliate and order, and the connected ones, as
+  live lists of TDLib's pages. Connecting puts a program at the beginning of the connected list, disconnecting takes
+  it out, as iOS's `remove(url)`; a program of a chat (`searchChatAffiliateProgram`), a bot's own program
+  (`setChatAffiliateProgram`).
