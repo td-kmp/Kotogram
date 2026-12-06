@@ -136,7 +136,10 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   (`19-history-import.md`).
 - **Stage 20 (Telegram Passport):** `SecureIdRepository`, TDLib's requests; TDLib does the crypto with the password
   (`20-passport.md`).
-- **Next:** stage 21, the TON wallet; the roadmap is in `telegram-core.md`.
+- **Stage 21 (TON):** `WalletRepository`, `TonConnectRepository`, `OnRampRepository`, the gifts' on-chain offers;
+  signing transactions is a module of its own later (`21-ton.md`). This closes the roadmap of `telegram-core.md`.
+- **Next:** the later stages of `telegram-core.md` (boosts and statistics, business, communities, folder links, direct
+  messages topics, welcome messages), or the native modules left for later: the calls' media engine and TON signing.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

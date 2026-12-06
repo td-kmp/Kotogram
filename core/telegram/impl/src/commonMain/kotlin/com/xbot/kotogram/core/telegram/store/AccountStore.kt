@@ -81,6 +81,7 @@ internal class AccountStore : ManagedOperation {
             CallsReducer::reduce,
             GroupCallsReducer::reduce,
             NoticesReducer::reduce,
+            WalletReducer::reduce,
             OptionsReducer::reduce,
         ]
     }

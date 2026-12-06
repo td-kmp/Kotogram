@@ -47,6 +47,7 @@ internal class AccountState(
     val calls: CallsState = CallsState(),
     val groupCalls: GroupCallsState = GroupCallsState(),
     val notices: NoticesState = NoticesState(),
+    val wallet: WalletState = WalletState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -83,6 +84,7 @@ internal class AccountState(
         calls: CallsState = this.calls,
         groupCalls: GroupCallsState = this.groupCalls,
         notices: NoticesState = this.notices,
+        wallet: WalletState = this.wallet,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -116,6 +118,7 @@ internal class AccountState(
         calls,
         groupCalls,
         notices,
+        wallet,
         options,
     )
 }

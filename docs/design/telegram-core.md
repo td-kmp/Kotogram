@@ -33,7 +33,7 @@ Stages:
 18. Suggestions from the server, Premium, the app's configuration (iOS's `Notices`). Built ([18-notices-premium.md](../research/core-telegram/18-notices-premium.md)).
 19. Importing history from other messengers (iOS's `HistoryImport`). Built: TDLib's requests ([19-history-import.md](../research/core-telegram/19-history-import.md)).
 20. Telegram Passport (iOS's `SecureId`). Built: TDLib's requests ([20-passport.md](../research/core-telegram/20-passport.md)).
-21. The TON wallet (iOS's `Wallet`), and on-chain gifts with it.
+21. The TON wallet (iOS's `Wallet`), and on-chain gifts with it. Built: TDLib's side, signing later ([21-ton.md](../research/core-telegram/21-ton.md)).
 
 Left for later: boosts and statistics with revenue, business, communities, folder links, channels' direct-messages
 topics, welcome messages. Not built: iOS's `Feed` (TDLib 1.8.71 has no API for it) and Postbox's own infrastructure
