@@ -4,6 +4,18 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-07: KTG-10, build-logic**, merged into `main` ([PR #4](https://github.com/td-kmp/Kotogram/pull/4)), as NiA
+and InfinNews, the convention plugin after tdlib-kmp's `tdlib-library` (CLAUDE.md, Build):
+- `build-logic/convention` with `kotogram.kotlin.multiplatform`, `kotogram.kotlin.jvm`, `kotogram.android.application`
+  and `kotogram.lint`; every module's build file lost its SDKs, toolchain, namespace, hierarchy, preview and common test
+  dependencies (27 files, about 400 lines).
+- The hierarchy is now one for all: `nonWebMain` and `skikoMain` come from the template.
+- Compose's tests no longer take `compose.desktop.currentOs`, deprecated in CMP 1.13 (the plain artifacts carry every
+  OS); the apps still do, for Nucleus's packaging.
+- A workaround keeps NNA's bridges in the native target's source set: NNA puts them into `nativeMain` once that exists,
+  and K2 compiles it apart from the code they call.
+- The KTG-9 branch is deleted here and on GitHub.
+
 **2026-12-07: KTG-9 merged into `main`** ([PR #3](https://github.com/td-kmp/Kotogram/pull/3)), to go on from another
 machine:
 - **Today:** files on the web as tdweb keeps them, picked files through FileKit's `PlatformFile`

@@ -8,23 +8,13 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.multiplatform.library)
-    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.buildkonfig)
 }
 
 kotlin {
-    android {
-        namespace = "com.xbot.kotogram.core.telegram.impl"
-        compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
-            }
-        }
-        minSdk {
-            version = release(libs.versions.android.minsdk.get().toInt())
-        }
-    }
+    android {}
 
     iosArm64()
     iosSimulatorArm64()
@@ -34,26 +24,6 @@ kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
-    }
-
-    jvmToolchain(25)
-
-    // TDLib runs in the process everywhere except the web, where a Web Worker owns it and its files.
-    @OptIn(ExperimentalKotlinGradlePluginApi::class)
-    applyHierarchyTemplate {
-        common {
-            group("nonWeb") {
-                withJvm()
-                withAndroid()
-                group("ios") {
-                    withIosArm64()
-                    withIosSimulatorArm64()
-                }
-            }
-            group("web") {
-                withWasmJs()
-            }
-        }
     }
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -85,10 +55,6 @@ kotlin {
             implementation(projects.core.platform.linux)
             implementation(projects.core.platform.macos)
             implementation(projects.core.platform.windows)
-        }
-        jvmTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

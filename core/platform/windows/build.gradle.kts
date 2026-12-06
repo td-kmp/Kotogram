@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.nna)
 }
 
@@ -10,15 +10,12 @@ kotlin {
         compilations.getByName("main").cinterops.create("wincred")
     }
 
-    jvmToolchain(25)
-
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
         }
         named("mingwX64Main") {
             languageSettings {
-                optIn("kotlinx.cinterop.ExperimentalForeignApi")
                 optIn("kotlinx.coroutines.DelicateCoroutinesApi")
                 optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
                 optIn("kotlin.concurrent.atomics.ExperimentalAtomicApi")

@@ -5,22 +5,13 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     alias(libs.plugins.android.multiplatform.library)
-    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
     android {
-        namespace = "com.xbot.kotogram.core.resources"
-        compileSdk {
-            version = release(libs.versions.android.compilesdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.minorsdk.get().toInt()
-            }
-        }
-        minSdk {
-            version = release(libs.versions.android.minsdk.get().toInt())
-        }
         androidResources {
             enable = true
         }
@@ -36,8 +27,6 @@ kotlin {
         browser()
     }
 
-    jvmToolchain(25)
-
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     dependencies {
         api(libs.compose.resources)
@@ -47,12 +36,6 @@ kotlin {
         api(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
         implementation(libs.compose.runtime)
-    }
-
-    sourceSets {
-        jvmTest.dependencies {
-            implementation(libs.kotlin.test)
-        }
     }
 }
 
