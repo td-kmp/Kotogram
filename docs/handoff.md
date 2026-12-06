@@ -102,7 +102,12 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   (`PagedList` views through `PagedListLoader` in `AccountStore`): members, invite links, join requests, the admin log,
   groups in common, the block list, recently found, top, similar and recommended chats, sponsored messages. A guard
   bot's join approval waits for Web Apps.
-- **Next:** part 5, everything paid with Stars except TON (the developer's answers in `10-chat.md` §12), its lists live.
+- **Part 5 (gifts and Stars, without buying Stars):** the `payments` repositories after iOS's files (Stars, gifts,
+  collections, auctions, offers, payment forms), paid reactions, paid messages and subscription links; the balance,
+  auctions and the default paid reaction follow TDLib's updates; received gifts, transactions, subscriptions, resale and
+  crafting lists are live as iOS's contexts (`PageLoader` keeps TDLib's page objects). Not built: TON, buying Stars,
+  revenue.
+- **Next:** stage 10 is done. Open: the developer's next area (see `telegram-core.md`).
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

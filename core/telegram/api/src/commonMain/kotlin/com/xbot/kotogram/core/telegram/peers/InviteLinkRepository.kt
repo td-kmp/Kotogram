@@ -10,10 +10,23 @@ import io.xbot.tdlib.api.ChatInviteLinkMember
 import io.xbot.tdlib.api.ChatInviteLinks
 import io.xbot.tdlib.api.ChatJoinRequest
 import io.xbot.tdlib.api.ChatJoinResult
+import io.xbot.tdlib.api.StarSubscriptionPricing
 import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface InviteLinkRepository {
+    suspend fun createChatSubscriptionInviteLink(
+        chatId: Long,
+        name: String,
+        subscriptionPricing: StarSubscriptionPricing,
+    ): Either<TelegramError, ChatInviteLink>
+
+    suspend fun editChatSubscriptionInviteLink(
+        chatId: Long,
+        inviteLink: String,
+        name: String,
+    ): Either<TelegramError, ChatInviteLink>
+
     fun chatInviteLinks(
         chatId: Long,
         creatorUserId: Long,

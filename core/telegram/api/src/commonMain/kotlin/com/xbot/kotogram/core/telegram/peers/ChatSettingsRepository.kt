@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatAvailableReactions
 import io.xbot.tdlib.api.ChatPermissions
+import io.xbot.tdlib.api.StarCount
 
 @Suppress("TooManyFunctions")
 interface ChatSettingsRepository {
@@ -125,5 +126,22 @@ interface ChatSettingsRepository {
     suspend fun setSupergroupUnrestrictBoostCount(
         supergroupId: Long,
         unrestrictBoostCount: Int,
+    ): Either<TelegramError, Unit>
+
+    suspend fun setChatPaidMessageStarCount(
+        chatId: Long,
+        paidMessageStarCount: Long,
+    ): Either<TelegramError, Unit>
+
+    suspend fun getPaidMessageRevenue(userId: Long): Either<TelegramError, StarCount>
+
+    suspend fun allowUnpaidMessagesFromUser(
+        userId: Long,
+        refundPayments: Boolean,
+    ): Either<TelegramError, Unit>
+
+    suspend fun applyUnpaidMessagesToken(
+        userId: Long,
+        token: String,
     ): Either<TelegramError, Unit>
 }

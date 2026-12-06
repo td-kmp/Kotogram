@@ -412,3 +412,33 @@ after iOS's files in `payments`: `StarsRepository`, `StarGiftRepository`, `StarG
 `StarGiftAuctionRepository`, `StarGiftOfferRepository`, `PaymentRepository`; paid reactions in `ReactionRepository`,
 the price of messages in `ChatSettingsRepository`, subscription links in `InviteLinkRepository`. Received gifts,
 transactions and subscriptions live, as iOS's contexts.
+
+**Built (part 5, 2026-12-06):**
+
+- `payments.StarsRepository`: `ownedStarCount()` from `updateOwnedStarCount`; when the store has none it asks one
+  transaction of this account, as TDLib's own `StarManager.reload_owned_star_count` (`StarManager.cpp:1783`), since TDLib
+  sends the balance at start only when its binlog has it (`:1424-1446`). `starTransactions` and `starSubscriptions` live;
+  this account's transactions reload their first page when the balance changes, as iOS's `StarsContext` feeds its
+  transactions context; a canceled subscription shows canceled.
+- `payments.StarGiftRepository`: `availableGifts()` live (iOS's cached `StarGiftsList`); `receivedGifts(ownerId, filter)`
+  live after `ProfileGiftsContext`: selling, deleting and transferring remove a gift, saving keeps or removes it by the
+  list's filter, pinning puts the pinned first in their order, upgrading, dropping details and a resale price replace it
+  with what `getReceivedGift` gives, a gift sent or bought refreshes its owner's lists, the notifications flag follows
+  `toggleChatGiftNotifications`; `giftsForResale` (`ResaleGiftsContext`, a bought gift leaves; the models, symbols and
+  backdrops of the first page are kept, `td_api.tl:1975-1977`) and `giftsForCrafting` (`CraftGiftsContext`, crafted
+  gifts leave) live; Premium for Stars; the rest TDLib's requests.
+- `payments.StarGiftCollectionRepository`: `giftCollections(ownerId)` live; a change to a collection's gifts reloads
+  that collection's received list, as iOS's `ProfileGiftsCollectionsContext` updates its gift contexts
+  (`StarGiftsCollections.swift:200, 309-338`). `ReceivedGiftLists` keeps the received pages for both.
+- `payments.StarGiftAuctionRepository`: `activeGiftAuctions` from `updateActiveGiftAuctions`; `giftAuctionState(auctionId)`
+  loads the state, opens the auction in TDLib while viewed (`openGiftAuction`, `closeGiftAuction`) and follows
+  `updateGiftAuctionState`.
+- `payments.StarGiftOfferRepository`, `payments.PaymentRepository` (an invoice's form, paying it in Stars, the
+  receipt): TDLib's requests.
+- `ReactionRepository`: paid reactions and `defaultPaidReactionType`; `ChatSettingsRepository`: the price of messages,
+  paid message revenue, letting a user write for free; `InviteLinkRepository`: subscription links, kept in the live
+  link lists.
+- Lists whose TDLib pages carry a next offset are kept as TDLib's own page objects (`ReceivedGifts`,
+  `StarTransactions`, …) through `PageLoader`, so their extra fields (the notifications flag, the balance, the resale
+  filters) stay with them.
+- Not built: the TON wallet, on-chain gifts and withdrawals, buying Stars, revenue.

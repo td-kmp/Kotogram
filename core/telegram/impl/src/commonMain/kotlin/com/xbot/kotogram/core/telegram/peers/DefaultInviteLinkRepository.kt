@@ -22,9 +22,11 @@ import io.xbot.tdlib.api.ChatJoinRequest
 import io.xbot.tdlib.api.ChatJoinResult
 import io.xbot.tdlib.api.CheckChatInviteLink
 import io.xbot.tdlib.api.CreateChatInviteLink
+import io.xbot.tdlib.api.CreateChatSubscriptionInviteLink
 import io.xbot.tdlib.api.DeleteAllRevokedChatInviteLinks
 import io.xbot.tdlib.api.DeleteRevokedChatInviteLink
 import io.xbot.tdlib.api.EditChatInviteLink
+import io.xbot.tdlib.api.EditChatSubscriptionInviteLink
 import io.xbot.tdlib.api.GetChatInviteLink
 import io.xbot.tdlib.api.GetChatInviteLinkCounts
 import io.xbot.tdlib.api.GetChatInviteLinkMembers
@@ -35,6 +37,7 @@ import io.xbot.tdlib.api.ProcessChatJoinRequest
 import io.xbot.tdlib.api.ProcessChatJoinRequests
 import io.xbot.tdlib.api.ReplacePrimaryChatInviteLink
 import io.xbot.tdlib.api.RevokeChatInviteLink
+import io.xbot.tdlib.api.StarSubscriptionPricing
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
@@ -131,6 +134,23 @@ internal class DefaultInviteLinkRepository(
         inviteLink: String,
         query: String,
     ): Either<TelegramError, Boolean> = joinRequests.loadMore(ChatJoinRequestsKey(chatId, inviteLink, query))
+
+    override suspend fun createChatSubscriptionInviteLink(
+        chatId: Long,
+        name: String,
+        subscriptionPricing: StarSubscriptionPricing,
+    ): Either<TelegramError, ChatInviteLink> = client.request(
+        CreateChatSubscriptionInviteLink(chatId = chatId, name = name, subscriptionPricing = subscriptionPricing),
+    ).onRight { applying(chatId, [it]) }
+
+    override suspend fun editChatSubscriptionInviteLink(
+        chatId: Long,
+        inviteLink: String,
+        name: String,
+    ): Either<TelegramError, ChatInviteLink> =
+        client.request(EditChatSubscriptionInviteLink(chatId = chatId, inviteLink = inviteLink, name = name)).onRight {
+            applying(chatId, [it])
+        }
 
     override suspend fun replacePrimaryChatInviteLink(chatId: Long): Either<TelegramError, ChatInviteLink> =
         client.request(ReplacePrimaryChatInviteLink(chatId = chatId)).onRight { primary ->

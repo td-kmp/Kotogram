@@ -6,6 +6,8 @@ import io.xbot.tdlib.api.AddedReactions
 import io.xbot.tdlib.api.AvailableReactions
 import io.xbot.tdlib.api.EmojiReaction
 import io.xbot.tdlib.api.MessageEffect
+import io.xbot.tdlib.api.MessageSenders
+import io.xbot.tdlib.api.PaidReactionType
 import io.xbot.tdlib.api.ReactionType
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16,6 +18,8 @@ interface ReactionRepository {
     val defaultReactionType: StateFlow<ReactionType?>
 
     val availableMessageEffects: StateFlow<AvailableMessageEffects?>
+
+    val defaultPaidReactionType: StateFlow<PaidReactionType?>
 
     suspend fun addMessageReaction(
         chatId: Long,
@@ -59,4 +63,29 @@ interface ReactionRepository {
     suspend fun clearRecentReactions(): Either<TelegramError, Unit>
 
     suspend fun getMessageEffect(effectId: Long): Either<TelegramError, MessageEffect>
+
+    suspend fun addPendingPaidMessageReaction(
+        chatId: Long,
+        messageId: Long,
+        starCount: Long,
+        type: PaidReactionType?,
+    ): Either<TelegramError, Unit>
+
+    suspend fun commitPendingPaidMessageReactions(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Unit>
+
+    suspend fun removePendingPaidMessageReactions(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Unit>
+
+    suspend fun setPaidMessageReactionType(
+        chatId: Long,
+        messageId: Long,
+        type: PaidReactionType,
+    ): Either<TelegramError, Unit>
+
+    suspend fun getChatAvailablePaidMessageReactionSenders(chatId: Long): Either<TelegramError, MessageSenders>
 }

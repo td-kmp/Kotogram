@@ -3,9 +3,11 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.AddMessageReaction
+import io.xbot.tdlib.api.PaidReactionTypeAnonymous
 import io.xbot.tdlib.api.ReactionTypeEmoji
 import io.xbot.tdlib.api.UpdateActiveEmojiReactions
 import io.xbot.tdlib.api.UpdateAvailableMessageEffects
+import io.xbot.tdlib.api.UpdateDefaultPaidReactionType
 import io.xbot.tdlib.api.UpdateDefaultReactionType
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
@@ -29,6 +31,16 @@ class DefaultReactionRepositoryTest {
         reactions.activeEmojiReactions.first { it == listOf("👍", "🔥") }
         reactions.defaultReactionType.first { it == ReactionTypeEmoji(emoji = "🔥") }
         reactions.availableMessageEffects.first { it == AvailableMessageEffects([1], [2]) }
+    }
+
+    @Test
+    fun theDefaultPaidReactionFollowsTdlib() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val reactions = account.koinScope.get<ReactionRepository>()
+
+        tdLib.sendUpdate(clientOf(account.id), UpdateDefaultPaidReactionType(PaidReactionTypeAnonymous))
+
+        reactions.defaultPaidReactionType.first { it == PaidReactionTypeAnonymous }
     }
 
     @Test

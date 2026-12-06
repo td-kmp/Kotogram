@@ -3,18 +3,23 @@ package com.xbot.kotogram.core.telegram.peers
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import io.xbot.tdlib.api.AllowUnpaidMessagesFromUser
+import io.xbot.tdlib.api.ApplyUnpaidMessagesToken
 import io.xbot.tdlib.api.ChatAvailableReactions
 import io.xbot.tdlib.api.ChatPermissions
+import io.xbot.tdlib.api.GetPaidMessageRevenue
 import io.xbot.tdlib.api.GetSuitableDiscussionChats
 import io.xbot.tdlib.api.ProcessChatHasProtectedContentDisableRequest
 import io.xbot.tdlib.api.SetChatAvailableReactions
 import io.xbot.tdlib.api.SetChatDiscussionGroup
 import io.xbot.tdlib.api.SetChatMessageAutoDeleteTime
+import io.xbot.tdlib.api.SetChatPaidMessageStarCount
 import io.xbot.tdlib.api.SetChatPermissions
 import io.xbot.tdlib.api.SetChatSlowModeDelay
 import io.xbot.tdlib.api.SetSupergroupCustomEmojiStickerSet
 import io.xbot.tdlib.api.SetSupergroupStickerSet
 import io.xbot.tdlib.api.SetSupergroupUnrestrictBoostCount
+import io.xbot.tdlib.api.StarCount
 import io.xbot.tdlib.api.ToggleChatDefaultDisableNotification
 import io.xbot.tdlib.api.ToggleChatHasProtectedContent
 import io.xbot.tdlib.api.ToggleChatIsTranslatable
@@ -234,4 +239,26 @@ internal class DefaultChatSettingsRepository(
     ): Either<TelegramError, Unit> = client.request(
         SetSupergroupUnrestrictBoostCount(supergroupId = supergroupId, unrestrictBoostCount = unrestrictBoostCount),
     ).map { }
+
+    override suspend fun setChatPaidMessageStarCount(
+        chatId: Long,
+        paidMessageStarCount: Long,
+    ): Either<TelegramError, Unit> = client.request(
+        SetChatPaidMessageStarCount(chatId = chatId, paidMessageStarCount = paidMessageStarCount),
+    ).map { }
+
+    override suspend fun getPaidMessageRevenue(userId: Long): Either<TelegramError, StarCount> =
+        client.request(GetPaidMessageRevenue(userId = userId))
+
+    override suspend fun allowUnpaidMessagesFromUser(
+        userId: Long,
+        refundPayments: Boolean,
+    ): Either<TelegramError, Unit> = client.request(
+        AllowUnpaidMessagesFromUser(userId = userId, refundPayments = refundPayments),
+    ).map { }
+
+    override suspend fun applyUnpaidMessagesToken(
+        userId: Long,
+        token: String,
+    ): Either<TelegramError, Unit> = client.request(ApplyUnpaidMessagesToken(userId = userId, token = token)).map { }
 }
