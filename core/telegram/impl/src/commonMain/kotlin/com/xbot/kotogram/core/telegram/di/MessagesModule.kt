@@ -28,6 +28,7 @@ import com.xbot.kotogram.core.telegram.messages.DefaultStoryListRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultStoryRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultWebAppRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultWebPageRepository
 import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.LiveLocationRepository
@@ -47,6 +48,7 @@ import com.xbot.kotogram.core.telegram.messages.StoryListRepository
 import com.xbot.kotogram.core.telegram.messages.StoryRepository
 import com.xbot.kotogram.core.telegram.messages.TranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.TranslationRepository
+import com.xbot.kotogram.core.telegram.messages.WebAppRepository
 import com.xbot.kotogram.core.telegram.messages.WebPageRepository
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.scopedOf
@@ -81,5 +83,6 @@ internal val messagesModule = module {
         scopedOf(::DefaultStoryInteractionRepository) { bind<StoryInteractionRepository>() }
         scopedOf(::AccountBotStorages)
         scopedOf(::DefaultBotStorageRepository) { bind<BotStorageRepository>() }
+        scopedOf(::DefaultWebAppRepository) { bind<WebAppRepository>() }
     }
 }

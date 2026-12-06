@@ -99,3 +99,13 @@ The roadmap's stage 15, after iOS's bot files in TelegramCore.
   them, so `UnusedAccountDirectories` clears a removed account's.
 - Open: the web's `localStorage` has a quota for the whole origin of about the size one bot may use; DataStore 1.3.0
   also has `WebOpfsStorage` (the Origin Private File System), which would lift it.
+
+## 7. Built: part 2, Web Apps
+
+- `messages.WebAppRepository`: `attachmentMenuBots` (`updateAttachmentMenuBots`) and `trustedMiniAppBotIds`
+  (`updateTrustedMiniAppBots`) as views, `webAppMessagesSent` (`updateWebAppMessageSent`: the Web App to close),
+  `grossingWebAppBots` as a live list with `loadMoreGrossingWebAppBots`; opening and closing Web Apps, their URLs
+  (side menu and buttons, links, the main Web App, a guard bot's after `chatJoinResultGuardBotApprovalRequired`),
+  search, the placeholder, data and custom requests, file downloads, the theme's JSON, prepared messages and
+  buttons, the emoji status permission, whether a bot may write (`canBotSendMessages` gives false for TDLib's 404),
+  the attachment menu.
