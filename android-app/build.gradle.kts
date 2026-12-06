@@ -1,7 +1,7 @@
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotogram.android.application)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -14,20 +14,9 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.xbot.kotogram"
-    compileSdk {
-        version = release(libs.versions.android.compilesdk.get().toInt()) {
-            minorApiLevel = libs.versions.android.minorsdk.get().toInt()
-        }
-    }
 
     defaultConfig {
         applicationId = "com.xbot.kotogram"
-        minSdk {
-            version = release(libs.versions.android.minsdk.get().toInt())
-        }
-        targetSdk {
-            version = release(libs.versions.android.targetsdk.get().toInt())
-        }
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -58,8 +47,6 @@ android {
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
     }
 
     packaging {
@@ -67,10 +54,6 @@ android {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
         }
     }
-}
-
-kotlin {
-    jvmToolchain(25)
 }
 
 dependencies {
@@ -81,6 +64,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.android)
-    debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.leakcanary.android)
 }

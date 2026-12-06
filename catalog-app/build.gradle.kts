@@ -1,13 +1,9 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotogram.kotlin.jvm)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.nucleus)
     alias(libs.plugins.roborazzi)
-}
-
-kotlin {
-    jvmToolchain(25)
 }
 
 dependencies {
@@ -23,8 +19,6 @@ dependencies {
     implementation(libs.nucleus.window.runtime)
     implementation(libs.nucleus.window.material3)
 
-    testImplementation(libs.kotlin.test)
-    testImplementation(libs.compose.ui.test)
     testImplementation(libs.roborazzi.compose.desktop)
 }
 

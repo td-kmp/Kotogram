@@ -62,6 +62,13 @@ detekt = "2.0.0-alpha.6"
 compose-rules = "0.6.8"
 
 [libraries]
+# Gradle plugins, for build-logic
+kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "android-gradle-plugin" }
+compose-gradle-plugin = { group = "org.jetbrains.compose", name = "compose-gradle-plugin", version.ref = "compose-multiplatform" }
+spotless-gradle-plugin = { group = "com.diffplug.spotless", name = "spotless-plugin-gradle", version.ref = "spotless" }
+detekt-gradle-plugin = { group = "dev.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
+
 icu4j = { group = "com.ibm.icu", name = "icu4j", version.ref = "icu4j" }
 intellij-coroutines = { group = "org.jetbrains.intellij.deps.kotlinx", name = "kotlinx-coroutines-core-jvm", version.ref = "intellij-coroutines" }
 # Android
@@ -177,3 +184,9 @@ roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 # Code quality
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
+
+# Kotogram's own, from build-logic
+kotogram-kotlin-multiplatform = { id = "kotogram.kotlin.multiplatform" }
+kotogram-kotlin-jvm = { id = "kotogram.kotlin.jvm" }
+kotogram-android-application = { id = "kotogram.android.application" }
+kotogram-lint = { id = "kotogram.lint" }

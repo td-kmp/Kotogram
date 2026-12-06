@@ -1,14 +1,10 @@
 import dev.nucleusframework.desktop.application.dsl.TargetFormat
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotogram.kotlin.jvm)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.nucleus)
-}
-
-kotlin {
-    jvmToolchain(25)
 }
 
 dependencies {
