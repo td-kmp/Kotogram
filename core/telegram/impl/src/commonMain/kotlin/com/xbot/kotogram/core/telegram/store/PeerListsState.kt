@@ -7,6 +7,7 @@ import io.xbot.tdlib.api.ChatInviteLink
 import io.xbot.tdlib.api.ChatInviteLinkMember
 import io.xbot.tdlib.api.ChatJoinRequest
 import io.xbot.tdlib.api.ChatMember
+import io.xbot.tdlib.api.ChatPhoto
 import io.xbot.tdlib.api.MessageSender
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -20,6 +21,7 @@ internal class PeerListsState(
     val chatJoinRequests: PersistentMap<ChatJoinRequestsKey, PagedList<ChatJoinRequest>> = persistentMapOf(),
     val chatEventLogs: PersistentMap<ChatEventLogKey, PagedList<ChatEvent>> = persistentMapOf(),
     val groupsInCommon: PersistentMap<Long, PagedList<Long>> = persistentMapOf(),
+    val userProfilePhotos: PersistentMap<Long, PagedList<ChatPhoto>> = persistentMapOf(),
 ) {
     fun copy(
         blockedMessageSenders: PersistentMap<BlockList, PagedList<MessageSender>> = this.blockedMessageSenders,
@@ -30,6 +32,7 @@ internal class PeerListsState(
         chatJoinRequests: PersistentMap<ChatJoinRequestsKey, PagedList<ChatJoinRequest>> = this.chatJoinRequests,
         chatEventLogs: PersistentMap<ChatEventLogKey, PagedList<ChatEvent>> = this.chatEventLogs,
         groupsInCommon: PersistentMap<Long, PagedList<Long>> = this.groupsInCommon,
+        userProfilePhotos: PersistentMap<Long, PagedList<ChatPhoto>> = this.userProfilePhotos,
     ) = PeerListsState(
         blockedMessageSenders,
         supergroupMembers,
@@ -38,5 +41,6 @@ internal class PeerListsState(
         chatJoinRequests,
         chatEventLogs,
         groupsInCommon,
+        userProfilePhotos,
     )
 }

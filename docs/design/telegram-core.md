@@ -20,6 +20,24 @@ Stages:
 8. Signing in and the account's two-step verification, the last old `domain` and `data` moved in: done ([08-auth.md](../research/core-telegram/08-auth.md)).
 9. Notifications and push: the settings, TDLib's notification API, registering every account's token and processing a push; the desktop's notifications through Nucleus: done ([09-notifications.md](../research/core-telegram/09-notifications.md)).
 10. Everything one does in a chat, in five parts (what a chat sends; secret chats; a message's actions; the chats' methods; gifts): all five built ([10-chat.md](../research/core-telegram/10-chat.md)).
+11. Account and privacy (iOS's `AccountData` and `Privacy`): the profile, phone number change, terms of service, privacy
+    rules, sessions and websites, the account's lifetime, close friends, read date and new chat privacy. The cloud
+    password, the login email and deleting the account are stage 8's. Built ([11-account.md](../research/core-telegram/11-account.md)).
+12. Links (iOS's `Resolve`): `t.me` and `tg://` links, deep links, a user by phone number or link, support.
+13. Chat themes and backgrounds (iOS's `Themes`).
+14. Stories (iOS's stories in `Messages`).
+15. Bots and Web Apps: mini apps, the attachment menu, commands, a guard bot's approval of a join.
+16. AI (iOS's `Agent`): summaries, composing and fixing text.
+17. Calls and video chats: TDLib's signalling; the media engine (tgcalls, WebRTC) is a native part of its own.
+18. Suggestions from the server, Premium, the app's configuration (iOS's `Notices`).
+19. Importing history from other messengers (iOS's `HistoryImport`).
+20. Telegram Passport (iOS's `SecureId`).
+21. The TON wallet (iOS's `Wallet`), and on-chain gifts with it.
+
+Left for later: boosts and statistics with revenue, business, communities, folder links, channels' direct-messages
+topics, welcome messages. Not built: iOS's `Feed` (TDLib 1.8.71 has no API for it) and Postbox's own infrastructure
+(`Data`, `OrderedLists`, `ItemCollections`, `ItemCache`, `Preferences`), which TDLib replaces. The order was agreed
+with the developer on 2026-12-06: everything iOS's TelegramCore has, TON included.
 
 Decided on 2026-12-05, after how Telegram for iOS splits it:
 

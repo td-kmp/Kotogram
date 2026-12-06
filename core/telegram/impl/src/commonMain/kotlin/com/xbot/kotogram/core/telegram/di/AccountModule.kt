@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.di
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.xbot.kotogram.core.telegram.AppCoroutineScope
+import com.xbot.kotogram.core.telegram.account.AccountDataRepository
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecords
@@ -10,6 +11,7 @@ import com.xbot.kotogram.core.telegram.account.AccountRepository
 import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.core.telegram.account.AppStorage
+import com.xbot.kotogram.core.telegram.account.DefaultAccountDataRepository
 import com.xbot.kotogram.core.telegram.account.DefaultAppClient
 import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.FutureLoginTokens
@@ -83,5 +85,6 @@ internal val accountModule = module {
         scopedOf(::AccountStore) { bind<ManagedOperation>() }
         scopedOf(::SelfUserOptions) { bind<ManagedOperation>() }
         scopedOf(::FutureLoginTokens) { bind<ManagedOperation>() }
+        scopedOf(::DefaultAccountDataRepository) { bind<AccountDataRepository>() }
     }
 }

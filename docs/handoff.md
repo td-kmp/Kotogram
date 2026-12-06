@@ -111,7 +111,9 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   transliteration per platform (ICU4J on the desktop, web open: ICU4X or ICU in wasm being weighed), Stars transactions
   merged on top, the block list's count from the old values.
 - **Web transliteration:** ICU4C 79.1 in wasm, `core/telegram/impl/icu` (`10-chat.md` §12).
-- **Next:** the developer's next area (see `telegram-core.md`).
+- **Stage 11 (account and privacy):** `AccountDataRepository`, `PrivacyRepository`, `ActiveSessionsRepository`,
+  `WebSessionsRepository` after iOS; the settings without TDLib updates are store views (`11-account.md`).
+- **Next:** stage 12, links; the roadmap to stage 21 is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

@@ -70,6 +70,8 @@ internal class AccountStore : ManagedOperation {
             SpeechRecognitionReducer::reduce,
             OnlineMemberCountsReducer::reduce,
             PaymentsReducer::reduce,
+            AccountDataReducer::reduce,
+            PrivacyReducer::reduce,
             OptionsReducer::reduce,
         ]
     }

@@ -35,6 +35,8 @@ internal class AccountState(
     val chatSearch: ChatSearchState = ChatSearchState(),
     val sponsoredMessages: PersistentMap<Long, SponsoredMessages> = persistentMapOf(),
     val payments: PaymentsState = PaymentsState(),
+    val accountData: AccountDataState = AccountDataState(),
+    val privacy: PrivacyState = PrivacyState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -59,6 +61,8 @@ internal class AccountState(
         chatSearch: ChatSearchState = this.chatSearch,
         sponsoredMessages: PersistentMap<Long, SponsoredMessages> = this.sponsoredMessages,
         payments: PaymentsState = this.payments,
+        accountData: AccountDataState = this.accountData,
+        privacy: PrivacyState = this.privacy,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -80,6 +84,8 @@ internal class AccountState(
         chatSearch,
         sponsoredMessages,
         payments,
+        accountData,
+        privacy,
         options,
     )
 }

@@ -34,7 +34,9 @@ class DefaultSecretChatRepositoryTest {
         open(client, id = 2, SecretChatStateReady, order = 20)
         open(client, id = 3, SecretChatStateClosed, order = 30)
 
-        assertEquals(2, repository.mostRecentSecretChat(PARTNER).first { it != null }?.id)
+        account.koinScope.get<PeerRepository>().chat(chatIdOf(3)).first { it != null }
+
+        assertEquals(2, repository.mostRecentSecretChat(PARTNER).first()?.id)
         repository.secretChat(3).first { it?.state == SecretChatStateClosed }
     }
 
