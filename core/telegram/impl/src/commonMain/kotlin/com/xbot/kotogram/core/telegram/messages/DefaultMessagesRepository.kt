@@ -15,6 +15,7 @@ import io.xbot.tdlib.api.MessageSendOptions
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.ResendMessages
 import io.xbot.tdlib.api.SendChatAction
+import io.xbot.tdlib.api.SendInlineQueryResultMessage
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SendMessageAlbum
 import io.xbot.tdlib.api.SetChatDraftMessage
@@ -59,6 +60,26 @@ internal class DefaultMessagesRepository(
             inputMessageContents = contents,
         ),
     ).map { it.messages.orEmpty() }
+
+    override suspend fun sendInlineQueryResultMessage(
+        chatId: Long,
+        topicId: MessageTopic?,
+        replyTo: InputMessageReplyTo?,
+        options: MessageSendOptions?,
+        queryId: Long,
+        resultId: String,
+        hideViaBot: Boolean,
+    ): Either<TelegramError, Message> = client.request(
+        SendInlineQueryResultMessage(
+            chatId = chatId,
+            topicId = topicId,
+            replyTo = replyTo,
+            options = options,
+            queryId = queryId,
+            resultId = resultId,
+            hideViaBot = hideViaBot,
+        ),
+    )
 
     override suspend fun resendMessages(
         chatId: Long,

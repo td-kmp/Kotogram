@@ -9,6 +9,8 @@ import com.xbot.kotogram.core.telegram.resources.FileDownloads
 import com.xbot.kotogram.core.telegram.resources.FileRepository
 import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
 import com.xbot.kotogram.core.telegram.stickers.DefaultCustomEmojiRepository
+import com.xbot.kotogram.core.telegram.stickers.DefaultStickersRepository
+import com.xbot.kotogram.core.telegram.stickers.StickersRepository
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
@@ -19,5 +21,6 @@ internal val resourcesModule = module {
         scopedOf(::DefaultFileRepository) { bind<FileRepository>() }
         scopedOf(::DefaultDownloadsRepository) { bind<DownloadsRepository>() }
         scopedOf(::DefaultCustomEmojiRepository) { bind<CustomEmojiRepository>() }
+        scopedOf(::DefaultStickersRepository) { bind<StickersRepository>() }
     }
 }

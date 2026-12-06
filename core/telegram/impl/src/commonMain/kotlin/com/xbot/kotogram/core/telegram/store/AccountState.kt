@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.store
 
 import io.xbot.tdlib.api.ChatActiveStories
+import io.xbot.tdlib.api.CloseBirthdayUser
+import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.NotificationSettingsScope
 import io.xbot.tdlib.api.ReactionNotificationSettings
 import io.xbot.tdlib.api.ScopeNotificationSettings
@@ -21,6 +23,9 @@ internal class AccountState(
     val reactionNotificationSettings: ReactionNotificationSettings? = null,
     val savedNotificationSoundIds: PersistentList<Long> = persistentListOf(),
     val notifications: NotificationsState = NotificationsState(),
+    val stickers: StickersState = StickersState(),
+    val activeLiveLocationMessages: PersistentList<Message> = persistentListOf(),
+    val closeBirthdayUsers: PersistentList<CloseBirthdayUser> = persistentListOf(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -35,6 +40,9 @@ internal class AccountState(
         reactionNotificationSettings: ReactionNotificationSettings? = this.reactionNotificationSettings,
         savedNotificationSoundIds: PersistentList<Long> = this.savedNotificationSoundIds,
         notifications: NotificationsState = this.notifications,
+        stickers: StickersState = this.stickers,
+        activeLiveLocationMessages: PersistentList<Message> = this.activeLiveLocationMessages,
+        closeBirthdayUsers: PersistentList<CloseBirthdayUser> = this.closeBirthdayUsers,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -46,6 +54,9 @@ internal class AccountState(
         reactionNotificationSettings,
         savedNotificationSoundIds,
         notifications,
+        stickers,
+        activeLiveLocationMessages,
+        closeBirthdayUsers,
         options,
     )
 }

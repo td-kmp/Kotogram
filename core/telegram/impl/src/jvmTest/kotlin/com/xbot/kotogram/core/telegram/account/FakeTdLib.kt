@@ -5,6 +5,7 @@ import io.xbot.tdlib.TdLogMessageHandler
 import io.xbot.tdlib.api.AddProxy
 import io.xbot.tdlib.api.AddedProxies
 import io.xbot.tdlib.api.AddedProxy
+import io.xbot.tdlib.api.Animations
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.AuthorizationStateClosing
@@ -31,17 +32,22 @@ import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
 import io.xbot.tdlib.api.FoundFileDownloads
 import io.xbot.tdlib.api.GetChatHistory
+import io.xbot.tdlib.api.GetContacts
 import io.xbot.tdlib.api.GetCountries
+import io.xbot.tdlib.api.GetFavoriteStickers
 import io.xbot.tdlib.api.GetFile
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetForumTopicHistory
 import io.xbot.tdlib.api.GetForumTopics
+import io.xbot.tdlib.api.GetInstalledStickerSets
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.GetLanguagePackStrings
 import io.xbot.tdlib.api.GetLocalizationTargetInfo
 import io.xbot.tdlib.api.GetPhoneNumberInfo
 import io.xbot.tdlib.api.GetProxies
 import io.xbot.tdlib.api.GetPushReceiverId
+import io.xbot.tdlib.api.GetRecentStickers
+import io.xbot.tdlib.api.GetSavedAnimations
 import io.xbot.tdlib.api.InputMessageText
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
@@ -69,6 +75,8 @@ import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.Seconds
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SetTdlibParameters
+import io.xbot.tdlib.api.StickerSets
+import io.xbot.tdlib.api.Stickers
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdJson
 import io.xbot.tdlib.api.TdObject
@@ -77,6 +85,7 @@ import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.UpdateConnectionState
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateOption
+import io.xbot.tdlib.api.Users
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -122,6 +131,8 @@ internal class FakeTdLib : TdLib {
     val files = ConcurrentHashMap<Int, File>()
 
     val pushReceivers = ConcurrentHashMap<String, Long>()
+
+    val results = ConcurrentHashMap<TdFunction<*>, TdObject>()
 
     private val pendingDownloads = HashMap<Int, MutableList<PendingDownload>>()
 
@@ -215,7 +226,8 @@ internal class FakeTdLib : TdLib {
     private fun resultOf(
         clientId: Int,
         function: TdFunction<*>,
-    ): TdObject = notificationResultOf(clientId, function)
+    ): TdObject = results[function]
+        ?: notificationResultOf(clientId, function)
         ?: localizationResultOf(function)
         ?: chatListResultOf(function)
         ?: historyResultOf(function)
@@ -308,6 +320,14 @@ internal class FakeTdLib : TdLib {
             val token = function.deviceToken as? DeviceTokenFirebaseCloudMessaging
             PushReceiverId(if (token?.token.isNullOrEmpty()) 0L else pushReceiverOf(clientId))
         }
+
+        is GetContacts -> Users()
+
+        is GetRecentStickers, is GetFavoriteStickers -> Stickers()
+
+        is GetSavedAnimations -> Animations()
+
+        is GetInstalledStickerSets -> StickerSets()
 
         else -> null
     }

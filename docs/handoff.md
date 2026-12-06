@@ -79,7 +79,17 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: `core:telegram`, stage 9 (notifications and push)**, uncommitted
+**2026-12-06: `core:telegram`, stage 10, part 1 (what a chat sends)**, uncommitted
+([research/core-telegram/10-chat.md](research/core-telegram/10-chat.md)):
+- **The developer's decisions:** stage 10 in five parts, one commit each (what a chat sends; secret chats; a message's
+  actions; the chats' methods; gifts without buying Stars); narrow repositories by area with TDLib's request names; the
+  device's side (recorders, the waveform, the location, the address book) with the chat screen. Part 1: GIFs inside
+  `StickersRepository` as iOS; lists as live views asked again when TDLib's ids change; contacts as a view of the store.
+- **New:** `StickersRepository`, `LiveLocationRepository`, `PollRepository`, `ContactsRepository`,
+  `MessagesRepository.sendInlineQueryResultMessage`. Sending any content was already `sendMessage`.
+- **Next:** part 2, secret chats.
+
+**2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
 - **The developer's decisions** (§9):
   - `core:telegram`'s side first (settings, TDLib's notification API, registering tokens, processing a push), then
@@ -92,7 +102,8 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   `NotificationSettingsRepository`, `ApplicationBindings.notificationToken`; token registration in
   `SharedAccountContext`; `NotificationContents` (common) and `DesktopNotifications` (JVM) in the shell.
 - **Not yet:** FCM and Android's drawing (needs a Firebase project and the FCM credentials on my.telegram.org), APNs,
-  WNS, a click opening the chat, replies, grouping by chat. A real notification hasn't been seen: Nucleus shows them
+  WNS, a click opening the chat, replies, grouping by chat. What each push service still needs, the developer's steps
+  first: [09-notifications.md §10](research/core-telegram/09-notifications.md#10-what-push-still-needs-written-down-on-2026-12-06). A real notification hasn't been seen: Nucleus shows them
   only from a packaged `.app`, with a signed-in account.
 
 **2026-12-06: Nucleus 3.0.3, the first stable 3.0**, committed (`472a16f`):

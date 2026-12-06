@@ -30,6 +30,17 @@ interface MessagesRepository {
         contents: List<InputMessageContent>,
     ): Either<TelegramError, List<Message>>
 
+    @Suppress("LongParameterList")
+    suspend fun sendInlineQueryResultMessage(
+        chatId: Long,
+        topicId: MessageTopic?,
+        replyTo: InputMessageReplyTo?,
+        options: MessageSendOptions?,
+        queryId: Long,
+        resultId: String,
+        hideViaBot: Boolean,
+    ): Either<TelegramError, Message>
+
     suspend fun resendMessages(
         chatId: Long,
         messageIds: List<Long>,

@@ -5,4 +5,5 @@ internal data class AccountOptions(
     val repliesBotChatId: Long = 0L,
     val serviceNotificationsChatId: Long = 0L,
     val verificationCodesBotChatId: Long = 0L,
+    val animationSearchBotUsername: String = "",
 )

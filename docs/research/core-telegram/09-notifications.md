@@ -246,3 +246,52 @@ inferred from source and not run.
 8. **The text of a notification** (asked when the desktop's drawing needed it): the chat list's message text moves to
    `core:resources`, as iOS's `TelegramStringFormatting`, for the list and the notifications both.
 
+## 10. What push still needs (written down on 2026-12-06)
+
+`core:telegram` already registers every account's token and processes a push (§7). What is left, per platform; [U]
+marks what wasn't checked.
+
+**Android (FCM):**
+
+1. Outside the code, the developer's:
+   - a Firebase project with an Android app `com.xbot.kotogram` (the `applicationId`);
+   - the FCM credentials of that project on my.telegram.org, in the app's settings (the form exists, per the developer;
+     which credential it takes, the legacy server key or a service account of HTTP v1, wasn't checked [U]);
+   - `google-services.json` kept out of git, as the API keys are, or Firebase initialised by hand from
+     `local.properties` through BuildKonfig.
+2. In the shell (`shared/androidMain`, §9.3):
+   - `firebase-messaging` and Firebase's setup in `android-app`;
+   - a `FirebaseMessagingService` whose service merges in from `shared`'s manifest: `onNewToken` feeds
+     `ApplicationBindings.notificationToken` with `DeviceTokenFirebaseCloudMessaging(token, encrypt = true)`;
+     `onMessageReceived` passes FCM's data plus `google.sent_time` and `google.notification.sound` as JSON to
+     `PushNotificationRepository.processPushNotification`, as Telegram X's `DefaultFirebaseMessagingService`;
+   - FCM gives the service only seconds: a push that runs long moves into a foreground service or WorkManager, as
+     Telegram X after 7 s (`PushProcessor.java:171-293`);
+   - drawing: `NotificationContents` into Android's notifications, with channels; a notification TDLib removes is
+     cancelled, a dismissed one goes to `removeNotification`, a tap opens the app on its account;
+   - asking for `POST_NOTIFICATIONS` (Android 13+), also wanted by stage 7's transfer notification.
+3. In `core:telegram`: the receivers' ids kept across restarts (an FCM push can start the process cold), and
+   `onDeletedMessages` waking every account, as Telegram X.
+
+**iOS (APNs):**
+
+1. Outside the code: the paid Apple Developer Program (a free team's profile can't have the Push Notifications
+   capability); an APNs key or certificate on my.telegram.org (the iOS form); the capability and `aps-environment` in
+   the Xcode project.
+2. In the app: a Swift `@UIApplicationDelegateAdaptor` passing `didRegisterForRemoteNotificationsWithDeviceToken` to
+   `shared/iosMain` as `DeviceTokenApplePush(token, isAppSandbox)`; the rest in `shared/iosMain`.
+3. How the server's alert is drawn: iOS draws it from `loc-key` with Telegram's push strings in the app's bundle [U];
+   TDLib can't process an APNs payload, and an extension can't open the app's TDLib (§4).
+4. While the app runs: local notifications from TDLib's API through `UNUserNotificationCenter`, as on the desktop.
+
+**macOS (APNs):** as iOS, plus the token through the app delegate Nucleus owns (FFM in `appkit` or Nucleus's support
+[I]) and the entitlement in Nucleus's packaging [U]. The official macOS client doesn't use APNs (§1).
+
+**Windows (WNS) [U]:** an MSIX package with identity, an app in Microsoft Partner Center whose package SID and secret go
+on my.telegram.org, a channel from WinRT through FFM; what Telegram sends over WNS (a toast or raw data) unknown.
+
+**Web push [U]:** `deviceTokenWebPush` from a service worker's subscription.
+
+**The desktop's notifications, live:** package the app (`:jvm-app:packageDmg` on macOS; Nucleus shows notifications
+only from a `.app`) and run it with a signed-in account.
+

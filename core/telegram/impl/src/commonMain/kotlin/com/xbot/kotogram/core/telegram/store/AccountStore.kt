@@ -60,6 +60,9 @@ internal class AccountStore : ManagedOperation {
             ActiveStoriesReducer::reduce,
             NotificationSettingsReducer::reduce,
             NotificationsReducer::reduce,
+            StickersReducer::reduce,
+            LiveLocationsReducer::reduce,
+            ContactsReducer::reduce,
             OptionsReducer::reduce,
         ]
     }
