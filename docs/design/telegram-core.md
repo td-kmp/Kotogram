@@ -27,7 +27,8 @@ Stages:
 13. Chat themes and backgrounds (iOS's `Themes`). Built ([13-themes.md](../research/core-telegram/13-themes.md)).
 14. Stories (iOS's stories in `Messages`). Built ([14-stories.md](../research/core-telegram/14-stories.md)).
 15. Bots and Web Apps: mini apps, the attachment menu, commands, a guard bot's approval of a join. Built ([15-bots.md](../research/core-telegram/15-bots.md)).
-16. AI (iOS's `Agent`): summaries, composing and fixing text.
+16. AI (iOS's `Agent`): summaries, composing and fixing text. Built, without the agent and a chat's style, which
+    TDLib lacks ([16-ai.md](../research/core-telegram/16-ai.md)).
 17. Calls and video chats: TDLib's signalling; the media engine (tgcalls, WebRTC) is a native part of its own.
 18. Suggestions from the server, Premium, the app's configuration (iOS's `Notices`).
 19. Importing history from other messengers (iOS's `HistoryImport`).

@@ -5,11 +5,13 @@ import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.StorageCipher
 import com.xbot.kotogram.core.telegram.messages.AccountBotStorages
+import com.xbot.kotogram.core.telegram.messages.AiComposeRepository
 import com.xbot.kotogram.core.telegram.messages.AppSecureStorage
 import com.xbot.kotogram.core.telegram.messages.BotStorageRepository
 import com.xbot.kotogram.core.telegram.messages.ChatListFill
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultAiComposeRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultBotStorageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatListRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatSearchRepository
@@ -84,5 +86,6 @@ internal val messagesModule = module {
         scopedOf(::AccountBotStorages)
         scopedOf(::DefaultBotStorageRepository) { bind<BotStorageRepository>() }
         scopedOf(::DefaultWebAppRepository) { bind<WebAppRepository>() }
+        scopedOf(::DefaultAiComposeRepository) { bind<AiComposeRepository>() }
     }
 }

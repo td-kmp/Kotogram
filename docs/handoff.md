@@ -122,7 +122,12 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Stage 15 (bots and Web Apps):** `BotStorageRepository` (a Mini App's DeviceStorage, SecureStorage and biometry
   in DataStore, the key in each platform's secret store, NNA on the desktop), `WebAppRepository`, `BotInfoRepository`,
   `AffiliateProgramRepository`, and additions to `InlineBotRepository` and `ChatSearchRepository` (`15-bots.md`).
-- **Next:** stage 16, AI (Agent); the roadmap is in `telegram-core.md`.
+- **Stage 16 (AI):** `AiComposeRepository` (styles, composing and fixing with AI, summaries kept by message) and the
+  rich messages' translation; TDLib 1.8.71 has no `agent.*` or chat composing style (`16-ai.md`).
+- **Seen once (2026-12-06):** `:shared:jvmTest` aborted after its tests passed: `libtdjsonjava.dylib` freed a pointer
+  it didn't allocate (macOS report `java-2026-12-06-214230.ips`); a rerun passed. TDLib's JNI library, not Kotogram's
+  code; watch whether it repeats.
+- **Next:** stage 17, calls; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

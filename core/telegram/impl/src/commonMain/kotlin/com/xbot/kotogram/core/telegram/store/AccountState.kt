@@ -43,6 +43,7 @@ internal class AccountState(
     val storyInteractions: StoryInteractionsState = StoryInteractionsState(),
     val webApps: WebAppsState = WebAppsState(),
     val bots: BotsState = BotsState(),
+    val aiCompose: AiComposeState = AiComposeState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -75,6 +76,7 @@ internal class AccountState(
         storyInteractions: StoryInteractionsState = this.storyInteractions,
         webApps: WebAppsState = this.webApps,
         bots: BotsState = this.bots,
+        aiCompose: AiComposeState = this.aiCompose,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -104,6 +106,7 @@ internal class AccountState(
         storyInteractions,
         webApps,
         bots,
+        aiCompose,
         options,
     )
 }
