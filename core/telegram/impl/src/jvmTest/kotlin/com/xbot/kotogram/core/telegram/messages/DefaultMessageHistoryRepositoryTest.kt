@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.TelegramTestRuntime
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.peers.PeerRepository
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.chat
 import com.xbot.kotogram.core.telegram.store.message
@@ -118,6 +119,7 @@ class DefaultMessageHistoryRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat(CHAT, lastMessage = numbered(10))))
+        account.koinScope.get<PeerRepository>().chat(CHAT).first { it != null }
         val repository = account.koinScope.get<MessageHistoryRepository>()
         coroutineScope {
             val first = launch { repository.messageHistory(CHAT, null, MessageHistoryAnchor.UpperBound, 4).collect {} }
