@@ -10,6 +10,7 @@ import io.xbot.tdlib.api.ChatNotificationSettings
 import io.xbot.tdlib.api.GetChatNotificationSettingsExceptions
 import io.xbot.tdlib.api.GetSavedNotificationSounds
 import io.xbot.tdlib.api.GetScopeNotificationSettings
+import io.xbot.tdlib.api.GetStoryNotificationSettingsExceptions
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.NotificationSettingsScope
 import io.xbot.tdlib.api.NotificationSound
@@ -91,6 +92,9 @@ internal class DefaultNotificationSettingsRepository(
     ): Either<TelegramError, List<Long>> = client.request(
         GetChatNotificationSettingsExceptions(scope = scope, compareSound = compareSound),
     ).map { it.chatIds }
+
+    override suspend fun getStoryNotificationSettingsExceptions(): Either<TelegramError, List<Long>> =
+        client.request(GetStoryNotificationSettingsExceptions).map { it.chatIds }
 
     override suspend fun resetAllNotificationSettings(): Either<TelegramError, Unit> =
         client.request(ResetAllNotificationSettings).map { }

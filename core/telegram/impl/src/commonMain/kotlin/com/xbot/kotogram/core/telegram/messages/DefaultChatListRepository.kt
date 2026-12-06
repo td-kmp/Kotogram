@@ -16,12 +16,9 @@ import io.xbot.tdlib.api.AddChatToList
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.GetForumTopics
-import io.xbot.tdlib.api.LoadActiveStories
 import io.xbot.tdlib.api.LoadChats
 import io.xbot.tdlib.api.ReadChatList
 import io.xbot.tdlib.api.SetPinnedChats
-import io.xbot.tdlib.api.StoryListArchive
-import io.xbot.tdlib.api.StoryListMain
 import io.xbot.tdlib.api.ToggleChatIsMarkedAsUnread
 import io.xbot.tdlib.api.ToggleChatIsPinned
 import io.xbot.tdlib.client.TdClient
@@ -87,14 +84,6 @@ internal class DefaultChatListRepository(
     override fun chatListEntries(chatIds: List<Long>): Flow<List<ChatListEntry>> = store.state
         .distinctUntilChanged { old, new -> old.hasSameRowsAs(new) }
         .map { it.chatListEntries(chatIds) }
-
-    override suspend fun loadStories(): Either<TelegramError, Unit> = either {
-        for (list in [StoryListMain, StoryListArchive]) {
-            do {
-                val more = client.request(LoadActiveStories(storyList = list)).map { true }.untilNotFound().bind()
-            } while (more)
-        }
-    }
 
     override suspend fun markAllChatsAsRead(list: ChatList): Either<TelegramError, Unit> =
         client.request(ReadChatList(chatList = list)).map { }

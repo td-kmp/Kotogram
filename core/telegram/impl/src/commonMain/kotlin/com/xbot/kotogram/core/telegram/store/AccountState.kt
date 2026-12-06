@@ -38,6 +38,9 @@ internal class AccountState(
     val accountData: AccountDataState = AccountDataState(),
     val privacy: PrivacyState = PrivacyState(),
     val themes: ThemesState = ThemesState(),
+    val stories: StoriesState = StoriesState(),
+    val storyLists: StoryListsState = StoryListsState(),
+    val storyInteractions: StoryInteractionsState = StoryInteractionsState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -65,6 +68,9 @@ internal class AccountState(
         accountData: AccountDataState = this.accountData,
         privacy: PrivacyState = this.privacy,
         themes: ThemesState = this.themes,
+        stories: StoriesState = this.stories,
+        storyLists: StoryListsState = this.storyLists,
+        storyInteractions: StoryInteractionsState = this.storyInteractions,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -89,6 +95,9 @@ internal class AccountState(
         accountData,
         privacy,
         themes,
+        stories,
+        storyLists,
+        storyInteractions,
         options,
     )
 }

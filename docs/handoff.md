@@ -117,7 +117,9 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Stage 13 (chat themes and backgrounds):** `ThemesRepository` after iOS's `Themes`, with the chat's theme and
   background moved in from `PeerInfoRepository` and the gift themes from `StarGiftRepository`; the share screen's
   theme went to `PeerInfoRepository`, as iOS keeps it in `Peers` (`13-themes.md`).
-- **Next:** stage 14, stories; the roadmap is in `telegram-core.md`.
+- **Stage 14 (stories):** `StoryRepository`, `StoryListRepository` and `StoryInteractionRepository` after iOS's
+  stories in `Messages`; live stories wait for calls, statistics and business for their stages (`14-stories.md`).
+- **Next:** stage 15, bots and Web Apps; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

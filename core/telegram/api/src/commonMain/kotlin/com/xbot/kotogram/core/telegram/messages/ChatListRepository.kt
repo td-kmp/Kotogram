@@ -19,8 +19,6 @@ interface ChatListRepository {
 
     fun chatListEntries(chatIds: List<Long>): Flow<List<ChatListEntry>>
 
-    suspend fun loadStories(): Either<TelegramError, Unit>
-
     suspend fun markAllChatsAsRead(list: ChatList): Either<TelegramError, Unit>
 
     suspend fun togglePeersUnreadMark(

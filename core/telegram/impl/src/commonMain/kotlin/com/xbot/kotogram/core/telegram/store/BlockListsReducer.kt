@@ -3,15 +3,18 @@ package com.xbot.kotogram.core.telegram.store
 import com.xbot.kotogram.core.telegram.extensions.adding
 import com.xbot.kotogram.core.telegram.extensions.leaving
 import com.xbot.kotogram.core.telegram.extensions.removing
+import com.xbot.kotogram.core.telegram.extensions.withBlockList
 import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.ChatTypePrivate
 import io.xbot.tdlib.api.ChatTypeSecret
 import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.MessageSenderUser
+import io.xbot.tdlib.api.StoryInteractions
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatBlockList
 import io.xbot.tdlib.api.UpdateUserFullInfo
+import kotlinx.collections.immutable.PersistentMap
 
 internal object BlockListsReducer {
     fun reduce(
@@ -55,7 +58,9 @@ internal object BlockListsReducer {
             val list = if (key == blockList) value.adding(sender) { it } else value.removing { it == sender }
             lists = lists.putting(key, list)
         }
-        return state.copy(peerLists = state.peerLists.copy(blockedMessageSenders = lists))
+        return state.copy(
+            peerLists = state.peerLists.copy(blockedMessageSenders = lists),
+        ).withInteractions(sender, blockList)
     }
 
     // Adapted from TelegramCore's BlockedPeersContext: a sender moves between lists, counted even past the loaded pages.
@@ -75,6 +80,29 @@ internal object BlockListsReducer {
             }
             lists = lists.putting(key, list)
         }
-        return state.copy(peerLists = state.peerLists.copy(blockedMessageSenders = lists))
+        return state.copy(peerLists = state.peerLists.copy(blockedMessageSenders = lists)).withInteractions(sender, now)
+    }
+
+    // Adapted from TelegramCore's isBlockedFromStories on peers: a story's viewer shows the sender's block list.
+    private fun AccountState.withInteractions(
+        sender: MessageSender,
+        blockList: BlockList?,
+    ): AccountState {
+        val interactions = storyInteractions
+        val own = interactions.own.withBlockList(sender, blockList)
+        val chats = interactions.chats.withBlockList(sender, blockList)
+        return if (own === interactions.own && chats === interactions.chats) {
+            this
+        } else {
+            copy(storyInteractions = interactions.copy(own = own, chats = chats))
+        }
+    }
+
+    private fun <K> PersistentMap<K, StoryInteractions>.withBlockList(
+        sender: MessageSender,
+        blockList: BlockList?,
+    ): PersistentMap<K, StoryInteractions> = entries.fold(this) { all, entry ->
+        val changed = entry.value.withBlockList(sender, blockList)
+        if (changed === entry.value) all else all.putting(entry.key, changed)
     }
 }

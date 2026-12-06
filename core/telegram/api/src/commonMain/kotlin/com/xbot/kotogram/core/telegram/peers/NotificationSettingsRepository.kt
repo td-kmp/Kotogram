@@ -47,6 +47,8 @@ interface NotificationSettingsRepository {
         compareSound: Boolean,
     ): Either<TelegramError, List<Long>>
 
+    suspend fun getStoryNotificationSettingsExceptions(): Either<TelegramError, List<Long>>
+
     suspend fun resetAllNotificationSettings(): Either<TelegramError, Unit>
 
     suspend fun getSavedNotificationSounds(): Either<TelegramError, List<NotificationSound>>

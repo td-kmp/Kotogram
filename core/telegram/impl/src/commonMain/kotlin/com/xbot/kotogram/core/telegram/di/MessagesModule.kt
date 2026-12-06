@@ -17,6 +17,9 @@ import com.xbot.kotogram.core.telegram.messages.DefaultPollRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultReactionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultScheduledMessageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultSponsoredMessageRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultStoryInteractionRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultStoryListRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultStoryRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultWebPageRepository
@@ -33,6 +36,9 @@ import com.xbot.kotogram.core.telegram.messages.PollRepository
 import com.xbot.kotogram.core.telegram.messages.ReactionRepository
 import com.xbot.kotogram.core.telegram.messages.ScheduledMessageRepository
 import com.xbot.kotogram.core.telegram.messages.SponsoredMessageRepository
+import com.xbot.kotogram.core.telegram.messages.StoryInteractionRepository
+import com.xbot.kotogram.core.telegram.messages.StoryListRepository
+import com.xbot.kotogram.core.telegram.messages.StoryRepository
 import com.xbot.kotogram.core.telegram.messages.TranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.TranslationRepository
 import com.xbot.kotogram.core.telegram.messages.WebPageRepository
@@ -61,5 +67,8 @@ internal val messagesModule = module {
         scopedOf(::DefaultInlineBotRepository) { bind<InlineBotRepository>() }
         scopedOf(::DefaultSponsoredMessageRepository) { bind<SponsoredMessageRepository>() }
         scopedOf(::DefaultWebPageRepository) { bind<WebPageRepository>() }
+        scopedOf(::DefaultStoryRepository) { bind<StoryRepository>() }
+        scopedOf(::DefaultStoryListRepository) { bind<StoryListRepository>() }
+        scopedOf(::DefaultStoryInteractionRepository) { bind<StoryInteractionRepository>() }
     }
 }

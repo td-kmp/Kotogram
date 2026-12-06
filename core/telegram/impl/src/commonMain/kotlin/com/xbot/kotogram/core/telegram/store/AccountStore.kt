@@ -73,6 +73,8 @@ internal class AccountStore : ManagedOperation {
             AccountDataReducer::reduce,
             PrivacyReducer::reduce,
             ThemesReducer::reduce,
+            StoriesReducer::reduce,
+            StoryListsReducer::reduce,
             OptionsReducer::reduce,
         ]
     }

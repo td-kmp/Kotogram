@@ -3,6 +3,7 @@ package com.xbot.kotogram.feature.chats.impl.screen.list
 import androidx.lifecycle.ViewModel
 import com.xbot.kotogram.core.designsystem.component.AvatarShape
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
+import com.xbot.kotogram.core.telegram.messages.StoryListRepository
 import com.xbot.kotogram.core.telegram.network.NetworkRepository
 import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
 import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
@@ -10,6 +11,8 @@ import com.xbot.kotogram.feature.chats.impl.extensions.delayedAfterReady
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListMain
+import io.xbot.tdlib.api.StoryListArchive
+import io.xbot.tdlib.api.StoryListMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +30,7 @@ import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 internal class ChatListViewModel(
     private val chatListRepository: ChatListRepository,
+    private val storyListRepository: StoryListRepository,
     private val folderRepository: ChatFolderRepository,
     private val customEmojiRepository: CustomEmojiRepository,
     private val networkRepository: NetworkRepository,
@@ -54,7 +58,13 @@ internal class ChatListViewModel(
                     }
                 }
                 launch { chatListRepository.loadMore(ChatListArchive) }
-                launch { chatListRepository.loadStories() }
+                launch {
+                    for (list in [StoryListMain, StoryListArchive]) {
+                        do {
+                            val hasMore = storyListRepository.loadMoreActiveStories(list).getOrNull() == true
+                        } while (hasMore)
+                    }
+                }
                 val latestRows = Channel<List<ChatListRow>>(Channel.CONFLATED)
                 launch {
                     for (rows in latestRows) {
