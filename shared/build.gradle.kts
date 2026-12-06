@@ -47,7 +47,7 @@ kotlin {
             implementation(libs.koin.android)
         }
         jvmMain.dependencies {
-            implementation(libs.nucleus.composewebview)
+            implementation(libs.nucleus.webview)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

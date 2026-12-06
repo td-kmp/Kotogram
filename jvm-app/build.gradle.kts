@@ -20,8 +20,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.nucleus.application)
-    implementation(libs.nucleus.decorated.window.tao)
-    implementation(libs.nucleus.decorated.window.material3)
+    implementation(libs.nucleus.window.runtime)
+    implementation(libs.nucleus.window.material3)
 }
 
 nucleus.application {

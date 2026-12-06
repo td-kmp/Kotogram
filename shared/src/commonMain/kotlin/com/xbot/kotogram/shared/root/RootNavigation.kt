@@ -100,7 +100,8 @@ private fun Account(
         val root by roots.collectAsStateWithLifecycle(initialValue = authorizationState.value.toRoute())
 
         UnboundKoinScope(koinScope) {
-            CompositionLocalProvider(LocalImageLoader provides koinInject<ImageLoader>()) {
+            val imageLoader = remember(koinScope) { koinScope.getOrNull<ImageLoader>() }
+            CompositionLocalProvider(LocalImageLoader provides (imageLoader ?: LocalImageLoader.current)) {
                 Surface(Modifier.fillMaxSize()) {
                     val current = root
                     if (current != null) {

@@ -123,7 +123,7 @@ internal class DesktopWebProxyCarrierPage(
         return uri.scheme == HTTPS && uri.host == host && uri.port in HTTPS_PORTS && uri.rawPath == carrier.pathPrefix
     }
 
-    // Workaround: composewebview asks about the first load twice and calls it a redirect, so only the address decides.
+    // Workaround: Nucleus's webview asks about the first load twice and calls it a redirect, so only the address decides.
     private inner class Interceptor : RequestInterceptor {
         override fun onInterceptUrlRequest(
             request: WebRequest,
@@ -190,7 +190,7 @@ internal class DesktopWebProxyCarrierPage(
         const val TEXT = "text"
         val HTTPS_PORTS = setOf(-1, 443)
 
-        // Workaround: composewebview reads the page's messages only as its bridge's JSON, so the bridge speaks it.
+        // Workaround: Nucleus's webview reads the page's messages only as its bridge's JSON, so the bridge speaks it.
         const val SEND_FUNCTION =
             "message => globalThis.ipc.postMessage(JSON.stringify({methodName: '$METHOD', params: message, callbackId: -1}))"
     }

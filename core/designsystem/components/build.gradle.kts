@@ -70,7 +70,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(projects.core.designsystem.appkit)
-            implementation(libs.nucleus.decorated.window.tao)
+            implementation(libs.nucleus.window.runtime)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

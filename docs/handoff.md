@@ -79,7 +79,25 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: `core:telegram`, stage 8 (signing in)**, uncommitted
+**2026-12-06: Nucleus 3.0.3, the first stable 3.0**, uncommitted:
+- **What changed:** `nucleus` 3.0.3 instead of `3.0.0-dev-202611222143`. Its 3.0 renamed `decorated-window-*` to
+  `window-*` (`nucleus.window-runtime`, `nucleus.window-material3`; Kotlin packages unchanged). `composewebview` 1.0.3 is
+  replaced by Nucleus's own `nucleus.webview` (the same packages, rewritten WKWebView, WebView2 and WebKitGTK backends):
+  the old artifact pins `nucleus.decorated-window-tao:2.5.5`, which no longer merges with `window-runtime`. The desktop
+  classpath now holds only 3.0.3's Nucleus; `kotlinx-coroutines-swing` still comes in through Calf's desktop UI.
+- **The web proxy's carrier** kept its code: the 3.0.3 sources still bridge through `window.ipc.postMessage` with the
+  same JSON and still ask about the first load twice as a redirect (`WebViewDesktop.kt:338-347`), so both workarounds
+  stand. The carrier itself still runs on no relay.
+- **Fixed on the way, older than the upgrade:** every start without an account crashed on the sign-in's scope, which has
+  no account `ImageLoader` (`NoDefinitionFoundException` for `coil3.ImageLoader` in `unauthorizedAccount`; the old build
+  crashed the same way). `RootNavigation` now provides the account's loader only when its scope has one.
+- **Checked:** `spotlessCheck`, `detekt`, 387 JVM tests (the catalog's 71 among them); the catalog's 70 screenshots
+  recorded again, 68 identical in RGB, the 2 of `network-image` that differ on every run restored. The catalog's
+  `buttons` and `top-bar` pages in real windows, old build (a worktree of HEAD) against new: identical pixels outside the
+  spinners, native glass buttons and switches included. The app's QR screen against December 4's screenshot: identical
+  outside the QR card.
+
+**2026-12-06: `core:telegram`, stage 8 (signing in)**, committed (`ee26658`)
 ([research/core-telegram/08-auth.md](research/core-telegram/08-auth.md)):
 - **The developer's decisions:**
   - the sign-in and the signed-in account's `Auth`, as iOS's two;

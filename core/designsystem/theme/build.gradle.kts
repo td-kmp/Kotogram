@@ -57,7 +57,7 @@ kotlin {
         }
         jvmMain.dependencies {
             api(libs.nucleus.application)
-            implementation(libs.nucleus.decorated.window.material3)
+            implementation(libs.nucleus.window.material3)
         }
     }
 }
