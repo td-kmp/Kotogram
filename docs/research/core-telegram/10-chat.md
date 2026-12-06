@@ -228,3 +228,64 @@ In parts, each researched further and committed on its own:
 iOS's (the user's secret chat that isn't closed and stands highest in a chat list); `createNewSecretChat`,
 `createSecretChat`, `closeSecretChat`. Not built: the key's picture (with the UI); screenshot notices (TDLib has no
 request for them).
+
+## 10. Part 3: a message's actions
+
+- **iOS** (`TelegramEngineMessages.swift`): reactions (`setMessageReactions` `:622`, `sendStarsReaction` and kin),
+  pinned messages (`requestUpdatePinnedMessage` `:413`, `requestUnpinAllMessages`), polls (part 1), links
+  (`exportMessageLink` `:545`), translation (`translate` `:913`), transcription (`transcribeAudio` `:1044`), inline bots
+  and bot buttons (`requestChatContextResults` `:680`, `requestMessageActionCallback`), scheduled messages
+  (`sendScheduledMessageNowInteractively` `:260`; the list is a history view of the scheduled namespace), search
+  (`searchMessages` `:288`), read statistics (`messageReadStats`), consuming content
+  (`markMessageContentAsConsumedInteractively`).
+- **TDLib 1.8.71** (`td_api.tl`):
+  - reactions: `addMessageReaction`, `removeMessageReaction`, `setMessageReactions`, `getMessageAvailableReactions`,
+    `getMessageAddedReactions`, `setDefaultReactionType`, `getEmojiReaction`, `clearRecentReactions`
+    (`:14419-14497`); `updateActiveEmojiReactions`, `updateDefaultReactionType`, `updateAvailableMessageEffects`
+    (`:12343-12351`); paid reactions are Stars (`addPendingPaidMessageReaction` and kin);
+  - pinned messages: `pinChatMessage`, `unpinChatMessage`, `unpinAllChatMessages` (`:15298-15309`),
+    `getChatPinnedMessage` (`:12975`), `updateMessageIsPinned` (`:11704`);
+  - links: `getMessageLink` (`:13628`), `getMessageLinkInfo` (`:13637`);
+  - translation: `translateText`, `translateMessageText` (`:13684-13698`);
+  - speech: `recognizeSpeech`, `rateSpeechRecognition` (`:13760-13766`), the text arriving in the voice note's
+    content; `updateSpeechRecognitionTrial` (`:12404`);
+  - scheduled messages: `getChatScheduledMessages` (`:13559`), `editMessageSchedulingState` (`:14036`, a null state sends
+    now); sending with `messageSendOptions.scheduling_state`;
+  - search: `searchChatMessages` (`:13405`), `searchMessages` (`:13418`), `searchSecretMessages`,
+    `getChatMessageCount`, `getChatMessageCalendar` (`:13534-13541`);
+  - one message: `getMessageProperties` (`:12992`, what can be done with it), `getRepliedMessage` (`:12971`),
+    `getMessageViewers`, `getMessageReadDate` (`:13008-13014`), `openMessageContent` (`:14925`, part 2's choice),
+    `editMessageCaption`, `editMessageMedia` (`:13934-13942`);
+  - bots: `getInlineQueryResults`, `getCallbackQueryAnswer` (`:14797`).
+- **Kotogram now:** `MessagesRepository` (TDLib's commands, stage 5), `PollRepository` (part 1), `ChatSearchRepository`
+  (chats, not messages).
+- **A proposal (narrow, after iOS's files):**
+  - `messages.ReactionRepository`: the active emoji reactions, the default reaction and the message effects as views;
+    TDLib's reaction requests;
+  - `messages.PinnedMessageRepository`: pinning, unpinning, unpinning all, the chat's pinned message;
+  - `messages.TranslationRepository` and `messages.TranscriptionRepository` (speech recognition and its trial);
+  - `messages.ScheduledMessageRepository`: a chat's scheduled messages, rescheduling, sending now;
+  - `messages.MessageSearchRepository`: searching in a chat and everywhere, counts and the calendar;
+  - `messages.InlineBotRepository`: inline results and bot buttons' answers;
+  - `MessagesRepository` grows by TDLib's one-message requests: properties, the replied message, links, viewers, the
+    read date, opening content, editing a caption or media.
+
+**The developer's answers (part 3, 2026-12-06):** the narrow repositories as proposed, with TDLib's request names, and
+the one-message requests in `MessagesRepository`; a chat's scheduled messages as a live view, as iOS's; paid reactions
+with gifts in part 5, where the Stars are.
+
+**Built (part 3, 2026-12-06):**
+
+- `ReactionRepository`: the active emoji reactions, the default reaction and the message effects as views from the
+  store (iOS keeps the last two in `TelegramEngine.Stickers`); TDLib's reaction requests and `getMessageEffect`.
+- `PinnedMessageRepository`, `TranslationRepository`, `MessageSearchRepository` (`searchChatMessages`,
+  `searchMessages`, `searchSecretMessages`, counts, the calendar), `InlineBotRepository`: TDLib's requests.
+- `TranscriptionRepository`: `recognizeSpeech`, `rateSpeechRecognition` and the trial as a view
+  (`updateSpeechRecognitionTrial`); the text arrives in the voice note's content, so the history shows it.
+- `ScheduledMessageRepository.scheduledMessages(chatId)`: after iOS's `scheduledMessagesViewForLocation`
+  (`AccountViewTracker.swift:2087`), TDLib's `getChatScheduledMessages` once, then its updates applied: TDLib 1.8.71
+  reports a scheduled message sent or deleted by the server as `updateDeleteMessages`
+  (`on_update_delete_scheduled_messages`) and syncs the list through `updateNewMessage` and `updateDeleteMessages`
+  (`on_get_scheduled_server_messages`). `editMessageSchedulingState` with no state sends one now.
+- `MessagesRepository`: `getMessageProperties`, `getRepliedMessage`, `getMessageLink`, `getMessageLinkInfo`,
+  `getMessageViewers`, `getMessageReadDate`, `openMessageContent`, `editMessageCaption`, `editMessageMedia`.

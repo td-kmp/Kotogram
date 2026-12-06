@@ -4,13 +4,20 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatAction
 import io.xbot.tdlib.api.DraftMessage
+import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.InputMessageContent
 import io.xbot.tdlib.api.InputMessageReplyTo
 import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageLink
+import io.xbot.tdlib.api.MessageLinkInfo
+import io.xbot.tdlib.api.MessageProperties
+import io.xbot.tdlib.api.MessageReadDate
 import io.xbot.tdlib.api.MessageSendOptions
 import io.xbot.tdlib.api.MessageTopic
+import io.xbot.tdlib.api.MessageViewers
 import kotlinx.coroutines.flow.StateFlow
 
+@Suppress("TooManyFunctions")
 interface MessagesRepository {
     val pendingMessageCount: StateFlow<Map<Long, Int>>
 
@@ -39,6 +46,57 @@ interface MessagesRepository {
         queryId: Long,
         resultId: String,
         hideViaBot: Boolean,
+    ): Either<TelegramError, Message>
+
+    suspend fun getMessageProperties(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageProperties>
+
+    suspend fun getRepliedMessage(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Message>
+
+    @Suppress("LongParameterList")
+    suspend fun getMessageLink(
+        chatId: Long,
+        messageId: Long,
+        mediaTimestamp: Int,
+        checklistTaskId: Int,
+        pollOptionId: String,
+        forAlbum: Boolean,
+        inMessageThread: Boolean,
+    ): Either<TelegramError, MessageLink>
+
+    suspend fun getMessageLinkInfo(url: String): Either<TelegramError, MessageLinkInfo>
+
+    suspend fun getMessageViewers(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageViewers>
+
+    suspend fun getMessageReadDate(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageReadDate>
+
+    suspend fun openMessageContent(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Unit>
+
+    suspend fun editMessageCaption(
+        chatId: Long,
+        messageId: Long,
+        caption: FormattedText?,
+        showCaptionAboveMedia: Boolean,
+    ): Either<TelegramError, Message>
+
+    suspend fun editMessageMedia(
+        chatId: Long,
+        messageId: Long,
+        content: InputMessageContent,
     ): Either<TelegramError, Message>
 
     suspend fun resendMessages(

@@ -6,6 +6,7 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.NotificationSettingsScope
 import io.xbot.tdlib.api.ReactionNotificationSettings
 import io.xbot.tdlib.api.ScopeNotificationSettings
+import io.xbot.tdlib.api.UpdateSpeechRecognitionTrial
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
@@ -26,6 +27,8 @@ internal class AccountState(
     val stickers: StickersState = StickersState(),
     val activeLiveLocationMessages: PersistentList<Message> = persistentListOf(),
     val closeBirthdayUsers: PersistentList<CloseBirthdayUser> = persistentListOf(),
+    val reactions: ReactionsState = ReactionsState(),
+    val speechRecognitionTrial: UpdateSpeechRecognitionTrial? = null,
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -43,6 +46,8 @@ internal class AccountState(
         stickers: StickersState = this.stickers,
         activeLiveLocationMessages: PersistentList<Message> = this.activeLiveLocationMessages,
         closeBirthdayUsers: PersistentList<CloseBirthdayUser> = this.closeBirthdayUsers,
+        reactions: ReactionsState = this.reactions,
+        speechRecognitionTrial: UpdateSpeechRecognitionTrial? = this.speechRecognitionTrial,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -57,6 +62,8 @@ internal class AccountState(
         stickers,
         activeLiveLocationMessages,
         closeBirthdayUsers,
+        reactions,
+        speechRecognitionTrial,
         options,
     )
 }

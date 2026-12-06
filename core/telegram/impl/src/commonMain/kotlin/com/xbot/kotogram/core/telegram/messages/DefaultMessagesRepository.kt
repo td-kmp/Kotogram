@@ -6,13 +6,28 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.api.ChatAction
 import io.xbot.tdlib.api.DeleteMessages
 import io.xbot.tdlib.api.DraftMessage
+import io.xbot.tdlib.api.EditMessageCaption
+import io.xbot.tdlib.api.EditMessageMedia
 import io.xbot.tdlib.api.EditMessageText
+import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForwardMessages
+import io.xbot.tdlib.api.GetMessageLink
+import io.xbot.tdlib.api.GetMessageLinkInfo
+import io.xbot.tdlib.api.GetMessageProperties
+import io.xbot.tdlib.api.GetMessageReadDate
+import io.xbot.tdlib.api.GetMessageViewers
+import io.xbot.tdlib.api.GetRepliedMessage
 import io.xbot.tdlib.api.InputMessageContent
 import io.xbot.tdlib.api.InputMessageReplyTo
 import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageLink
+import io.xbot.tdlib.api.MessageLinkInfo
+import io.xbot.tdlib.api.MessageProperties
+import io.xbot.tdlib.api.MessageReadDate
 import io.xbot.tdlib.api.MessageSendOptions
 import io.xbot.tdlib.api.MessageTopic
+import io.xbot.tdlib.api.MessageViewers
+import io.xbot.tdlib.api.OpenMessageContent
 import io.xbot.tdlib.api.ResendMessages
 import io.xbot.tdlib.api.SendChatAction
 import io.xbot.tdlib.api.SendInlineQueryResultMessage
@@ -23,6 +38,7 @@ import io.xbot.tdlib.api.ViewMessages
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.StateFlow
 
+@Suppress("TooManyFunctions")
 internal class DefaultMessagesRepository(
     private val client: TdClient,
     pending: PendingMessages,
@@ -79,6 +95,78 @@ internal class DefaultMessagesRepository(
             resultId = resultId,
             hideViaBot = hideViaBot,
         ),
+    )
+
+    override suspend fun getMessageProperties(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageProperties> =
+        client.request(GetMessageProperties(chatId = chatId, messageId = messageId))
+
+    override suspend fun getRepliedMessage(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Message> = client.request(GetRepliedMessage(chatId = chatId, messageId = messageId))
+
+    override suspend fun getMessageLink(
+        chatId: Long,
+        messageId: Long,
+        mediaTimestamp: Int,
+        checklistTaskId: Int,
+        pollOptionId: String,
+        forAlbum: Boolean,
+        inMessageThread: Boolean,
+    ): Either<TelegramError, MessageLink> = client.request(
+        GetMessageLink(
+            chatId = chatId,
+            messageId = messageId,
+            mediaTimestamp = mediaTimestamp,
+            checklistTaskId = checklistTaskId,
+            pollOptionId = pollOptionId,
+            forAlbum = forAlbum,
+            inMessageThread = inMessageThread,
+        ),
+    )
+
+    override suspend fun getMessageLinkInfo(url: String): Either<TelegramError, MessageLinkInfo> =
+        client.request(GetMessageLinkInfo(url = url))
+
+    override suspend fun getMessageViewers(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageViewers> = client.request(GetMessageViewers(chatId = chatId, messageId = messageId))
+
+    override suspend fun getMessageReadDate(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, MessageReadDate> =
+        client.request(GetMessageReadDate(chatId = chatId, messageId = messageId))
+
+    override suspend fun openMessageContent(
+        chatId: Long,
+        messageId: Long,
+    ): Either<TelegramError, Unit> = client.request(OpenMessageContent(chatId = chatId, messageId = messageId)).map { }
+
+    override suspend fun editMessageCaption(
+        chatId: Long,
+        messageId: Long,
+        caption: FormattedText?,
+        showCaptionAboveMedia: Boolean,
+    ): Either<TelegramError, Message> = client.request(
+        EditMessageCaption(
+            chatId = chatId,
+            messageId = messageId,
+            caption = caption,
+            showCaptionAboveMedia = showCaptionAboveMedia,
+        ),
+    )
+
+    override suspend fun editMessageMedia(
+        chatId: Long,
+        messageId: Long,
+        content: InputMessageContent,
+    ): Either<TelegramError, Message> = client.request(
+        EditMessageMedia(chatId = chatId, messageId = messageId, inputMessageContent = content),
     )
 
     override suspend fun resendMessages(

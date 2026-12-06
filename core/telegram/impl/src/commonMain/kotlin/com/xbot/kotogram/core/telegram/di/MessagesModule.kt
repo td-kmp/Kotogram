@@ -7,17 +7,31 @@ import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatListRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatSearchRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultInlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultLiveLocationRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultMessageHistoryRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultMessageSearchRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultMessagesRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultPinnedMessageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultPollRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultReactionRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultScheduledMessageRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
+import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.LiveLocationRepository
 import com.xbot.kotogram.core.telegram.messages.ManagedForumTopics
 import com.xbot.kotogram.core.telegram.messages.MessageHistoryRepository
+import com.xbot.kotogram.core.telegram.messages.MessageSearchRepository
 import com.xbot.kotogram.core.telegram.messages.MessagesRepository
 import com.xbot.kotogram.core.telegram.messages.OpenedChats
 import com.xbot.kotogram.core.telegram.messages.PendingMessages
+import com.xbot.kotogram.core.telegram.messages.PinnedMessageRepository
 import com.xbot.kotogram.core.telegram.messages.PollRepository
+import com.xbot.kotogram.core.telegram.messages.ReactionRepository
+import com.xbot.kotogram.core.telegram.messages.ScheduledMessageRepository
+import com.xbot.kotogram.core.telegram.messages.TranscriptionRepository
+import com.xbot.kotogram.core.telegram.messages.TranslationRepository
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
@@ -34,5 +48,12 @@ internal val messagesModule = module {
         scopedOf(::DefaultMessagesRepository) { bind<MessagesRepository>() }
         scopedOf(::DefaultLiveLocationRepository) { bind<LiveLocationRepository>() }
         scopedOf(::DefaultPollRepository) { bind<PollRepository>() }
+        scopedOf(::DefaultReactionRepository) { bind<ReactionRepository>() }
+        scopedOf(::DefaultPinnedMessageRepository) { bind<PinnedMessageRepository>() }
+        scopedOf(::DefaultTranslationRepository) { bind<TranslationRepository>() }
+        scopedOf(::DefaultTranscriptionRepository) { bind<TranscriptionRepository>() }
+        scopedOf(::DefaultScheduledMessageRepository) { bind<ScheduledMessageRepository>() }
+        scopedOf(::DefaultMessageSearchRepository) { bind<MessageSearchRepository>() }
+        scopedOf(::DefaultInlineBotRepository) { bind<InlineBotRepository>() }
     }
 }

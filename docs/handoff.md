@@ -90,7 +90,11 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Part 2 (secret chats):** `SecretChatRepository` (a secret chat from the store, iOS's `mostRecentSecretChat`, creating
   and closing). The self-destruct timer waits for part 4, opening self-destructing content for part 3, the key's
   picture for the UI. TDLib 1.8.71 has no request for a screenshot notice.
-- **Next:** part 3, a message's actions.
+- **Part 3 (a message's actions):** `ReactionRepository`, `PinnedMessageRepository`, `TranslationRepository`,
+  `TranscriptionRepository`, `ScheduledMessageRepository` (a live list after iOS's `scheduledMessagesViewForLocation`),
+  `MessageSearchRepository`, `InlineBotRepository`, and the one-message requests in `MessagesRepository`. Paid
+  reactions wait for part 5.
+- **Next:** part 4, the chats' methods (with the self-destruct timer).
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):

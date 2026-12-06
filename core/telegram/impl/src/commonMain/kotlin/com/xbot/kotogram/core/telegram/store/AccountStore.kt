@@ -63,6 +63,8 @@ internal class AccountStore : ManagedOperation {
             StickersReducer::reduce,
             LiveLocationsReducer::reduce,
             ContactsReducer::reduce,
+            ReactionsReducer::reduce,
+            SpeechRecognitionReducer::reduce,
             OptionsReducer::reduce,
         ]
     }
