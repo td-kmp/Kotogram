@@ -4,8 +4,8 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
-**2026-12-07: KTG-10, build-logic** (`refactoring/KTG-10-build-logic`), as NiA and InfinNews, the convention plugin
-after tdlib-kmp's `tdlib-library` (CLAUDE.md, Build):
+**2026-12-07: KTG-10, build-logic**, merged into `main` ([PR #4](https://github.com/td-kmp/Kotogram/pull/4)), as NiA
+and InfinNews, the convention plugin after tdlib-kmp's `tdlib-library` (CLAUDE.md, Build):
 - `build-logic/convention` with `kotogram.kotlin.multiplatform`, `kotogram.kotlin.jvm`, `kotogram.android.application`
   and `kotogram.lint`; every module's build file lost its SDKs, toolchain, namespace, hierarchy, preview and common test
   dependencies (27 files, about 400 lines).
