@@ -19,6 +19,7 @@ import com.xbot.kotogram.core.telegram.messages.DefaultScheduledMessageRepositor
 import com.xbot.kotogram.core.telegram.messages.DefaultSponsoredMessageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultWebPageRepository
 import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.LiveLocationRepository
 import com.xbot.kotogram.core.telegram.messages.ManagedForumTopics
@@ -34,6 +35,7 @@ import com.xbot.kotogram.core.telegram.messages.ScheduledMessageRepository
 import com.xbot.kotogram.core.telegram.messages.SponsoredMessageRepository
 import com.xbot.kotogram.core.telegram.messages.TranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.TranslationRepository
+import com.xbot.kotogram.core.telegram.messages.WebPageRepository
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.scopedOf
 import org.koin.dsl.module
@@ -58,5 +60,6 @@ internal val messagesModule = module {
         scopedOf(::DefaultMessageSearchRepository) { bind<MessageSearchRepository>() }
         scopedOf(::DefaultInlineBotRepository) { bind<InlineBotRepository>() }
         scopedOf(::DefaultSponsoredMessageRepository) { bind<SponsoredMessageRepository>() }
+        scopedOf(::DefaultWebPageRepository) { bind<WebPageRepository>() }
     }
 }

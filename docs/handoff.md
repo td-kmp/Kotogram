@@ -113,7 +113,8 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Web transliteration:** ICU4C 79.1 in wasm, `core/telegram/impl/icu` (`10-chat.md` §12).
 - **Stage 11 (account and privacy):** `AccountDataRepository`, `PrivacyRepository`, `ActiveSessionsRepository`,
   `WebSessionsRepository` after iOS; the settings without TDLib updates are store views (`11-account.md`).
-- **Next:** stage 12, links; the roadmap to stage 21 is in `telegram-core.md`.
+- **Stage 12 (links):** `ResolveRepository` and `WebPageRepository`, TDLib's requests (`12-links.md`).
+- **Next:** stage 13, chat themes and backgrounds; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
