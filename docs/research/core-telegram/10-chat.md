@@ -197,3 +197,34 @@ In parts, each researched further and committed on its own:
 - `MessagesRepository.sendInlineQueryResultMessage`, to send a found GIF.
 - `AccountStore` keeps the stickers' ids, the trending sets, the dice's emojis, the GIF search's parameters, the active
   live locations, the close birthdays and the GIF bot's username.
+
+## 9. Part 2: secret chats
+
+- **iOS:** `Peers.createSecretChat` (`TelegramEnginePeers.swift:326`), `terminateSecretChat` (`:696`, optionally asking
+  the partner to remove the history), `mostRecentSecretChat` (`:1362`: the user's latest secret chat, opened instead of a
+  new one), `setChatMessageAutoremoveTimeoutInteractively` (`:330`, the self-destruct timer, any chat's);
+  `Messages.addSecretChatMessageScreenshot` (`TelegramEngineMessages.swift:384`). The key's picture is a UI module of its
+  own, `submodules/EncryptionKeyVisualization`; Telegram X draws it in `EncryptionKeyDrawable.java`.
+- **TDLib 1.8.71:**
+  - `createNewSecretChat(user_id)` answers the new chat (`td_api.tl:15040`); `createSecretChat(secret_chat_id)` answers
+    an existing one's chat; `closeSecretChat` (`:17131`); `getSecretChat` (`:12945`); `updateSecretChat`;
+  - `secretChat` (`:3588-3598`): the partner, the state (pending, ready, closed), whether it is outbound, the layer, and
+    `key_hash`: 36 bytes whose 2-bit groups are the pixels of a 12×12 picture in four colours, or the first 32 as hex;
+  - the self-destruct timer is `setChatMessageAutoDeleteTime` (`:15173`, any chat), with
+    `updateChatMessageAutoDeleteTime`; a self-destructing photo or video starts its timer when opened,
+    `openMessageContent` (`:14925`) and `updateMessageContentOpened`;
+  - **no request sends a screenshot notice any more:** `td_api.tl` has none, though `SecretChatActor` still can
+    (`SecretChatActor.h:128`). An incoming notice is a `messageScreenshotTaken`.
+- **Kotogram now:** `AccountStore` keeps the secret chats (`PeersReducer`); nothing else.
+- **A proposal:** `peers.SecretChatRepository`: a secret chat by id as a flow from the store, `mostRecentSecretChat` as
+  iOS's, `createNewSecretChat`, `createSecretChat`, `closeSecretChat`. The key's picture goes with the UI, as iOS's and
+  Telegram X's.
+
+**The developer's answers (part 2, 2026-12-06):** the self-destruct timer goes to part 4 (a chat's settings) and
+`openMessageContent` to part 3 (a message's actions), as iOS keeps them in `Peers` and `Messages`;
+`SecretChatRepository` holds only the secret chats. `mostRecentSecretChat` as iOS's.
+
+**Built (part 2, 2026-12-06):** `peers.SecretChatRepository`: a secret chat by id from the store; `mostRecentSecretChat`,
+iOS's (the user's secret chat that isn't closed and stands highest in a chat list); `createNewSecretChat`,
+`createSecretChat`, `closeSecretChat`. Not built: the key's picture (with the UI); screenshot notices (TDLib has no
+request for them).

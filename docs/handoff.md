@@ -79,7 +79,7 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: `core:telegram`, stage 10, part 1 (what a chat sends)**, uncommitted
+**2026-12-06: `core:telegram`, stage 10, part 1 (what a chat sends)**, committed (`b2f5e94`)
 ([research/core-telegram/10-chat.md](research/core-telegram/10-chat.md)):
 - **The developer's decisions:** stage 10 in five parts, one commit each (what a chat sends; secret chats; a message's
   actions; the chats' methods; gifts without buying Stars); narrow repositories by area with TDLib's request names; the
@@ -87,7 +87,10 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   `StickersRepository` as iOS; lists as live views asked again when TDLib's ids change; contacts as a view of the store.
 - **New:** `StickersRepository`, `LiveLocationRepository`, `PollRepository`, `ContactsRepository`,
   `MessagesRepository.sendInlineQueryResultMessage`. Sending any content was already `sendMessage`.
-- **Next:** part 2, secret chats.
+- **Part 2 (secret chats):** `SecretChatRepository` (a secret chat from the store, iOS's `mostRecentSecretChat`, creating
+  and closing). The self-destruct timer waits for part 4, opening self-destructing content for part 3, the key's
+  picture for the UI. TDLib 1.8.71 has no request for a screenshot notice.
+- **Next:** part 3, a message's actions.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
