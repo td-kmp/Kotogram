@@ -15,6 +15,7 @@ import com.xbot.kotogram.core.telegram.messages.DefaultAiComposeRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultBotStorageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatListRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultChatSearchRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultHistoryImportRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultInlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultLiveLocationRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultMessageHistoryRepository
@@ -32,6 +33,7 @@ import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultWebAppRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultWebPageRepository
+import com.xbot.kotogram.core.telegram.messages.HistoryImportRepository
 import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
 import com.xbot.kotogram.core.telegram.messages.LiveLocationRepository
 import com.xbot.kotogram.core.telegram.messages.ManagedForumTopics
@@ -87,5 +89,6 @@ internal val messagesModule = module {
         scopedOf(::DefaultBotStorageRepository) { bind<BotStorageRepository>() }
         scopedOf(::DefaultWebAppRepository) { bind<WebAppRepository>() }
         scopedOf(::DefaultAiComposeRepository) { bind<AiComposeRepository>() }
+        scopedOf(::DefaultHistoryImportRepository) { bind<HistoryImportRepository>() }
     }
 }
