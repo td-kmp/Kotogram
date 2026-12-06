@@ -17,6 +17,7 @@ import kotlin.js.ExperimentalWasmJsInterop
 fun main() {
     whenTheOnlyTab(
         onAcquired = {
+            persistStorage()
             initKoin(ApplicationBindings(windowFocus()))
             ComposeViewport(document.body!!) { App() }
         },
@@ -46,3 +47,7 @@ private fun whenTheOnlyTab(
         onBusy();
     })""",
 )
+
+// Workaround: the browser may clear best-effort storage when space runs low, the TDLib databases with it.
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun persistStorage(): Unit = js("navigator.storage?.persist?.()")

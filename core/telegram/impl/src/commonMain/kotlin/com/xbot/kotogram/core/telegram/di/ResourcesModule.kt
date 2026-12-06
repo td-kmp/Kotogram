@@ -18,7 +18,8 @@ import org.koin.dsl.module
 internal val resourcesModule = module {
     scope(AccountScope) {
         scopedOf(::FileDownloads) { bind<ManagedOperation>() }
-        scopedOf(::DefaultFileRepository) { bind<FileRepository>() }
+        scopedOf(::DefaultFileRepository)
+        scoped<FileRepository> { platformFileRepository(get()) }
         scopedOf(::DefaultDownloadsRepository) { bind<DownloadsRepository>() }
         scopedOf(::DefaultCustomEmojiRepository) { bind<CustomEmojiRepository>() }
         scopedOf(::DefaultStickersRepository) { bind<StickersRepository>() }

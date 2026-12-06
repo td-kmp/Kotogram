@@ -21,7 +21,8 @@ internal class WorkerAccountDirectories(
 
     override fun database(id: AccountRecordId): String = "$root/account-${id.value}/db"
 
-    override fun files(id: AccountRecordId): String = "$root/account-${id.value}/files"
+    // Workaround: the worker keeps only /tdlib in IndexedDB, so TDLib's files stay in memory, as in tdweb.
+    override fun files(id: AccountRecordId): String = "/files/${root.substringAfterLast('/')}/account-${id.value}"
 
     override fun storage(
         id: AccountRecordId,

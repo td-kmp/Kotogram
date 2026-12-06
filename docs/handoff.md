@@ -138,6 +138,15 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   (`20-passport.md`).
 - **Stage 21 (TON):** `WalletRepository`, `TonConnectRepository`, `OnRampRepository`, the gifts' on-chain offers;
   signing transactions is a module of its own later (`21-ton.md`). This closes the roadmap of `telegram-core.md`.
+- **Files on the web** (2026-12-07, [research/web-files.md](research/web-files.md)), as tdweb does:
+  - the worker keeps only `/tdlib`, the databases, in IndexedDB; TDLib's files directory is in memory
+    (`/files/accounts/account-N`);
+  - `WebFileRepository` moves a finished download into OPFS (`WebFileCache`, under its remote id) when it is first read
+    and deletes it from TDLib (`deleteFile`); later reads come from OPFS, without TDLib;
+  - TDLib doesn't see those files (storage statistics, `optimizeStorage`), as in tdweb;
+  - the page asks the browser for persistent storage at start;
+  - not run in a browser. Files already under `/tdlib/accounts/account-N/files` leave IndexedDB as they are read;
+    clearing the site's data drops the rest. Uploads through WORKERFS come with the composer.
 - **Next:** the later stages of `telegram-core.md` (boosts and statistics, business, communities, folder links, direct
   messages topics, welcome messages), or the native modules left for later: the calls' media engine and TON signing.
 
