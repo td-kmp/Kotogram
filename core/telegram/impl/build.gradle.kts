@@ -73,8 +73,8 @@ kotlin {
         }
         getByName("webMain").dependencies {
             implementation(libs.kotlinx.browser)
-            implementation(npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile))
-            implementation(npm("icu-translit", layout.projectDirectory.dir("icu").asFile))
+            npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile)
+            npm("icu-translit", layout.projectDirectory.dir("icu").asFile)
         }
         androidMain.dependencies {
             implementation(libs.koin.android)
