@@ -20,6 +20,7 @@ import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.ConnectionState
 import io.xbot.tdlib.api.Countries
 import io.xbot.tdlib.api.CountryInfo
+import io.xbot.tdlib.api.Data
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.DeviceTokenFirebaseCloudMessaging
 import io.xbot.tdlib.api.DisableProxy
@@ -27,6 +28,7 @@ import io.xbot.tdlib.api.DownloadFile
 import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.File
+import io.xbot.tdlib.api.FileDownloadedPrefixSize
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
@@ -36,6 +38,7 @@ import io.xbot.tdlib.api.GetContacts
 import io.xbot.tdlib.api.GetCountries
 import io.xbot.tdlib.api.GetFavoriteStickers
 import io.xbot.tdlib.api.GetFile
+import io.xbot.tdlib.api.GetFileDownloadedPrefixSize
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetForumTopicHistory
 import io.xbot.tdlib.api.GetForumTopics
@@ -69,6 +72,7 @@ import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.PhoneNumberInfo
 import io.xbot.tdlib.api.PingProxy
 import io.xbot.tdlib.api.PushReceiverId
+import io.xbot.tdlib.api.ReadFilePart
 import io.xbot.tdlib.api.RegisterDevice
 import io.xbot.tdlib.api.RemoveProxy
 import io.xbot.tdlib.api.SearchFileDownloads
@@ -130,6 +134,8 @@ internal class FakeTdLib : TdLib {
     var historyPageLimit = 100
 
     val files = ConcurrentHashMap<Int, File>()
+    val fileBytes = ConcurrentHashMap<Int, ByteArray>()
+    private val downloadedBytes = ConcurrentHashMap<Int, BooleanArray>()
 
     val pushReceivers = ConcurrentHashMap<String, Long>()
 
@@ -189,9 +195,7 @@ internal class FakeTdLib : TdLib {
         if (states.putIfAbsent(clientId, AuthorizationStateWaitTdlibParameters) == null) {
             update(clientId, UpdateAuthorizationState(AuthorizationStateWaitTdlibParameters))
         }
-        if (function is DownloadFile && function.synchronous &&
-            files[function.fileId]?.local?.isDownloadingCompleted == false
-        ) {
+        if (function is DownloadFile && waitsForDownload(function)) {
             synchronized(pendingDownloads) {
                 pendingDownloads.getOrPut(function.fileId) { mutableListOf() } += PendingDownload(clientId, extra)
             }
@@ -250,8 +254,16 @@ internal class FakeTdLib : TdLib {
         )
 
         is DownloadFile -> files[function.fileId]?.let {
+            if (function.limit > 0) download(function.fileId, function.offset, function.limit)
             if (it.local.isDownloadingCompleted) it else it.copy(local = it.local.copy(isDownloadingActive = true))
         }
+
+        is GetFileDownloadedPrefixSize -> FileDownloadedPrefixSize(size = prefixOf(function.fileId, function.offset))
+
+        is ReadFilePart -> fileBytes[function.fileId]
+            ?.takeIf { prefixOf(function.fileId, function.offset) >= function.count }
+            ?.let { Data(data = it.copyOfRange(function.offset.toInt(), (function.offset + function.count).toInt())) }
+            ?: Error(code = 400, message = "Not enough bytes are downloaded")
 
         is GetFile -> files[function.fileId] ?: NOT_FOUND
 
@@ -440,6 +452,36 @@ internal class FakeTdLib : TdLib {
     }
 
     // Adapted from TDLib's FileManager::on_user_file_download_finished: a synchronous download answers when it ends.
+    fun markDownloaded(
+        fileId: Int,
+        offset: Long,
+        count: Long,
+    ) = download(fileId, offset, count)
+
+    private fun download(
+        fileId: Int,
+        offset: Long,
+        count: Long,
+    ) {
+        val bytes = fileBytes[fileId] ?: return
+        val downloaded = downloadedBytes.getOrPut(fileId) { BooleanArray(bytes.size) }
+        for (i in offset until minOf(offset + count, bytes.size.toLong())) downloaded[i.toInt()] = true
+    }
+
+    private fun prefixOf(
+        fileId: Int,
+        offset: Long,
+    ): Long {
+        val downloaded = downloadedBytes[fileId] ?: return 0
+        var end = offset.toInt()
+        while (end < downloaded.size && downloaded[end]) end++
+        return (end - offset).coerceAtLeast(0)
+    }
+
+    // Adapted from TDLib's downloadFile: a limited download cancels itself once its part is in, then answers.
+    private fun waitsForDownload(download: DownloadFile): Boolean =
+        download.synchronous && download.limit == 0L && files[download.fileId]?.local?.isDownloadingCompleted == false
+
     private fun finishDownloads(
         fileId: Int,
         file: File?,

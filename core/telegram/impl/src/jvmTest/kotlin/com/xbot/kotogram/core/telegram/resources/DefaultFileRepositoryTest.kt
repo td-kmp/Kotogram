@@ -1,5 +1,6 @@
 package com.xbot.kotogram.core.telegram.resources
 
+import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.store.message
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -155,6 +157,49 @@ class DefaultFileRepositoryTest {
     private fun downloading(percent: Int) = remote.copy(
         local = remote.local.copy(isDownloadingActive = true, downloadedSize = percent.toLong()),
     )
+
+    @Test
+    fun aPartIsDownloadedThenRead() = runTelegram(tdLib, root) {
+        tdLib.files[remote.id] = remote
+        tdLib.fileBytes[remote.id] = ByteArray(100) { it.toByte() }
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+
+        val part = account.koinScope.get<FileRepository>()
+            .downloadFilePart(remote, offset = 10, count = 20, priority = FilePriority.StreamingDefault)
+            .getOrNull()
+
+        assertContentEquals(ByteArray(20) { (it + 10).toByte() }, part)
+        assertEquals(
+            listOf(DownloadFile(fileId = remote.id, priority = 20, offset = 10, limit = 20, synchronous = true)),
+            tdLib.requestsOf(client).filterIsInstance<DownloadFile>(),
+        )
+    }
+
+    @Test
+    fun aDownloadedPartIsReadWithoutADownload() = runTelegram(tdLib, root) {
+        tdLib.files[remote.id] = remote
+        tdLib.fileBytes[remote.id] = ByteArray(100) { it.toByte() }
+        tdLib.markDownloaded(remote.id, offset = 0, count = 50)
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+
+        val part = account.koinScope.get<FileRepository>()
+            .downloadFilePart(remote, offset = 5, count = 10, priority = FilePriority.StreamingDefault)
+            .getOrNull()
+
+        assertContentEquals(ByteArray(10) { (it + 5).toByte() }, part)
+        assertTrue(tdLib.requestsOf(client).none { it is DownloadFile })
+    }
+
+    @Test
+    fun aStreamUrlIsOnlyTheWebs() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+
+        val url = account.koinScope.get<FileRepository>().streamUrl(remote, "video/mp4")
+
+        assertTrue(url.leftOrNull() is TelegramError.Unavailable)
+    }
 
     private fun downloaded() = remote.copy(
         local = remote.local.copy(isDownloadingCompleted = true, downloadedSize = 100, path = "/tmp/file"),

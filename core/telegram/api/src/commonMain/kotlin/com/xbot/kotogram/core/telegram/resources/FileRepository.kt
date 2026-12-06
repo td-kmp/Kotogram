@@ -9,6 +9,7 @@ import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.StorageStatistics
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions")
 interface FileRepository {
     fun file(file: File): Flow<File>
 
@@ -27,6 +28,18 @@ interface FileRepository {
     suspend fun cancelDownloadFile(file: File): Either<TelegramError, Unit>
 
     suspend fun readFilePart(file: File): Either<TelegramError, ByteArray>
+
+    suspend fun downloadFilePart(
+        file: File,
+        offset: Long,
+        count: Long,
+        priority: FilePriority,
+    ): Either<TelegramError, ByteArray>
+
+    suspend fun streamUrl(
+        file: File,
+        mimeType: String,
+    ): Either<TelegramError, String>
 
     suspend fun inputFile(file: PlatformFile): Either<TelegramError, InputFile>
 

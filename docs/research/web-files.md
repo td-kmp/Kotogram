@@ -181,3 +181,26 @@ The developer's choice: a file the user picks reaches `core:telegram` as FileKit
   without an `id`, as `WorkerTdLib` owns the worker's messages. The worker (`files`) mounts each file under
   `/uploads/N` and keeps it for the worker's life, as tdweb does.
 
+## 9. Streaming (2026-12-07)
+
+The developer's choice: streaming now, before the player.
+
+- **`FileRepository.downloadFilePart(file, offset, count, priority)`**, every platform, after TelegramCore's ranged
+  `fetchedMediaResource`: TDLib's synchronous `downloadFile` with `offset` and `limit` until
+  `getFileDownloadedPrefixSize` covers the part, then `readFilePart`. Another part's `downloadFile` ends a synchronous
+  one early (TDLib's docs), so the parts of one file wait for each other and the downloaded prefix decides. A player's
+  data source on Android or iOS can use it later.
+- **`FileRepository.streamUrl(file, mimeType)`** gives a media element on the web a URL under Kotogram's service
+  worker (`core/telegram/impl/stream-worker`, a local npm package as the TDLib worker is), after Web A's
+  `progressive.ts`:
+  - it answers the element's `Range` requests in parts of 512 KB, with Web A's security headers;
+  - Safari's probe of the first two bytes is answered from the size in the URL;
+  - for every other part it asks the page that runs TDLib over a `MessageChannel` (`FileStreams`), with a timeout of
+    60 s, and the page answers with `downloadFilePart`.
+
+  Off the web `streamUrl` is `Unavailable`: a player reads TDLib's files itself.
+- **The limit:** TDLib's files on the web live in the worker's memory, and MEMFS keeps a file as one array, so a part
+  far into a big video takes memory up to it. A streamed file stays in memory until the page reloads.
+- webpack emits the service worker next to `index.html` (`node_modules_kotogram-stream-worker_sw_js.js`), so it
+  controls the page. Not run in a browser.
+

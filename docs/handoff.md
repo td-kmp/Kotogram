@@ -153,6 +153,10 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   FileKit's `PlatformFile`; `FileRepository.inputFile` gives TDLib its path on the desktop, a generated copy on
   Android (a `content://` Uri) and iOS, as Telegram X does, and a WORKERFS mount in the worker on the web, as tdweb
   does. Not run on a device or in a browser.
+- **Streaming** (2026-12-07, [research/web-files.md §9](research/web-files.md#9-streaming-2026-12-07)):
+  `FileRepository.downloadFilePart` downloads and reads a part on every platform; on the web `streamUrl` gives a
+  media element a URL under Kotogram's service worker, which asks the page for parts of 512 KB as Web A's does. A part
+  far into a big video takes the worker's memory up to it. Not run in a browser.
 - **Next:** the later stages of `telegram-core.md` (boosts and statistics, business, communities, folder links, direct
   messages topics, welcome messages), or the native modules left for later: the calls' media engine and TON signing.
 

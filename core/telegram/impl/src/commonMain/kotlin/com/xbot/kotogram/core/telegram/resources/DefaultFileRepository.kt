@@ -1,6 +1,9 @@
 package com.xbot.kotogram.core.telegram.resources
 
 import arrow.core.Either
+import arrow.core.left
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
@@ -11,6 +14,7 @@ import io.xbot.tdlib.api.DownloadFile
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FileType
 import io.xbot.tdlib.api.GetFile
+import io.xbot.tdlib.api.GetFileDownloadedPrefixSize
 import io.xbot.tdlib.api.GetStorageStatistics
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.OptimizeStorage
@@ -32,12 +36,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 // Adapted from TelegramCore's TelegramEngine.Resources: fetches by priority, statuses, data and storage, over TDLib's files.
+@Suppress("TooManyFunctions")
 internal class DefaultFileRepository(
     private val client: TdClient,
     private val downloads: FileDownloads,
     private val inputFiles: InputFiles,
 ) : FileRepository {
     private val waiters = Mutex()
+    private val partLocks = Mutex()
+    private val parts = HashMap<Int, Mutex>()
     private val waiting = HashMap<Int, Int>()
 
     // Adapted from Postbox's MediaBox.resourceStatus: the file as TDLib has it when asked, then its changes.
@@ -104,6 +111,38 @@ internal class DefaultFileRepository(
 
     override suspend fun inputFile(file: PlatformFile): Either<TelegramError, InputFile> = inputFiles.inputFile(file)
 
+    // Adapted from TelegramCore's fetchedMediaResource over a range: TDLib downloads the part, then it is read.
+    override suspend fun downloadFilePart(
+        file: File,
+        offset: Long,
+        count: Long,
+        priority: FilePriority,
+    ): Either<TelegramError, ByteArray> = partLock(file.id).withLock {
+        either {
+            var attempts = 0
+            // Workaround: another part's downloadFile ends this one early, so the downloaded prefix decides.
+            while (client.request(GetFileDownloadedPrefixSize(fileId = file.id, offset = offset)).bind().size < count) {
+                ensure(attempts++ < PART_ATTEMPTS) { TelegramError.Unavailable("The part wasn't downloaded") }
+                val request = DownloadFile(
+                    fileId = file.id,
+                    priority = priority.value,
+                    offset = offset,
+                    limit = count,
+                    synchronous = true,
+                )
+                client.request(request).bind()
+            }
+            client.request(ReadFilePart(fileId = file.id, offset = offset, count = count)).bind().data
+        }
+    }
+
+    override suspend fun streamUrl(
+        file: File,
+        mimeType: String,
+    ): Either<TelegramError, String> = TelegramError.Unavailable("A player reads TDLib's files off the web").left()
+
+    private suspend fun partLock(fileId: Int): Mutex = partLocks.withLock { parts.getOrPut(fileId) { Mutex() } }
+
     override suspend fun preliminaryUploadFile(
         file: InputFile,
         fileType: FileType?,
@@ -137,4 +176,8 @@ internal class DefaultFileRepository(
             chatLimit = 0,
         ),
     )
+
+    private companion object {
+        const val PART_ATTEMPTS = 8
+    }
 }

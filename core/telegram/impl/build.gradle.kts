@@ -75,6 +75,7 @@ kotlin {
             implementation(libs.kotlinx.browser)
             npm("tdlib-worker", layout.projectDirectory.dir("worker").asFile)
             npm("icu-translit", layout.projectDirectory.dir("icu").asFile)
+            npm("kotogram-stream-worker", layout.projectDirectory.dir("stream-worker").asFile)
         }
         androidMain.dependencies {
             implementation(libs.koin.android)
