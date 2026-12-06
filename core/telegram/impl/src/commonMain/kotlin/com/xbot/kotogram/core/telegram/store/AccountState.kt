@@ -37,6 +37,7 @@ internal class AccountState(
     val payments: PaymentsState = PaymentsState(),
     val accountData: AccountDataState = AccountDataState(),
     val privacy: PrivacyState = PrivacyState(),
+    val themes: ThemesState = ThemesState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -63,6 +64,7 @@ internal class AccountState(
         payments: PaymentsState = this.payments,
         accountData: AccountDataState = this.accountData,
         privacy: PrivacyState = this.privacy,
+        themes: ThemesState = this.themes,
         options: AccountOptions = this.options,
     ) = AccountState(
         peers,
@@ -86,6 +88,7 @@ internal class AccountState(
         payments,
         accountData,
         privacy,
+        themes,
         options,
     )
 }

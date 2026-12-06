@@ -23,7 +23,6 @@ import io.xbot.tdlib.api.DropGiftOriginalDetails
 import io.xbot.tdlib.api.EmojiStatuses
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetAvailableGifts
-import io.xbot.tdlib.api.GetGiftChatThemes
 import io.xbot.tdlib.api.GetGiftUpgradePreview
 import io.xbot.tdlib.api.GetGiftsForCrafting
 import io.xbot.tdlib.api.GetPremiumGiftPaymentOptions
@@ -32,7 +31,6 @@ import io.xbot.tdlib.api.GetUpgradedGift
 import io.xbot.tdlib.api.GetUpgradedGiftEmojiStatuses
 import io.xbot.tdlib.api.GetUpgradedGiftValueInfo
 import io.xbot.tdlib.api.GetUpgradedGiftVariants
-import io.xbot.tdlib.api.GiftChatThemes
 import io.xbot.tdlib.api.GiftForResaleOrder
 import io.xbot.tdlib.api.GiftPremiumWithStars
 import io.xbot.tdlib.api.GiftResalePrice
@@ -287,11 +285,6 @@ internal class DefaultStarGiftRepository(
 
     override suspend fun getUpgradedGiftEmojiStatuses(): Either<TelegramError, EmojiStatuses> =
         client.request(GetUpgradedGiftEmojiStatuses)
-
-    override suspend fun getGiftChatThemes(
-        offset: String,
-        limit: Int,
-    ): Either<TelegramError, GiftChatThemes> = client.request(GetGiftChatThemes(offset = offset, limit = limit))
 
     override suspend fun setGiftResalePrice(
         receivedGiftId: String,

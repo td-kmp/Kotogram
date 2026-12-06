@@ -24,7 +24,7 @@ Stages:
     rules, sessions and websites, the account's lifetime, close friends, read date and new chat privacy. The cloud
     password, the login email and deleting the account are stage 8's. Built ([11-account.md](../research/core-telegram/11-account.md)).
 12. Links (iOS's `Resolve`): `t.me` and `tg://` links, deep links, a user by phone number or link, support. Built ([12-links.md](../research/core-telegram/12-links.md)).
-13. Chat themes and backgrounds (iOS's `Themes`).
+13. Chat themes and backgrounds (iOS's `Themes`). Built ([13-themes.md](../research/core-telegram/13-themes.md)).
 14. Stories (iOS's stories in `Messages`).
 15. Bots and Web Apps: mini apps, the attachment menu, commands, a guard bot's approval of a join.
 16. AI (iOS's `Agent`): summaries, composing and fixing text.

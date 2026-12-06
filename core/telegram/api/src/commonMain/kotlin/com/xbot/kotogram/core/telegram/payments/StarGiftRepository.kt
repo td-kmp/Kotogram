@@ -7,7 +7,6 @@ import io.xbot.tdlib.api.CanSendGiftResult
 import io.xbot.tdlib.api.CraftGiftResult
 import io.xbot.tdlib.api.EmojiStatuses
 import io.xbot.tdlib.api.FormattedText
-import io.xbot.tdlib.api.GiftChatThemes
 import io.xbot.tdlib.api.GiftForResaleOrder
 import io.xbot.tdlib.api.GiftResalePrice
 import io.xbot.tdlib.api.GiftResaleResult
@@ -141,11 +140,6 @@ interface StarGiftRepository {
     suspend fun setUpgradedGiftColors(upgradedGiftColorsId: Long): Either<TelegramError, Unit>
 
     suspend fun getUpgradedGiftEmojiStatuses(): Either<TelegramError, EmojiStatuses>
-
-    suspend fun getGiftChatThemes(
-        offset: String,
-        limit: Int,
-    ): Either<TelegramError, GiftChatThemes>
 
     suspend fun setGiftResalePrice(
         receivedGiftId: String,

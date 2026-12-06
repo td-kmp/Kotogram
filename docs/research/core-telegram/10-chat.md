@@ -320,7 +320,8 @@ with gifts in part 5, where the Stars are.
 - **A proposal (narrow, after iOS's files):**
   - `PeerRepository`: full info views (`userFullInfo`, `basicGroupFullInfo`, `supergroupFullInfo`), the store keeping
     what TDLib sends and asking once when it has none, as iOS's cached peer data and Telegram X's cache;
-  - `PeerInfoRepository`: title, photo, description, colours, emoji status, background, theme, location;
+  - `PeerInfoRepository`: title, photo, description, colours, emoji status, location (the background and the theme
+    went to stage 13's `ThemesRepository`, as iOS keeps them in `Themes`);
   - `ChatSettingsRepository` (my name: iOS spreads these over ten files): permissions, slow mode, reactions, the
     auto-delete and self-destruct timer, protected content, translation, topics view, silent sending, the
     supergroup's toggles, the discussion group, sticker sets;
