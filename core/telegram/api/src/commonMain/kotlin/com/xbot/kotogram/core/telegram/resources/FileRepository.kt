@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.resources
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FileType
 import io.xbot.tdlib.api.InputFile
@@ -26,6 +27,8 @@ interface FileRepository {
     suspend fun cancelDownloadFile(file: File): Either<TelegramError, Unit>
 
     suspend fun readFilePart(file: File): Either<TelegramError, ByteArray>
+
+    suspend fun inputFile(file: PlatformFile): Either<TelegramError, InputFile>
 
     suspend fun preliminaryUploadFile(
         file: InputFile,

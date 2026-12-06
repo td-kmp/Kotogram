@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
+import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.CancelPreliminaryUploadFile
 import io.xbot.tdlib.api.DownloadFile
@@ -34,6 +35,7 @@ import kotlinx.coroutines.withContext
 internal class DefaultFileRepository(
     private val client: TdClient,
     private val downloads: FileDownloads,
+    private val inputFiles: InputFiles,
 ) : FileRepository {
     private val waiters = Mutex()
     private val waiting = HashMap<Int, Int>()
@@ -99,6 +101,8 @@ internal class DefaultFileRepository(
 
     override suspend fun readFilePart(file: File): Either<TelegramError, ByteArray> =
         client.request(ReadFilePart(fileId = file.id)).map { it.data }
+
+    override suspend fun inputFile(file: PlatformFile): Either<TelegramError, InputFile> = inputFiles.inputFile(file)
 
     override suspend fun preliminaryUploadFile(
         file: InputFile,

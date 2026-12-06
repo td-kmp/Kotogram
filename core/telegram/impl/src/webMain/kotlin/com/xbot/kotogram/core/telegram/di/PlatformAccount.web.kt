@@ -20,7 +20,10 @@ import org.koin.core.scope.Scope
 import org.w3c.dom.Worker
 import kotlin.js.ExperimentalWasmJsInterop
 
-internal actual fun platformTdLib(): TdLib = WorkerTdLib(createWorker())
+// Workaround: the page runs one TDLib worker, which WorkerTdLib and the worker's files share.
+internal val tdlibWorker: Worker by lazy { createWorker() }
+
+internal actual fun platformTdLib(): TdLib = WorkerTdLib(tdlibWorker)
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun createWorker(): Worker =

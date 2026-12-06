@@ -17,6 +17,8 @@ const syncfs = (populate) =>
 let writes = Promise.resolve();
 const write = () => (writes = writes.then(() => syncfs(false)).catch(fail));
 
+let uploads = 0;
+
 const commands = {
   create: () => { td.createClientId(); },
   send: ({ clientId, request }) => { td.send(clientId, request); },
@@ -28,6 +30,19 @@ const commands = {
     return { events, timeout: td.getTimeout() };
   },
   execute: ({ request }) => ({ result: td.execute(request) }),
+  // Workaround: WorkerTdLib owns this worker's messages, so the page mounts picked files over a port of its own.
+  files: ({ port }) => {
+    port.onmessage = ({ data: { id, file } }) => {
+      try {
+        const dir = `/uploads/${uploads++}`;
+        td.FS.mkdirTree(dir);
+        td.FS.mount(td.WORKERFS, { files: [file] }, dir);
+        port.postMessage({ id, path: `${dir}/${file.name}` });
+      } catch (e) {
+        port.postMessage({ id, error: String(e?.message ?? e) });
+      }
+    };
+  },
   setLogMessageHandler: ({ maxVerbosityLevel, enabled }) => {
     td.setLogMessageHandler(maxVerbosityLevel, enabled ? (level, message) => postMessage({ level, message }) : null);
   },

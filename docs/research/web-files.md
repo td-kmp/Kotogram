@@ -162,3 +162,22 @@ Built:
 - **Persistent storage:** the web shell asks for it once at start.
 - **Not built:** uploads through WORKERFS (with the composer); video (with the chat screen).
 - Not run in a browser.
+
+## 8. Uploads (2026-12-07)
+
+The developer's choice: a file the user picks reaches `core:telegram` as FileKit's `PlatformFile` (FileKit 0.17.1,
+`filekit-core`), and `FileRepository.inputFile` turns it into TDLib's `InputFile`:
+
+| Platform | `PlatformFile` holds | TDLib gets | After |
+|---|---|---|---|
+| Desktop | a `java.io.File` | `InputFileLocal` with its path | — |
+| Android | a file, or a `content://` Uri TDLib can't open | the path, or `InputFileGenerated` copied from the Uri when TDLib asks | Telegram X's `TD.createInputFile` and `TdlibFileGenerationManager` |
+| iOS | an `NSURL`, maybe security-scoped | `InputFileGenerated`, copied when TDLib asks | Telegram X's `TD.createDocumentFile` |
+| Web | the browser's `File` | `InputFileLocal` with a path where the worker mounted it with WORKERFS | tdweb's `inputFileBlob` |
+
+- `GeneratedFiles` (every platform, a `ManagedOperation`) answers TDLib's `updateFileGenerationStart` for its own
+  conversions with FileKit's `copyTo` and `finishFileGeneration`, an error included.
+- On the web the page reaches the worker over a `MessagePort` of its own (`WorkerFiles`), sent once in a message
+  without an `id`, as `WorkerTdLib` owns the worker's messages. The worker (`files`) mounts each file under
+  `/uploads/N` and keeps it for the worker's life, as tdweb does.
+

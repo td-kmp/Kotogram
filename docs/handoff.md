@@ -124,9 +124,11 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   `AffiliateProgramRepository`, and additions to `InlineBotRepository` and `ChatSearchRepository` (`15-bots.md`).
 - **Stage 16 (AI):** `AiComposeRepository` (styles, composing and fixing with AI, summaries kept by message) and the
   rich messages' translation; TDLib 1.8.71 has no `agent.*` or chat composing style (`16-ai.md`).
-- **Seen once (2026-12-06):** `:shared:jvmTest` aborted after its tests passed: `libtdjsonjava.dylib` freed a pointer
-  it didn't allocate (macOS report `java-2026-12-06-214230.ips`); a rerun passed. TDLib's JNI library, not Kotogram's
-  code; watch whether it repeats.
+- **Seen twice (2026-12-06, 2026-12-07):** `:shared:jvmTest` aborted after its tests passed: `libtdjsonjava.dylib`
+  freed a pointer it didn't allocate (`java-2026-12-06-214230.ips`), then a TDLib thread locked a mutex already destroyed
+  at the JVM's exit and `std::mutex::lock` threw (`java-2026-12-07-005700.ips`); reruns passed. TDLib's JNI library at
+  exit, not Kotogram's code. Once, too, `KoinGraphTest` opened an account after Koin had stopped
+  (`ClosedScopeException` on the root scope); three reruns passed.
 - **Stage 17 (calls):** TDLib's side only: `CallRepository`, `CallListRepository` (the history as live pages) and
   `GroupCallRepository` (group calls, video chats, live stories); the media engine (tgcalls, WebRTC on the web) is a
   module of its own later, after a research of its build (`17-calls.md`).
@@ -146,7 +148,11 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - TDLib doesn't see those files (storage statistics, `optimizeStorage`), as in tdweb;
   - the page asks the browser for persistent storage at start;
   - not run in a browser. Files already under `/tdlib/accounts/account-N/files` leave IndexedDB as they are read;
-    clearing the site's data drops the rest. Uploads through WORKERFS come with the composer.
+    clearing the site's data drops the rest.
+- **Picked files** (2026-12-07, [research/web-files.md §8](research/web-files.md#8-uploads-2026-12-07)): a picked file is
+  FileKit's `PlatformFile`; `FileRepository.inputFile` gives TDLib its path on the desktop, a generated copy on
+  Android (a `content://` Uri) and iOS, as Telegram X does, and a WORKERFS mount in the worker on the web, as tdweb
+  does. Not run on a device or in a browser.
 - **Next:** the later stages of `telegram-core.md` (boosts and statistics, business, communities, folder links, direct
   messages topics, welcome messages), or the native modules left for later: the calls' media engine and TON signing.
 

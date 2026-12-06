@@ -41,6 +41,7 @@ androidx-navigationevent = "1.1.0"
 # Libraries
 tdlib = "1.8.71-1.0.0-alpha04"
 calf = "0.14.0"
+filekit = "0.17.1"
 coil = "3.6.3"
 haze = "2.2.0"
 graphics-shapes = "1.1.0"
@@ -123,6 +124,7 @@ qrose = { group = "io.github.alexzhirkevich", name = "qrose", version.ref = "qro
 qrose-encoder-matrix = { group = "io.github.alexzhirkevich", name = "qrose-encoder-matrix", version.ref = "qrose" }
 calf-permissions = { group = "com.mohamedrejeb.calf", name = "calf-permissions", version.ref = "calf" }
 calf-file-picker = { group = "com.mohamedrejeb.calf", name = "calf-file-picker", version.ref = "calf" }
+filekit-core = { group = "io.github.vinceglb", name = "filekit-core", version.ref = "filekit" }
 nucleus-webview = { group = "dev.nucleusframework", name = "nucleus.webview", version.ref = "nucleus" }
 nucleus-notification-common = { group = "dev.nucleusframework", name = "nucleus.notification-common", version.ref = "nucleus" }
 nucleus-application = { group = "dev.nucleusframework", name = "nucleus.nucleus-application", version.ref = "nucleus" }
