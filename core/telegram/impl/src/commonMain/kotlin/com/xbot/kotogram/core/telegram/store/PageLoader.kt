@@ -35,10 +35,11 @@ internal class PageLoader<K : Any, P : Any>(
             if (isFirstViewer) launch { refresh(key) }
             store.state.map { pages(it)[key] }.distinctUntilChanged { old, new -> old === new }.collect { send(it) }
         } finally {
-            viewers.update { all ->
+            val isLastViewer = viewers.updateAndGet { all ->
                 val left = (all[key] ?: 1) - 1
                 if (left == 0) all.removing(key) else all.putting(key, left)
-            }
+            }[key] == null
+            if (isLastViewer) drop(key)
         }
     }
 
@@ -81,4 +82,9 @@ internal class PageLoader<K : Any, P : Any>(
         key: K,
         value: P,
     ): AccountState = withPages(state, pages(state).putting(key, value))
+
+    // Adapted from TelegramCore's contexts, which go with the last screen holding them: a list nobody views is dropped.
+    private fun drop(key: K) = store.update { state ->
+        if (key in viewers.value) state else withPages(state, pages(state).removing(key))
+    }
 }

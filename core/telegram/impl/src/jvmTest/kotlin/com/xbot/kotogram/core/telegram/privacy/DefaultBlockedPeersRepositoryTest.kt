@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.privacy
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.chat
 import io.xbot.tdlib.api.BlockListMain
 import io.xbot.tdlib.api.ChatTypePrivate
@@ -40,6 +41,25 @@ class DefaultBlockedPeersRepositoryTest {
             val all = list.filterNotNull().first { it.items.size == 3 }
             assertEquals(false, all.canLoadMore)
         }
+    }
+
+    @Test
+    fun aListStaysWhileViewedAndGoesWithItsLastViewer() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 0, limit = 50)] =
+            MessageSenders(totalCount = 2, senders = [user(2), user(3)])
+        val blocked = account.koinScope.get<BlockedPeersRepository>()
+        val store = account.koinScope.get<AccountStore>()
+        val view = blocked.blockedMessageSenders(BlockListMain)
+
+        watching(view) { outer ->
+            outer.filterNotNull().first { it.isLoaded }
+            watching(view) { inner -> inner.filterNotNull().first { it.isLoaded } }
+
+            assertEquals(true, store.state.value.peerLists.blockedMessageSenders[BlockListMain]?.isLoaded)
+        }
+
+        assertEquals(null, store.state.value.peerLists.blockedMessageSenders[BlockListMain])
     }
 
     @Test

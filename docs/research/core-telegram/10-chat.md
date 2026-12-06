@@ -358,7 +358,9 @@ iOS keeps as a live context are live views from the store: sponsored messages (`
   `messages.SponsoredMessageRepository` (chats, search and video ads): TDLib's requests, chat lists as ids as
   `ChatSearchRepository` gives them.
 - The live lists share `PagedList` (api) and `PagedListLoader` (impl, in `AccountStore`): a view, `loadMore…`, local
-  edits. `InviteLinkRepository`: `chatInviteLinks` (a created, edited or revoked link moves between the active and
+  edits. Since 2026-12-07 a list leaves the store with its last viewer, as an iOS context goes with the screens that
+  hold it (`PrivacyAndSecurityController` makes `BlockedPeersContext` and hands it to `blockedPeersController`); the
+  next viewer loads its first page again. `InviteLinkRepository`: `chatInviteLinks` (a created, edited or revoked link moves between the active and
   revoked lists, iOS's `add`/`update`/`remove`; replacing the primary reloads the revoked list),
   `chatInviteLinkMembers`, `chatJoinRequests` (a processed request leaves, iOS's `update`).
 - `ChatMemberRepository`: `supergroupMembers(supergroupId, filter)`; after joining, leaving, adding, banning, a new
