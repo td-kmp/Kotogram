@@ -134,7 +134,9 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   configuration) and `PremiumRepository`; store billing waits for the shell (`18-notices-premium.md`).
 - **Stage 19 (importing history):** `HistoryImportRepository`, TDLib's three requests; TDLib has no import progress
   (`19-history-import.md`).
-- **Next:** stage 20, Telegram Passport; the roadmap is in `telegram-core.md`.
+- **Stage 20 (Telegram Passport):** `SecureIdRepository`, TDLib's requests; TDLib does the crypto with the password
+  (`20-passport.md`).
+- **Next:** stage 21, the TON wallet; the roadmap is in `telegram-core.md`.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
