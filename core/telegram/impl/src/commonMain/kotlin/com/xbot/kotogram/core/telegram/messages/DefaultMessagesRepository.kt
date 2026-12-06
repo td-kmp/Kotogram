@@ -4,6 +4,10 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.api.ChatAction
+import io.xbot.tdlib.api.ChatMessageSenders
+import io.xbot.tdlib.api.DeleteChatHistory
+import io.xbot.tdlib.api.DeleteChatMessagesByDate
+import io.xbot.tdlib.api.DeleteChatMessagesBySender
 import io.xbot.tdlib.api.DeleteMessages
 import io.xbot.tdlib.api.DraftMessage
 import io.xbot.tdlib.api.EditMessageCaption
@@ -11,6 +15,7 @@ import io.xbot.tdlib.api.EditMessageMedia
 import io.xbot.tdlib.api.EditMessageText
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForwardMessages
+import io.xbot.tdlib.api.GetChatAvailableMessageSenders
 import io.xbot.tdlib.api.GetMessageLink
 import io.xbot.tdlib.api.GetMessageLinkInfo
 import io.xbot.tdlib.api.GetMessageProperties
@@ -25,15 +30,20 @@ import io.xbot.tdlib.api.MessageLinkInfo
 import io.xbot.tdlib.api.MessageProperties
 import io.xbot.tdlib.api.MessageReadDate
 import io.xbot.tdlib.api.MessageSendOptions
+import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.MessageViewers
 import io.xbot.tdlib.api.OpenMessageContent
+import io.xbot.tdlib.api.ReadAllChatMentions
+import io.xbot.tdlib.api.ReadAllChatPollVotes
+import io.xbot.tdlib.api.ReadAllChatReactions
 import io.xbot.tdlib.api.ResendMessages
 import io.xbot.tdlib.api.SendChatAction
 import io.xbot.tdlib.api.SendInlineQueryResultMessage
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SendMessageAlbum
 import io.xbot.tdlib.api.SetChatDraftMessage
+import io.xbot.tdlib.api.SetChatMessageSender
 import io.xbot.tdlib.api.ViewMessages
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.StateFlow
@@ -231,4 +241,47 @@ internal class DefaultMessagesRepository(
         action: ChatAction?,
     ): Either<TelegramError, Unit> =
         client.request(SendChatAction(chatId = chatId, topicId = topicId, action = action)).map { }
+
+    override suspend fun deleteChatHistory(
+        chatId: Long,
+        removeFromChatList: Boolean,
+        revoke: Boolean,
+    ): Either<TelegramError, Unit> = client.request(
+        DeleteChatHistory(chatId = chatId, removeFromChatList = removeFromChatList, revoke = revoke),
+    ).map { }
+
+    override suspend fun deleteChatMessagesBySender(
+        chatId: Long,
+        senderId: MessageSender,
+    ): Either<TelegramError, Unit> = client.request(
+        DeleteChatMessagesBySender(chatId = chatId, senderId = senderId),
+    ).map { }
+
+    override suspend fun deleteChatMessagesByDate(
+        chatId: Long,
+        minDate: Int,
+        maxDate: Int,
+        revoke: Boolean,
+    ): Either<TelegramError, Unit> = client.request(
+        DeleteChatMessagesByDate(chatId = chatId, minDate = minDate, maxDate = maxDate, revoke = revoke),
+    ).map { }
+
+    override suspend fun readAllChatMentions(chatId: Long): Either<TelegramError, Unit> =
+        client.request(ReadAllChatMentions(chatId = chatId)).map { }
+
+    override suspend fun readAllChatReactions(chatId: Long): Either<TelegramError, Unit> =
+        client.request(ReadAllChatReactions(chatId = chatId)).map { }
+
+    override suspend fun readAllChatPollVotes(chatId: Long): Either<TelegramError, Unit> =
+        client.request(ReadAllChatPollVotes(chatId = chatId)).map { }
+
+    override suspend fun getChatAvailableMessageSenders(chatId: Long): Either<TelegramError, ChatMessageSenders> =
+        client.request(GetChatAvailableMessageSenders(chatId = chatId))
+
+    override suspend fun setChatMessageSender(
+        chatId: Long,
+        messageSenderId: MessageSender,
+    ): Either<TelegramError, Unit> = client.request(
+        SetChatMessageSender(chatId = chatId, messageSenderId = messageSenderId),
+    ).map { }
 }

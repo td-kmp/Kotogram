@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatAction
+import io.xbot.tdlib.api.ChatMessageSenders
 import io.xbot.tdlib.api.DraftMessage
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.InputMessageContent
@@ -13,6 +14,7 @@ import io.xbot.tdlib.api.MessageLinkInfo
 import io.xbot.tdlib.api.MessageProperties
 import io.xbot.tdlib.api.MessageReadDate
 import io.xbot.tdlib.api.MessageSendOptions
+import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.MessageViewers
 import kotlinx.coroutines.flow.StateFlow
@@ -142,5 +144,36 @@ interface MessagesRepository {
         chatId: Long,
         topicId: MessageTopic?,
         action: ChatAction?,
+    ): Either<TelegramError, Unit>
+
+    suspend fun deleteChatHistory(
+        chatId: Long,
+        removeFromChatList: Boolean,
+        revoke: Boolean,
+    ): Either<TelegramError, Unit>
+
+    suspend fun deleteChatMessagesBySender(
+        chatId: Long,
+        senderId: MessageSender,
+    ): Either<TelegramError, Unit>
+
+    suspend fun deleteChatMessagesByDate(
+        chatId: Long,
+        minDate: Int,
+        maxDate: Int,
+        revoke: Boolean,
+    ): Either<TelegramError, Unit>
+
+    suspend fun readAllChatMentions(chatId: Long): Either<TelegramError, Unit>
+
+    suspend fun readAllChatReactions(chatId: Long): Either<TelegramError, Unit>
+
+    suspend fun readAllChatPollVotes(chatId: Long): Either<TelegramError, Unit>
+
+    suspend fun getChatAvailableMessageSenders(chatId: Long): Either<TelegramError, ChatMessageSenders>
+
+    suspend fun setChatMessageSender(
+        chatId: Long,
+        messageSenderId: MessageSender,
     ): Either<TelegramError, Unit>
 }

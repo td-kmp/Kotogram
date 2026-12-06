@@ -16,12 +16,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -64,6 +67,16 @@ internal class TelegramTestRuntime(
 
     suspend fun awaitCondition(condition: () -> Boolean) {
         while (!condition()) delay(10)
+    }
+
+    suspend fun <T> watching(
+        view: Flow<T>,
+        test: suspend (StateFlow<T?>) -> Unit,
+    ) = coroutineScope {
+        val latest = MutableStateFlow<T?>(null)
+        val job = launch { view.collect { latest.value = it } }
+        test(latest)
+        job.cancel()
     }
 }
 

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -66,7 +67,7 @@ internal class ChatSearchViewModel(
 
     private fun found(text: String): Flow<Found> = flow {
         if (text.isEmpty()) {
-            emit(Found(searchRepository.recentlyFoundChats().getOrElse { [] }, isRecent = true))
+            emitAll(searchRepository.recentlyFoundChats().map { Found(it, isRecent = true) })
         } else {
             val known = searchRepository.searchChats(text).getOrElse { [] }
             emit(Found(known, isRecent = false))

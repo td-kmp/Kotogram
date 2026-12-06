@@ -6,6 +6,7 @@ import com.xbot.kotogram.core.telegram.localization.LanguageState
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
 import io.xbot.tdlib.api.BasicGroup
+import io.xbot.tdlib.api.BasicGroupFullInfo
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatAvailableReactionsAll
 import io.xbot.tdlib.api.ChatNotificationSettings
@@ -24,9 +25,11 @@ import io.xbot.tdlib.api.NotificationGroup
 import io.xbot.tdlib.api.NotificationGroupTypeMessages
 import io.xbot.tdlib.api.NotificationTypeNewMessage
 import io.xbot.tdlib.api.Supergroup
+import io.xbot.tdlib.api.SupergroupFullInfo
 import io.xbot.tdlib.api.TextEntity
 import io.xbot.tdlib.api.TextEntityTypeSpoiler
 import io.xbot.tdlib.api.User
+import io.xbot.tdlib.api.UserFullInfo
 import io.xbot.tdlib.api.UserStatusEmpty
 import io.xbot.tdlib.api.UserTypeRegular
 import io.xbot.tdlib.api.VideoChat
@@ -141,6 +144,12 @@ private class FakePeers(
     override fun basicGroup(basicGroupId: Long): Flow<BasicGroup?> = flowOf(null)
 
     override fun supergroup(supergroupId: Long): Flow<Supergroup?> = flowOf(null)
+
+    override fun userFullInfo(userId: Long): Flow<UserFullInfo?> = flowOf(null)
+
+    override fun basicGroupFullInfo(basicGroupId: Long): Flow<BasicGroupFullInfo?> = flowOf(null)
+
+    override fun supergroupFullInfo(supergroupId: Long): Flow<SupergroupFullInfo?> = flowOf(null)
 }
 
 private class BundledLocalizations : LocalizationRepository {

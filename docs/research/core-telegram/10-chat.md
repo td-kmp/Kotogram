@@ -289,3 +289,126 @@ with gifts in part 5, where the Stars are.
   (`on_get_scheduled_server_messages`). `editMessageSchedulingState` with no state sends one now.
 - `MessagesRepository`: `getMessageProperties`, `getRepliedMessage`, `getMessageLink`, `getMessageLinkInfo`,
   `getMessageViewers`, `getMessageReadDate`, `openMessageContent`, `editMessageCaption`, `editMessageMedia`.
+
+## 11. Part 4: the chats' methods
+
+- **iOS** (`TelegramEngine/Peers`, one file per area): `UpdatePeerInfo` and `PeerPhotoUpdater` (title, description,
+  colours, emoji status, photo); `UpdateCachedPeerData` (`fetchAndUpdateCachedPeerData`: a peer's full data, kept in
+  Postbox and asked for when missing); settings spread over `SlowMode`, `CopyProtection`, `AutoTranslate`,
+  `ChannelHistoryAvailabilitySettings`, `ToggleChannelSignatures`, `ChannelSendRestriction`, `AntiSpam`,
+  `ManageChannelDiscussionGroup`, `UpdateGroupSpecificStickerset`, `ChannelBlacklist` and
+  `setChatMessageAutoremoveTimeoutInteractively` (`TelegramEnginePeers.swift:330`); members in `AddPeerMember`,
+  `RemovePeerMember`, `ChannelMembers`, `ChannelParticipants`, `PeerAdmins`, `ChannelOwnershipTransfer`,
+  `SearchGroupMembers`, `JoinChannel`, `RemovePeerChat` (`removePeerChat`, `getFutureCreatorAfterLeave`); links in
+  `InvitationLinks` and `JoinLink`; creation in `CreateGroup`, `ChannelCreation`, `ConvertGroupToSupergroup`; reports
+  in `ReportPeer` (`reportPeer`, `reportPeerPhoto`, `dismissPeerStatusOptions`); usernames in `AddressNames`; the
+  admin log in `ChannelAdminEventLogs`; `ChannelRecommendation`, `GroupsInCommon`; send-as (`sendAsAvailablePeers`,
+  `updatePeerSendAsPeer`, `:1312-1316`); pinning (`TogglePeerChatPinned`) and archiving
+  (`updatePeersGroupIdInteractively`, `:1387`). Clearing history is in `Messages` (`clearHistoryInteractively`).
+- **Telegram Desktop** (`SourceFiles/api`): the same lines, `api_chat_participants`, `api_invite_links`,
+  `api_chat_invite`, `api_peer_photo`, `api_peer_colors`, `api_report`, `api_user_names`, `api_self_destruct`.
+- **Telegram X:** `TdlibCache` keeps the full infos TDLib sends (`updateUserFullInfo`, `updateBasicGroupFullInfo`,
+  `updateSupergroupFullInfo`, `Tdlib.java:10348-10390`) and asks `getUserFullInfo` when one is missing
+  (`TdlibCache.java:1111-1125`).
+- **TDLib 1.8.71** has about 150 chat requests. Besides those this part would take, it has video chats and group
+  calls, stories on a chat's page, boosts, statistics, revenue and affiliate programs, business chats and links,
+  communities, channels' direct-messages topics, welcome messages, chat folder links, paid messages and subscription
+  links, blocked senders and sponsored messages.
+- **Kotogram now:** `PeerRepository` (chats, users and groups from the store, no full info), `ChatListRepository`
+  (lists, marking read and unread), `ChatSearchRepository` (local and server search, recently found),
+  `ChatFolderRepository`, `ForumRepository`, `NotificationSettingsRepository`, `SecretChatRepository`.
+- **A proposal (narrow, after iOS's files):**
+  - `PeerRepository`: full info views (`userFullInfo`, `basicGroupFullInfo`, `supergroupFullInfo`), the store keeping
+    what TDLib sends and asking once when it has none, as iOS's cached peer data and Telegram X's cache;
+  - `PeerInfoRepository`: title, photo, description, colours, emoji status, background, theme, location;
+  - `ChatSettingsRepository` (my name: iOS spreads these over ten files): permissions, slow mode, reactions, the
+    auto-delete and self-destruct timer, protected content, translation, topics view, silent sending, the
+    supergroup's toggles, the discussion group, sticker sets;
+  - `ChatMemberRepository`: joining and leaving, adding, banning, admin rights, ownership, members and admins;
+  - `InviteLinkRepository`: links, their members and join requests, checking and joining by a link;
+  - `ChatCreationRepository`: creating chats and groups, upgrading a group, deleting a chat;
+  - `ReportRepository`, `AddressNameRepository` (usernames, iOS's name), `ChatEventLogRepository`;
+  - existing parts grow: `ChatListRepository` (pinning, archiving), `ChatSearchRepository` (public search, top chats,
+    similar and recommended chats, groups in common), `MessagesRepository` (clearing history, deleting by sender or
+    date, reading all mentions and reactions, send-as).
+
+**The developer's answers (part 4, 2026-12-06):** chat management as proposed, plus sponsored messages and the block
+list; calls, stories, boosts and statistics with revenue, business, communities, folder links and paid features (part
+5) get their own stages. The narrow repositories as proposed. Full info in the store, as iOS and Telegram X. The block
+list live, as iOS's `BlockedPeersContext` and Telegram X's `SettingsBlockedController` (`:247-262`, `:374-395`).
+Sponsored messages as TDLib's requests: TDLib sends no updates about them, so the chat screen keeps what it shows.
+
+**Revised by the developer (2026-12-06):** the requests-only sponsored messages left iOS's pattern; they and every list
+iOS keeps as a live context are live views from the store: sponsored messages (`AdMessagesHistoryContext`), members
+(`ChannelMemberCategoryListContext`), invite links and join requests (`PeerExportedInvitationsContext`,
+`PeerInvitationImportersContext`), the admin log (`ChannelAdminEventLogContext`), groups in common
+(`GroupsInCommonContext`), recently found, top and recommended chats and similar channels (`recentlySearchedPeers`,
+`recentPeers`, `recommendedChannels`). TDLib sends no updates for them, so, as iOS's contexts do
+(`InvitationLinks.swift:868-1030`), a list opened by no one loads its first page afresh over what the store kept,
+`loadMore…` appends the next without repeats, and this account's own actions edit it.
+
+**Built (part 4, 2026-12-06):**
+
+- `PeerRepository`: `userFullInfo`, `basicGroupFullInfo`, `supergroupFullInfo` from the store, asked once when missing,
+  as the peers themselves; TDLib sends `updateUserFullInfo` on the first load too (`UserManager.cpp:10254-10272`).
+- `PeerInfoRepository`, `ChatSettingsRepository` (with `setChatMessageAutoDeleteTime`, the self-destruct timer of
+  secret chats too), `InviteLinkRepository`, `ChatCreationRepository`, `ReportRepository`, `AddressNameRepository`
+  (the account's usernames too, as iOS's file), `ChatEventLogRepository` (`chatEventLog` live, by the last event),
+  `messages.SponsoredMessageRepository` (chats, search and video ads): TDLib's requests, chat lists as ids as
+  `ChatSearchRepository` gives them.
+- The live lists share `PagedList` (api) and `PagedListLoader` (impl, in `AccountStore`): a view, `loadMore…`, local
+  edits. `InviteLinkRepository`: `chatInviteLinks` (a created, edited or revoked link moves between the active and
+  revoked lists, iOS's `add`/`update`/`remove`; replacing the primary reloads the revoked list),
+  `chatInviteLinkMembers`, `chatJoinRequests` (a processed request leaves, iOS's `update`).
+- `ChatMemberRepository`: `supergroupMembers(supergroupId, filter)`; after joining, leaving, adding, banning, a new
+  status or tag and a transfer, the member is asked again (`getChatMember`) and replayed into each list as iOS's
+  `ChannelMemberCategoryListContext.replayUpdates` (`:349-470`): kept or added in front where the filter takes it,
+  removed elsewhere; a list with a search query only keeps or removes. Basic groups' members come with their full
+  info. `onlineMemberCount` from `updateChatOnlineMemberCount`.
+- `messages.SponsoredMessageRepository.chatSponsoredMessages`: TDLib's answer for the chat in the store, asked on each
+  view (TDLib keeps them for a while, as iOS's 5 minutes, `AdMessages.swift:151`); a reported message leaves and
+  hidden ads clear every chat (iOS's `remove`, `:250`). A sponsored message is marked seen through `viewMessages`, once
+  its whole text is shown.
+- `privacy.BlockedPeersRepository`: `updateChatBlockList` adds or removes a sender by presence, as Telegram X, so a
+  sender past the loaded pages leaves the count until a reload; this account's own blocking is applied after TDLib's
+  answer, as iOS's context does, because TDLib reports `updateChatBlockList` only for chats it knows.
+- `ChatListRepository` (pinning, `addChatToList` for the archive), `ChatSearchRepository` (live `recentlyFoundChats`,
+  `topChats`, `chatSimilarChats`, `recommendedChats` and paged `groupsInCommon`; public search, recently opened chats),
+  `MessagesRepository` (clearing history, deleting by sender or date, reading all mentions, reactions and poll votes,
+  send-as).
+- Not built: a guard bot's approval of a join (`chatJoinResultGuardBotApprovalRequired`, `getGuardBotWebAppUrl`,
+  `updateChatJoinResult`) comes with Web Apps; subscription links and paid message prices with part 5.
+
+## 12. Part 5: gifts and Stars, without buying Stars
+
+- **iOS** (`TelegramEngine/Payments`): `Stars.swift` (the balance `StarsContext`, `StarsTransactionsContext`,
+  `StarsSubscriptionsContext`, `sendStarsPaymentForm`, top-up options for buying), `StarGifts.swift` (the cached list of
+  gifts, `ProfileGiftsContext` for a profile's gifts, `ResaleGiftsContext`, `CraftGiftsContext`; buying, converting,
+  crafting, upgrading, transferring, NFT withdrawal), `StarGiftsCollections.swift`, `StarGiftsAuctions.swift`
+  (`GiftAuctionContext`, `GiftAuctionsManager`), `StarGiftsOffers.swift`, `StarGiftOnchainOffer.swift` and
+  `StarGiftOnchainSale.swift` (TON), `BotPaymentForm.swift` (invoices, in Stars too), `GiftCodes.swift`, `AppStore.swift`.
+  Paid reactions are in `TelegramEngine.Messages` (`sendStarsReaction`, `cancelPendingSendStarsReaction`,
+  `forceSendPendingSendStarsReaction`, `updateStarsReactionPrivacy`, `TelegramEngineMessages.swift:650-676`), paid
+  messages in `State/PaidMessages.swift` and `Peers/NoPaidMessagesToken.swift`. The contexts are live lists that also
+  change locally after this account's own actions.
+- **TDLib 1.8.71:** the balance (`updateOwnedStarCount`), `getStarTransactions`, `getStarSubscriptions`,
+  `editStarSubscription`, `editUserStarSubscription`, `reuseStarSubscription`; gifts (`getAvailableGifts`,
+  `canSendGift`, `sendGift`, `getReceivedGifts`, `getReceivedGift`, `toggleGiftIsSaved`, `setPinnedGifts`, `sellGift`,
+  `deleteGift`, upgrades, crafting, `transferGift`, resale, purchase offers, collections, `setGiftSettings`,
+  `toggleChatGiftNotifications`) with auctions (`updateGiftAuctionState`, `updateActiveGiftAuctions`); paid reactions
+  (`addPendingPaidMessageReaction`, `commitPendingPaidMessageReactions`, `removePendingPaidMessageReactions`,
+  `setPaidMessageReactionType`, `getChatAvailablePaidMessageReactionSenders`, `updateDefaultPaidReactionType`); paid
+  messages (`setChatPaidMessageStarCount`, `getPaidMessageRevenue`, `allowUnpaidMessagesFromUser`); subscription links
+  (`createChatSubscriptionInviteLink`, `editChatSubscriptionInviteLink`); Premium for Stars (`giftPremiumWithStars`);
+  payment forms (`getPaymentForm`, `sendPaymentForm`, no credentials for Stars). It has no updates for received gifts,
+  transactions or subscriptions. A TON wallet and on-chain gifts are a large API of their own; buying Stars
+  (`getStarPaymentOptions`, `assignStoreTransaction`) needs Telegram's store products.
+
+**The developer's answers (part 5, 2026-12-06):** everything paid with Stars except TON: the balance, transactions and
+subscriptions; gifts whole (sending, received, saving, pinning, selling, upgrading, crafting, transferring, resale,
+offers, collections, auctions); Premium for Stars; paid reactions and messages; subscription links; paying invoices in
+Stars (paid media, bots). Not: the TON wallet and on-chain gifts, buying Stars, revenue and withdrawals. Repositories
+after iOS's files in `payments`: `StarsRepository`, `StarGiftRepository`, `StarGiftCollectionRepository`,
+`StarGiftAuctionRepository`, `StarGiftOfferRepository`, `PaymentRepository`; paid reactions in `ReactionRepository`,
+the price of messages in `ChatSettingsRepository`, subscription links in `InviteLinkRepository`. Received gifts,
+transactions and subscriptions live, as iOS's contexts.

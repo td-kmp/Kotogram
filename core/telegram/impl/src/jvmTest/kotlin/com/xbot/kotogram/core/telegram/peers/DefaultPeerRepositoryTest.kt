@@ -3,10 +3,19 @@ package com.xbot.kotogram.core.telegram.peers
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.store.chat
+import io.xbot.tdlib.api.AcceptedGiftTypes
+import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetChat
+import io.xbot.tdlib.api.GetUserFullInfo
+import io.xbot.tdlib.api.GiftSettings
 import io.xbot.tdlib.api.UpdateChatTitle
 import io.xbot.tdlib.api.UpdateNewChat
+import io.xbot.tdlib.api.UpdateUserFullInfo
+import io.xbot.tdlib.api.UserFullInfo
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,4 +47,31 @@ class DefaultPeerRepositoryTest {
 
         assertTrue(tdLib.requestsOf(client).any { it is GetChat && it.chatId == 42L })
     }
+
+    @Test
+    fun aFullInfoIsAskedOnceThenFollowsTdlib() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.results[GetUserFullInfo(userId = 7)] = fullInfo("asked")
+        val peers = account.koinScope.get<PeerRepository>()
+        val bios = MutableStateFlow<String?>(null)
+
+        coroutineScope {
+            val job = launch { peers.userFullInfo(7).collect { bios.value = it?.bio?.text } }
+            awaitCondition { GetUserFullInfo(userId = 7) in tdLib.requestsOf(client) }
+            tdLib.sendUpdate(client, UpdateUserFullInfo(userId = 7, userFullInfo = fullInfo("first")))
+            bios.first { it == "first" }
+            tdLib.sendUpdate(client, UpdateUserFullInfo(userId = 7, userFullInfo = fullInfo("changed")))
+            bios.first { it == "changed" }
+            job.cancel()
+        }
+        peers.userFullInfo(7).first()
+
+        assertEquals(1, tdLib.requestsOf(client).count { it == GetUserFullInfo(userId = 7) })
+    }
+
+    private fun fullInfo(bio: String) = UserFullInfo(
+        bio = FormattedText(text = bio),
+        giftSettings = GiftSettings(acceptedGiftTypes = AcceptedGiftTypes()),
+    )
 }

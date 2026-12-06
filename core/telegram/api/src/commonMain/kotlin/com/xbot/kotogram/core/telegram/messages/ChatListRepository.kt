@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatList
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions")
 interface ChatListRepository {
     fun chatList(list: ChatList): Flow<List<ChatListEntry>>
 
@@ -25,5 +26,21 @@ interface ChatListRepository {
     suspend fun togglePeersUnreadMark(
         chatIds: List<Long>,
         isMarkedAsUnread: Boolean,
+    ): Either<TelegramError, Unit>
+
+    suspend fun toggleChatIsPinned(
+        chatList: ChatList,
+        chatId: Long,
+        isPinned: Boolean,
+    ): Either<TelegramError, Unit>
+
+    suspend fun setPinnedChats(
+        chatList: ChatList,
+        chatIds: List<Long>,
+    ): Either<TelegramError, Unit>
+
+    suspend fun addChatToList(
+        chatId: Long,
+        chatList: ChatList,
     ): Either<TelegramError, Unit>
 }

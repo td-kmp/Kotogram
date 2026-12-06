@@ -39,6 +39,8 @@ internal class AccountStore : ManagedOperation {
         forumTopicId: Int,
     ) = state.update { ForumTopicsReducer.withoutTopic(it, chatId, forumTopicId) }
 
+    fun update(transform: (AccountState) -> AccountState) = state.update(transform)
+
     private fun reduce(update: Update) {
         runCatching { state.update { reduce(it, update) } }
             .onFailure { Logger.e(it) { "${update::class.simpleName} wasn't applied" } }
@@ -65,6 +67,8 @@ internal class AccountStore : ManagedOperation {
             ContactsReducer::reduce,
             ReactionsReducer::reduce,
             SpeechRecognitionReducer::reduce,
+            OnlineMemberCountsReducer::reduce,
+            BlockListsReducer::reduce,
             OptionsReducer::reduce,
         ]
     }

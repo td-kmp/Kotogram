@@ -96,6 +96,7 @@ import kotlinx.serialization.json.long
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.reflect.KClass
 import kotlin.time.Duration
 
 internal class FakeTdLib : TdLib {
@@ -133,6 +134,9 @@ internal class FakeTdLib : TdLib {
     val pushReceivers = ConcurrentHashMap<String, Long>()
 
     val results = ConcurrentHashMap<TdFunction<*>, TdObject>()
+
+    // Workaround: a request with a ByteArray never equals its decoded copy, so it is answered by its class.
+    val resultsByClass = ConcurrentHashMap<KClass<out TdFunction<*>>, TdObject>()
 
     private val pendingDownloads = HashMap<Int, MutableList<PendingDownload>>()
 
@@ -227,6 +231,7 @@ internal class FakeTdLib : TdLib {
         clientId: Int,
         function: TdFunction<*>,
     ): TdObject = results[function]
+        ?: resultsByClass[function::class]
         ?: notificationResultOf(clientId, function)
         ?: localizationResultOf(function)
         ?: chatListResultOf(function)

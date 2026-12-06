@@ -12,15 +12,18 @@ import com.xbot.kotogram.core.telegram.extensions.hasSameRowsAs
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ForumTopicsOffset
+import io.xbot.tdlib.api.AddChatToList
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.GetForumTopics
 import io.xbot.tdlib.api.LoadActiveStories
 import io.xbot.tdlib.api.LoadChats
 import io.xbot.tdlib.api.ReadChatList
+import io.xbot.tdlib.api.SetPinnedChats
 import io.xbot.tdlib.api.StoryListArchive
 import io.xbot.tdlib.api.StoryListMain
 import io.xbot.tdlib.api.ToggleChatIsMarkedAsUnread
+import io.xbot.tdlib.api.ToggleChatIsPinned
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramCore's TelegramEngine.Messages.chatList and ChatListUI's .chatList and .forum locations.
+@Suppress("TooManyFunctions")
 internal class DefaultChatListRepository(
     private val store: AccountStore,
     private val client: TdClient,
@@ -105,6 +109,24 @@ internal class DefaultChatListRepository(
                 .bind()
         }
     }
+
+    override suspend fun toggleChatIsPinned(
+        chatList: ChatList,
+        chatId: Long,
+        isPinned: Boolean,
+    ): Either<TelegramError, Unit> = client.request(
+        ToggleChatIsPinned(chatList = chatList, chatId = chatId, isPinned = isPinned),
+    ).map { }
+
+    override suspend fun setPinnedChats(
+        chatList: ChatList,
+        chatIds: List<Long>,
+    ): Either<TelegramError, Unit> = client.request(SetPinnedChats(chatList = chatList, chatIds = chatIds)).map { }
+
+    override suspend fun addChatToList(
+        chatId: Long,
+        chatList: ChatList,
+    ): Either<TelegramError, Unit> = client.request(AddChatToList(chatId = chatId, chatList = chatList)).map { }
 
     // Workaround: TDLib answers 404 once every chat or story of the list is loaded.
     private fun Either<TelegramError, Boolean>.untilNotFound(): Either<TelegramError, Boolean> =

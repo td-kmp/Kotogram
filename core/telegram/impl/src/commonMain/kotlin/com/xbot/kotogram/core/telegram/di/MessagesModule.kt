@@ -16,6 +16,7 @@ import com.xbot.kotogram.core.telegram.messages.DefaultPinnedMessageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultPollRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultReactionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultScheduledMessageRepository
+import com.xbot.kotogram.core.telegram.messages.DefaultSponsoredMessageRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.DefaultTranslationRepository
 import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
@@ -30,6 +31,7 @@ import com.xbot.kotogram.core.telegram.messages.PinnedMessageRepository
 import com.xbot.kotogram.core.telegram.messages.PollRepository
 import com.xbot.kotogram.core.telegram.messages.ReactionRepository
 import com.xbot.kotogram.core.telegram.messages.ScheduledMessageRepository
+import com.xbot.kotogram.core.telegram.messages.SponsoredMessageRepository
 import com.xbot.kotogram.core.telegram.messages.TranscriptionRepository
 import com.xbot.kotogram.core.telegram.messages.TranslationRepository
 import org.koin.core.module.dsl.bind
@@ -55,5 +57,6 @@ internal val messagesModule = module {
         scopedOf(::DefaultScheduledMessageRepository) { bind<ScheduledMessageRepository>() }
         scopedOf(::DefaultMessageSearchRepository) { bind<MessageSearchRepository>() }
         scopedOf(::DefaultInlineBotRepository) { bind<InlineBotRepository>() }
+        scopedOf(::DefaultSponsoredMessageRepository) { bind<SponsoredMessageRepository>() }
     }
 }

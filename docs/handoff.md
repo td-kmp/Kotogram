@@ -94,7 +94,15 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   `TranscriptionRepository`, `ScheduledMessageRepository` (a live list after iOS's `scheduledMessagesViewForLocation`),
   `MessageSearchRepository`, `InlineBotRepository`, and the one-message requests in `MessagesRepository`. Paid
   reactions wait for part 5.
-- **Next:** part 4, the chats' methods (with the self-destruct timer).
+- **Part 4 (the chats' methods):** full infos in the store (`PeerRepository`); `PeerInfoRepository`,
+  `ChatSettingsRepository` (the self-destruct timer too), `ChatMemberRepository` (with the online count),
+  `InviteLinkRepository`, `ChatCreationRepository`, `ReportRepository`, `AddressNameRepository`,
+  `ChatEventLogRepository`, `SponsoredMessageRepository`, and `privacy.BlockedPeersRepository`; the chat list, chat
+  search and messages repositories grew. The developer then had every list iOS keeps as a context made live
+  (`PagedList` views through `PagedListLoader` in `AccountStore`): members, invite links, join requests, the admin log,
+  groups in common, the block list, recently found, top, similar and recommended chats, sponsored messages. A guard
+  bot's join approval waits for Web Apps.
+- **Next:** part 5, everything paid with Stars except TON (the developer's answers in `10-chat.md` §12), its lists live.
 
 **2026-12-06: `core:telegram`, stage 9 (notifications and push)**, committed (`1057441`)
 ([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
