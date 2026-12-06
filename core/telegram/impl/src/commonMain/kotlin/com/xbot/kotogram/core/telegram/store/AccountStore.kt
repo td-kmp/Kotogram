@@ -59,6 +59,7 @@ internal class AccountStore : ManagedOperation {
             ChatActivitiesReducer::reduce,
             ActiveStoriesReducer::reduce,
             NotificationSettingsReducer::reduce,
+            NotificationsReducer::reduce,
             OptionsReducer::reduce,
         ]
     }

@@ -79,7 +79,23 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Next, the developer's list:** the chat list, forums and topics, messages, file downloads with and without
   progress, the image loader through Koin, background downloads and sending (WorkManager), checked against iOS.
 
-**2026-12-06: Nucleus 3.0.3, the first stable 3.0**, uncommitted:
+**2026-12-06: `core:telegram`, stage 9 (notifications and push)**, uncommitted
+([research/core-telegram/09-notifications.md](research/core-telegram/09-notifications.md)):
+- **The developer's decisions** (§9):
+  - `core:telegram`'s side first (settings, TDLib's notification API, registering tokens, processing a push), then
+    Nucleus's notifications on the desktop;
+  - TDLib's notification API, which is also what a push turns into;
+  - FCM and drawing in the shell; no push on iOS and macOS while the Apple account is a free team's;
+  - iOS's three parts, and iOS's "notifications from all accounts", on by default, in `app.preferences_pb`;
+  - Nucleus's common DSL first; the message's text moved to `core:resources`, as iOS's `TelegramStringFormatting`.
+- **New:** `NotificationRepository`, `PushNotificationRepository`, `InAppNotificationSettingsRepository`,
+  `NotificationSettingsRepository`, `ApplicationBindings.notificationToken`; token registration in
+  `SharedAccountContext`; `NotificationContents` (common) and `DesktopNotifications` (JVM) in the shell.
+- **Not yet:** FCM and Android's drawing (needs a Firebase project and the FCM credentials on my.telegram.org), APNs,
+  WNS, a click opening the chat, replies, grouping by chat. A real notification hasn't been seen: Nucleus shows them
+  only from a packaged `.app`, with a signed-in account.
+
+**2026-12-06: Nucleus 3.0.3, the first stable 3.0**, committed (`472a16f`):
 - **What changed:** `nucleus` 3.0.3 instead of `3.0.0-dev-202611222143`. Its 3.0 renamed `decorated-window-*` to
   `window-*` (`nucleus.window-runtime`, `nucleus.window-material3`; Kotlin packages unchanged). `composewebview` 1.0.3 is
   replaced by Nucleus's own `nucleus.webview` (the same packages, rewritten WKWebView, WebView2 and WebKitGTK backends):

@@ -1,6 +1,7 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import com.xbot.kotogram.core.designsystem.component.MessageStatus
+import com.xbot.kotogram.core.resources.MessageDescription
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.chat_list_photo1
@@ -105,9 +106,9 @@ internal fun sampleRow(
     author = sender?.let(AuthorName::Name),
     preview = ChatPreview.Message(
         content = if (photo && text.isEmpty()) {
-            PreviewText.Resource(StringResource.Plural(Res.plurals.chat_list_photo1, 1, 1))
+            MessageDescription.Resource(StringResource.Plural(Res.plurals.chat_list_photo1, 1, 1))
         } else {
-            PreviewText.Formatted(FormattedText(text = text))
+            MessageDescription.Formatted(FormattedText(text = text))
         },
         icon = null,
         thumbnails = [],

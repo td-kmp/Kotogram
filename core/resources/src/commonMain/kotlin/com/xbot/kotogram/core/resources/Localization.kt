@@ -16,6 +16,8 @@ interface Localization {
     fun string(key: String): LanguagePackStringValue?
 }
 
+internal const val BUNDLED_LANGUAGE = "en"
+
 object BundledLocalization : Localization {
     override val language: LanguagePackInfo? = null
 

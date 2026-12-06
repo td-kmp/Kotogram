@@ -38,6 +38,11 @@ private fun sharedDateFormats(key: DateFormatsKey): DateFormats = shared?.takeIf
 @Composable
 fun relativeDateString(epochSeconds: Long): String = rememberDateFormats().relative(epochSeconds)
 
+// Workaround: the shared formatters belong to composition's thread, and Android's ICU ones aren't thread-safe.
+internal fun Localization.dateFormats(): DateFormats =
+    platformDateFormats(language?.pluralCode ?: BUNDLED_LANGUAGE, platformRegion(), hour24 = null)
+
+// Adapted from Telegram for iOS's stringForRelativeTimestamp: the time today, the weekday this week, else the date.
 fun DateFormats.relative(
     epochSeconds: Long,
     now: Instant = Clock.System.now(),
@@ -75,5 +80,4 @@ internal const val WEEKDAY_SKELETON = "E"
 internal const val DAY_MONTH_SKELETON = "Md"
 internal const val DAY_MONTH_YEAR_SKELETON = "yyMd"
 
-private const val BUNDLED_LANGUAGE = "en"
 private const val WEEK = 7

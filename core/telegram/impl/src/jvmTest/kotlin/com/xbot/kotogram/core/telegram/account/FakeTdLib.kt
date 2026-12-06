@@ -20,6 +20,7 @@ import io.xbot.tdlib.api.ConnectionState
 import io.xbot.tdlib.api.Countries
 import io.xbot.tdlib.api.CountryInfo
 import io.xbot.tdlib.api.Destroy
+import io.xbot.tdlib.api.DeviceTokenFirebaseCloudMessaging
 import io.xbot.tdlib.api.DisableProxy
 import io.xbot.tdlib.api.DownloadFile
 import io.xbot.tdlib.api.DownloadedFileCounts
@@ -40,6 +41,7 @@ import io.xbot.tdlib.api.GetLanguagePackStrings
 import io.xbot.tdlib.api.GetLocalizationTargetInfo
 import io.xbot.tdlib.api.GetPhoneNumberInfo
 import io.xbot.tdlib.api.GetProxies
+import io.xbot.tdlib.api.GetPushReceiverId
 import io.xbot.tdlib.api.InputMessageText
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
@@ -60,6 +62,8 @@ import io.xbot.tdlib.api.OptionValueInteger
 import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.PhoneNumberInfo
 import io.xbot.tdlib.api.PingProxy
+import io.xbot.tdlib.api.PushReceiverId
+import io.xbot.tdlib.api.RegisterDevice
 import io.xbot.tdlib.api.RemoveProxy
 import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.Seconds
@@ -116,6 +120,8 @@ internal class FakeTdLib : TdLib {
     var historyPageLimit = 100
 
     val files = ConcurrentHashMap<Int, File>()
+
+    val pushReceivers = ConcurrentHashMap<String, Long>()
 
     private val pendingDownloads = HashMap<Int, MutableList<PendingDownload>>()
 
@@ -189,7 +195,17 @@ internal class FakeTdLib : TdLib {
 
     override suspend fun receive(timeout: Duration): String? = withTimeoutOrNull(timeout) { events.receive() }
 
-    override suspend fun execute(request: String): String = """{"@type":"ok"}"""
+    override suspend fun execute(request: String): String =
+        when (val function = TdJson.decodeFromString(TdFunction.serializer(TdObject.serializer()), request)) {
+            is GetPushReceiverId -> TdJson.encodeToString(
+                TdObject.serializer(),
+                PushReceiverId(pushReceivers[function.payload] ?: 0L),
+            )
+
+            else -> """{"@type":"ok"}"""
+        }
+
+    fun pushReceiverOf(clientId: Int): Long = PUSH_RECEIVERS + clientId
 
     override fun setLogMessageHandler(
         maxVerbosityLevel: Int,
@@ -199,7 +215,8 @@ internal class FakeTdLib : TdLib {
     private fun resultOf(
         clientId: Int,
         function: TdFunction<*>,
-    ): TdObject = localizationResultOf(function)
+    ): TdObject = notificationResultOf(clientId, function)
+        ?: localizationResultOf(function)
         ?: chatListResultOf(function)
         ?: historyResultOf(function)
         ?: proxyResultOf(clientId, function)
@@ -281,6 +298,18 @@ internal class FakeTdLib : TdLib {
                 else -> Ok
             }
         }
+    }
+
+    private fun notificationResultOf(
+        clientId: Int,
+        function: TdFunction<*>,
+    ): TdObject? = when (function) {
+        is RegisterDevice -> {
+            val token = function.deviceToken as? DeviceTokenFirebaseCloudMessaging
+            PushReceiverId(if (token?.token.isNullOrEmpty()) 0L else pushReceiverOf(clientId))
+        }
+
+        else -> null
     }
 
     private fun localizationResultOf(function: TdFunction<*>): TdObject? = when (function) {
@@ -422,6 +451,7 @@ internal class FakeTdLib : TdLib {
         private val NOT_FOUND = Error(404, "Not Found")
         private val DOWNLOAD_FAILED = Error(400, "File download has failed or was canceled")
         private const val LOCAL_MESSAGE_IDS = 1L shl 40
+        private const val PUSH_RECEIVERS = 1_000_000L
     }
 
     data class Pack(

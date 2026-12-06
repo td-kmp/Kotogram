@@ -27,6 +27,16 @@ suspend fun <R : TdObject> TdClient.request(function: TdFunction<R>): Either<Tel
     TelegramError.Unavailable("TDLib's answer can't be decoded: ${e.message}").left()
 }
 
+internal suspend fun <R : TdObject> TdClient.executeRequest(function: TdFunction<R>): Either<TelegramError, R> = try {
+    execute(function).right()
+} catch (e: TdException) {
+    e.error.toTelegramError().left()
+} catch (e: TdLibUnavailableException) {
+    TelegramError.Unavailable(e.message.orEmpty()).left()
+} catch (e: SerializationException) {
+    TelegramError.Unavailable("TDLib's answer can't be decoded: ${e.message}").left()
+}
+
 // Adapted from TelegramCore's _internal_suggestedLocalizationInfo: every language, and the asked keys in that one.
 internal suspend fun TdClient.suggestedLocalizationInfo(
     languagePackId: String,

@@ -4,6 +4,8 @@ import com.xbot.kotogram.core.designsystem.component.AvatarIcon
 import com.xbot.kotogram.core.designsystem.component.AvatarShape
 import com.xbot.kotogram.core.designsystem.component.MessageStatus
 import com.xbot.kotogram.core.designsystem.component.TypingAction
+import com.xbot.kotogram.core.resources.MessageDescription
+import com.xbot.kotogram.core.resources.MessageTextContext
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.chat_list_instantvideo
@@ -13,6 +15,7 @@ import com.xbot.kotogram.core.resources.chatlist_secretchat_exkeys
 import com.xbot.kotogram.core.resources.chatlist_secretchat_joined
 import com.xbot.kotogram.core.resources.chatlist_secretchat_terminated
 import com.xbot.kotogram.core.resources.chatlist_you
+import com.xbot.kotogram.core.resources.extensions.fullName
 import com.xbot.kotogram.core.telegram.messages.ChatListEntry
 import com.xbot.kotogram.core.telegram.messages.ChatTyping
 import com.xbot.kotogram.core.telegram.messages.ForumTopicEntry
@@ -22,7 +25,6 @@ import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarBadgeModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatPreview
-import com.xbot.kotogram.feature.chats.impl.screen.list.PreviewText
 import com.xbot.kotogram.feature.chats.impl.screen.list.RowTitle
 import com.xbot.kotogram.feature.chats.impl.screen.list.StoriesModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.TagModel
@@ -201,7 +203,7 @@ private fun ChatListEntry.forwardAuthor(): String? = when (val origin = chat.las
 
 private fun ChatListEntry.messagePreview(message: Message): ChatPreview.Message = message.toPreview(
     PreviewContext(
-        sender = if (message.isOutgoing) You else StringResource.String(
+        sender = if (message.isOutgoing) MessageTextContext.You else StringResource.String(
             senderUser?.fullName() ?: senderChat?.title ?: chat.title,
         ),
         isChannel = (chat.type as? ChatTypeSupergroup)?.isChannel == true,
@@ -227,7 +229,7 @@ private fun ChatListEntry.secretChatPreview(): ChatPreview? {
 
         SecretChatStateClosed -> StringResource.Text(Res.string.chatlist_secretchat_terminated)
     }
-    return ChatPreview.Message(PreviewText.Resource(text), hideAuthor = true)
+    return ChatPreview.Message(MessageDescription.Resource(text), hideAuthor = true)
 }
 
 private fun ChatListEntry.typing(): TypingModel? {

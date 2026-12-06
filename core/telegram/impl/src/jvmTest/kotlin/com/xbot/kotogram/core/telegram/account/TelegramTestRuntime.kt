@@ -8,6 +8,7 @@ import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+import io.xbot.tdlib.api.DeviceToken
 import io.xbot.tdlib.api.NetworkType
 import io.xbot.tdlib.api.NetworkTypeWiFi
 import io.xbot.tdlib.api.OptionValue
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -71,6 +73,7 @@ internal fun runTelegram(
     options: Map<String, OptionValue> = emptyMap(),
     networkType: NetworkType = NetworkTypeWiFi,
     webProxyCarrierHost: WebProxyCarrierHost? = null,
+    notificationToken: Flow<DeviceToken?> = flowOf(null),
     before: AccountManagerModifier.() -> Unit = {},
     test: suspend TelegramTestRuntime.() -> Unit,
 ) = runTest {
@@ -85,7 +88,7 @@ internal fun runTelegram(
                         single<TdLib> { tdLib }
                         single(TelegramDataDirectory) { root }
                         single { testArguments }
-                        single { ApplicationBindings(foreground, webProxyCarrierHost) }
+                        single { ApplicationBindings(foreground, webProxyCarrierHost, notificationToken) }
                         single { NetworkTypeManager(get(AppCoroutineScope), networkTypes) }
                         scope(AccountScope) {
                             scoped<TdlibOptions> { TestOptions(options) }

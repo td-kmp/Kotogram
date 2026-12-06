@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.designsystem.component.AvatarShape
 import com.xbot.kotogram.core.designsystem.component.MessageIcon
 import com.xbot.kotogram.core.designsystem.component.MessageStatus
 import com.xbot.kotogram.core.designsystem.component.MessageThumbnailType
+import com.xbot.kotogram.core.resources.MessageDescription
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.feature.chats.impl.extensions.customEmojiIds
 import io.xbot.tdlib.api.File
@@ -112,28 +113,13 @@ internal sealed interface ChatPreview {
     ) : ChatPreview
 
     class Message(
-        val content: PreviewText,
+        val content: MessageDescription,
         val icon: MessageIcon? = null,
         val thumbnails: List<ThumbnailModel> = [],
         val hideAuthor: Boolean = false,
     ) : ChatPreview {
-        override val text: FormattedText? get() = (content as? PreviewText.Formatted)?.text
+        override val text: FormattedText? get() = (content as? MessageDescription.Formatted)?.text
     }
-}
-
-internal sealed interface PreviewText {
-    class Formatted(
-        val text: FormattedText,
-        val hiddenCode: Boolean = false,
-    ) : PreviewText
-
-    class Plain(
-        val text: String,
-    ) : PreviewText
-
-    class Resource(
-        val resource: StringResource,
-    ) : PreviewText
 }
 
 internal class ThumbnailModel(

@@ -2,11 +2,15 @@
 
 package com.xbot.kotogram.core.resources.extensions
 
+import com.xbot.kotogram.core.resources.DateArgument
 import com.xbot.kotogram.core.resources.LanguagePackKeys
 import com.xbot.kotogram.core.resources.Localization
+import com.xbot.kotogram.core.resources.NameList
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.bundledStringEnvironment
+import com.xbot.kotogram.core.resources.dateFormats
 import com.xbot.kotogram.core.resources.pluralForm
+import com.xbot.kotogram.core.resources.relative
 import io.xbot.tdlib.api.LanguagePackStringValue
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
 import io.xbot.tdlib.api.LanguagePackStringValuePluralized
@@ -17,8 +21,19 @@ import org.jetbrains.compose.resources.getString as getBundledString
 
 suspend fun Localization.getString(res: StringResource): String = when (res) {
     is StringResource.String -> res.text
-    is StringResource.Text -> template(res.resource).formatTelegram(res.formatArgs)
-    is StringResource.Plural -> template(res.resource, res.quantity).formatTelegram(res.formatArgs)
+    is StringResource.Text -> template(res.resource).formatTelegram(arguments(res.formatArgs))
+    is StringResource.Plural -> template(res.resource, res.quantity).formatTelegram(arguments(res.formatArgs))
+}
+
+private suspend fun Localization.arguments(values: Array<out Any>): Array<Any> = values.map {
+    argument(it)
+}.toTypedArray()
+
+private suspend fun Localization.argument(value: Any): Any = when (value) {
+    is StringResource -> getString(value)
+    is NameList -> value.names.map { getString(it) }.joinToString(", ")
+    is DateArgument -> dateFormats().relative(value.epochSeconds.toLong())
+    else -> value
 }
 
 internal fun Localization.text(resource: ComposeStringResource): String? =

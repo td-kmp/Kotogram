@@ -73,6 +73,8 @@ internal val accountModule = module {
             instances = get(),
             cleanup = get(),
             unusedDirectories = get(),
+            bindings = get(),
+            inAppNotificationSettings = get(),
         )
     } bind AccountRepository::class
     single<AppClient> { DefaultAppClient(context = get()) }

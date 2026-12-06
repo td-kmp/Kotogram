@@ -1,5 +1,8 @@
 package com.xbot.kotogram.feature.chats.impl.extensions
 
+import com.xbot.kotogram.core.resources.DateArgument
+import com.xbot.kotogram.core.resources.MessageDescription
+import com.xbot.kotogram.core.resources.NameList
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.telegram.messages.ChatListEntry
 import com.xbot.kotogram.core.telegram.messages.ChatTyping
@@ -9,7 +12,6 @@ import com.xbot.kotogram.feature.chats.impl.screen.list.AuthorName
 import com.xbot.kotogram.feature.chats.impl.screen.list.AvatarBadgeModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatPreview
-import com.xbot.kotogram.feature.chats.impl.screen.list.PreviewText
 import com.xbot.kotogram.feature.chats.impl.screen.list.RowTitle
 import com.xbot.kotogram.feature.chats.impl.screen.list.StoriesModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.TopicIconModel
@@ -492,10 +494,10 @@ private fun ChatPreview.describe(): String = when (this) {
         "hideAuthor:$hideAuthor)"
 }
 
-private fun PreviewText.describe(): String = when (this) {
-    is PreviewText.Formatted -> "Formatted(${text.describe()}, hiddenCode:$hiddenCode)"
-    is PreviewText.Plain -> "Plain('$text')"
-    is PreviewText.Resource -> "Resource(${resource.arg()})"
+private fun MessageDescription.describe(): String = when (this) {
+    is MessageDescription.Formatted -> "Formatted(${text.describe()}, hiddenCode:$hiddenCode)"
+    is MessageDescription.Plain -> "Plain('$text')"
+    is MessageDescription.Resource -> "Resource(${resource.arg()})"
 }
 
 private fun FormattedText.describe(): String = "'$text' entities:${entities.size}"

@@ -29,6 +29,7 @@ fun initKoin(
             settingsImplModule,
             mediaModule,
             platformBackgroundModule,
+            platformNotificationsModule,
         )
         includes(config)
     }.koin

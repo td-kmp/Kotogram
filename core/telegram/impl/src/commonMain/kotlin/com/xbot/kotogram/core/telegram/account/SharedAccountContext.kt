@@ -3,26 +3,44 @@ package com.xbot.kotogram.core.telegram.account
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.ApplicationBindings
+import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.isEnding
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
+import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.withoutToken
+import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettings
+import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import io.xbot.tdlib.TdLib
+import io.xbot.tdlib.api.DeviceToken
+import io.xbot.tdlib.api.RegisterDevice
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.seconds
 
 // Adapted from TelegramUI's SharedAccountContext.
 @Suppress("TooManyFunctions")
@@ -33,6 +51,8 @@ class SharedAccountContext internal constructor(
     private val instances: TdlibInstances,
     private val cleanup: ManagedCleanupAccounts,
     private val unusedDirectories: UnusedAccountDirectories,
+    private val bindings: ApplicationBindings,
+    private val inAppNotificationSettings: InAppNotificationSettingsRepository,
 ) : AccountRepository {
     val active: StateFlow<ActiveAccounts>
         field = MutableStateFlow(ActiveAccounts())
@@ -52,6 +72,9 @@ class SharedAccountContext internal constructor(
         .map { active -> if (active.accounts.any(AccountWithInfo::isPremium)) MAXIMUM_PREMIUM else MAXIMUM }
         .stateIn(appScope, SharingStarted.Eagerly, MAXIMUM)
 
+    internal val pushReceiverIds: StateFlow<PersistentMap<AccountRecordId, Long>>
+        field = MutableStateFlow(persistentMapOf())
+
     private val mutex = Mutex()
     private var records = AccountRecords()
     private val followed = mutableMapOf<AccountRecordId, Job>()
@@ -66,6 +89,7 @@ class SharedAccountContext internal constructor(
             cleanup.start()
             accountManager.records.collect { records -> mutex.withLock { reconcile(records) } }
         }
+        appScope.launch { updateNotificationTokensRegistration() }
     }
 
     suspend fun closeAll() = instances.closeAll()
@@ -187,9 +211,70 @@ class SharedAccountContext internal constructor(
         }
     }
 
+    // Adapted from TelegramUI's SharedAccountContextImpl.updateNotificationTokensRegistration.
+    private suspend fun updateNotificationTokensRegistration() {
+        combine(
+            bindings.notificationToken.distinctUntilChanged(),
+            active,
+            inAppNotificationSettings.inAppNotificationSettings,
+            ::NotificationTokenState,
+        ).collectLatest { (token, accounts, settings) ->
+            pushReceiverIds.update { ids ->
+                ids.filterKeys { id -> accounts.accounts.any { it.id == id } }.toPersistentMap()
+            }
+            if (token == null) return@collectLatest
+            val notifying = if (settings.displayNotificationsFromAllAccounts) {
+                accounts.accounts
+            } else {
+                listOfNotNull(accounts.primary)
+            }
+            coroutineScope {
+                for (account in accounts.accounts) {
+                    val otherUserIds = accounts.accounts.map(Account::userId) - account.userId
+                    val deviceToken = if (account in notifying) token else token.withoutToken()
+                    launch { registerDevice(account, deviceToken, otherUserIds) }
+                }
+            }
+        }
+    }
+
+    // Adapted from Telegram X's Tdlib.checkDeviceTokenImpl: TDLib doesn't retry a registration, so it is tried again.
+    private suspend fun registerDevice(
+        account: Account,
+        deviceToken: DeviceToken,
+        otherUserIds: List<Long>,
+    ) {
+        while (true) {
+            when (val result = account.instance.client.request(RegisterDevice(deviceToken, otherUserIds))) {
+                is Either.Right -> {
+                    val receiverId = result.value.id
+                    pushReceiverIds.update {
+                        if (receiverId == 0L) it.removing(account.id) else it.putting(account.id, receiverId)
+                    }
+                    return
+                }
+
+                is Either.Left -> {
+                    Logger.w { "The device wasn't registered for account ${account.id.value}: ${result.value}" }
+                    val floodWait = (result.value as? TelegramError.TooManyRequests)?.retryAfter ?: REGISTER_RETRY
+                    delay(maxOf(floodWait, REGISTER_RETRY))
+                }
+            }
+        }
+    }
+
     private companion object {
+        // Copied from Telegram X's Tdlib.checkDeviceTokenImpl: a failed registration waits at least 5 s.
+        val REGISTER_RETRY = 5.seconds
+
         // Copied from Telegram for iOS's AccountUtils: maximumNumberOfAccounts, maximumPremiumNumberOfAccounts.
         const val MAXIMUM = 3
         const val MAXIMUM_PREMIUM = 4
     }
 }
+
+private data class NotificationTokenState(
+    val token: DeviceToken?,
+    val accounts: ActiveAccounts,
+    val settings: InAppNotificationSettings,
+)

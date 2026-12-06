@@ -2,9 +2,11 @@ package com.xbot.kotogram.core.telegram.store
 
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.NotificationSettingsScope
+import io.xbot.tdlib.api.ReactionNotificationSettings
 import io.xbot.tdlib.api.ScopeNotificationSettings
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 
 // Workaround: plain classes, as StateFlow compares with equals and the DTOs' generated one is deep with a ByteArray hole.
@@ -16,6 +18,9 @@ internal class AccountState(
     val activeStories: PersistentMap<Long, ChatActiveStories> = persistentMapOf(),
     val scopeNotificationSettings: PersistentMap<NotificationSettingsScope, ScopeNotificationSettings> =
         persistentMapOf(),
+    val reactionNotificationSettings: ReactionNotificationSettings? = null,
+    val savedNotificationSoundIds: PersistentList<Long> = persistentListOf(),
+    val notifications: NotificationsState = NotificationsState(),
     val options: AccountOptions = AccountOptions(),
 ) {
     @Suppress("LongParameterList")
@@ -27,6 +32,20 @@ internal class AccountState(
         activeStories: PersistentMap<Long, ChatActiveStories> = this.activeStories,
         scopeNotificationSettings: PersistentMap<NotificationSettingsScope, ScopeNotificationSettings> =
             this.scopeNotificationSettings,
+        reactionNotificationSettings: ReactionNotificationSettings? = this.reactionNotificationSettings,
+        savedNotificationSoundIds: PersistentList<Long> = this.savedNotificationSoundIds,
+        notifications: NotificationsState = this.notifications,
         options: AccountOptions = this.options,
-    ) = AccountState(peers, chatLists, forumTopics, chatActivities, activeStories, scopeNotificationSettings, options)
+    ) = AccountState(
+        peers,
+        chatLists,
+        forumTopics,
+        chatActivities,
+        activeStories,
+        scopeNotificationSettings,
+        reactionNotificationSettings,
+        savedNotificationSoundIds,
+        notifications,
+        options,
+    )
 }

@@ -1,15 +1,15 @@
-package com.xbot.kotogram.feature.chats.impl.extensions
+package com.xbot.kotogram.core.resources.extensions
 
 import androidx.compose.runtime.Composable
+import com.xbot.kotogram.core.resources.DateArgument
+import com.xbot.kotogram.core.resources.NameList
 import com.xbot.kotogram.core.resources.StringResource
 import com.xbot.kotogram.core.resources.relative
 import com.xbot.kotogram.core.resources.rememberDateFormats
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.feature.chats.impl.extensions.DateArgument
-import com.xbot.kotogram.feature.chats.impl.extensions.NameList
 
 @Composable
-internal fun StringResource.resolved(): String = when (val resource = this) {
+fun StringResource.resolved(): String = when (val resource = this) {
     is Text -> stringResource(
         resource.resource,
         *resource.formatArgs.map {

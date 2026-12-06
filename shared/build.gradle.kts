@@ -48,6 +48,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.nucleus.webview)
+            implementation(libs.nucleus.notification.common)
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

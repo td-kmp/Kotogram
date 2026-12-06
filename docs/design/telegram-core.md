@@ -17,7 +17,8 @@ Stages:
 5. Messages, history and sending: done ([05-messages.md](../research/core-telegram/05-messages.md)).
 6. Files, progress, downloads, storage; the image pipeline in `core:media`: done ([06-files.md](../research/core-telegram/06-files.md)).
 7. Background work for sending and downloads, the same on Android and iOS: done, not yet checked on a device ([07-background.md](../research/core-telegram/07-background.md)).
-8. Signing in and the account's two-step verification, the last old `domain` and `data` moved in: built ([08-auth.md](../research/core-telegram/08-auth.md)).
+8. Signing in and the account's two-step verification, the last old `domain` and `data` moved in: done ([08-auth.md](../research/core-telegram/08-auth.md)).
+9. Notifications and push: the settings, TDLib's notification API, registering every account's token and processing a push; the desktop's notifications through Nucleus: built ([09-notifications.md](../research/core-telegram/09-notifications.md)).
 
 Decided on 2026-12-05, after how Telegram for iOS splits it:
 

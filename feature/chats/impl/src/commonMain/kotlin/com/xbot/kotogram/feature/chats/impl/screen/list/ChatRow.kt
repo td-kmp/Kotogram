@@ -40,6 +40,7 @@ import com.xbot.kotogram.core.resources.chatlist_draft
 import com.xbot.kotogram.core.resources.chatlist_monoforum_holder
 import com.xbot.kotogram.core.resources.chatlist_openminiapp
 import com.xbot.kotogram.core.resources.chatlist_you
+import com.xbot.kotogram.core.resources.extensions.resolved
 import com.xbot.kotogram.core.resources.gallery_pagecontroller_live
 import com.xbot.kotogram.core.resources.mark_fake
 import com.xbot.kotogram.core.resources.mark_scam
@@ -56,7 +57,6 @@ import com.xbot.kotogram.feature.chats.impl.extensions.action
 import com.xbot.kotogram.feature.chats.impl.extensions.chatText
 import com.xbot.kotogram.feature.chats.impl.extensions.hasUnmutedUnread
 import com.xbot.kotogram.feature.chats.impl.extensions.multiText
-import com.xbot.kotogram.feature.chats.impl.extensions.resolved
 import com.xbot.kotogram.feature.chats.impl.extensions.shortTimerString
 import com.xbot.kotogram.feature.chats.impl.extensions.unreadCount
 import com.xbot.kotogram.feature.chats.impl.extensions.userText
