@@ -20,8 +20,7 @@ internal class MessageHistoryWindow(
     private var hasEarlier = true
     private var hasLater = true
 
-    val isAtUpperBound: Boolean get() = !hasLater
-
+    // Adapted from Postbox's MutableMessageHistoryView: half the window later than the anchor, the rest at it and earlier.
     suspend fun load(
         anchor: MessageHistoryAnchor,
         lastReadWhenUnread: Long?,
@@ -34,10 +33,10 @@ internal class MessageHistoryWindow(
         }
         anchorMessageId = around
         if (around == null) {
-            messages = merged(source.page(fromMessageId = 0L, offset = 0, limit = count).bind())
+            messages = merged(source.latest(count).bind())
             hasLater = false
         } else {
-            messages = merged(source.page(fromMessageId = around, offset = -(count / 2), limit = count).bind())
+            messages = merged(source.around(around, later = count / 2, limit = count).bind())
             loadLater(around, want = count / 2).bind()
             if (lastMessageId != null && messages.any { it.id >= lastMessageId }) hasLater = false
         }
@@ -68,10 +67,9 @@ internal class MessageHistoryWindow(
         want: Int,
     ): Either<TelegramError, Unit> = either {
         var pages = 0
-        while (hasLater && messages.count { it.id > anchor } < want && pages++ < MAX_PAGES) {
+        while (hasLater && laterThan(anchor) < want && pages++ < MAX_PAGES) {
             val newest = messages.firstOrNull()?.id ?: anchor
-            val missing = want - messages.count { it.id > anchor }
-            val newer = source.page(newest, offset = -missing, limit = missing + 1).bind().filter { it.id > newest }
+            val newer = source.laterThan(newest, limit = want - laterThan(anchor)).bind()
             if (newer.isEmpty()) hasLater = false else messages = merged(newer)
         }
     }
@@ -80,14 +78,12 @@ internal class MessageHistoryWindow(
         var pages = 0
         while (hasEarlier && messages.size < count && pages++ < MAX_PAGES) {
             val oldest = messages.lastOrNull()?.id
-            val older: List<Message> = if (oldest == null) {
-                []
-            } else {
-                source.page(oldest, offset = 0, limit = count - messages.size + 1).bind().filter { it.id < oldest }
-            }
+            val older = if (oldest == null) [] else source.earlierThan(oldest, limit = count - messages.size).bind()
             if (older.isEmpty()) hasEarlier = false else messages = merged(older)
         }
     }
+
+    private fun laterThan(messageId: Long): Int = messages.count { it.id > messageId }
 
     private fun receiving(message: Message): Boolean = when {
         !source.contains(message) -> false
@@ -121,9 +117,8 @@ internal class MessageHistoryWindow(
         return changes
     }
 
-    private fun merged(more: List<Message>): List<Message> = (more + messages).distinctBy {
-        it.id
-    }.sortedByDescending { it.id }
+    private fun merged(more: List<Message>): List<Message> =
+        (more + messages).distinctBy { it.id }.sortedByDescending { it.id }
 
     private companion object {
         const val MAX_PAGES = 8

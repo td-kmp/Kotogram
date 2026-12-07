@@ -10,6 +10,7 @@ import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.CloseChat
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageSchedulingStateSendAtDate
 import io.xbot.tdlib.api.MessageSendingStatePending
 import io.xbot.tdlib.api.MessageText
 import io.xbot.tdlib.api.OpenChat
@@ -63,26 +64,56 @@ class DefaultMessageHistoryRepositoryTest {
     }
 
     @Test
-    fun aNewMessageAtTheEndIsShownAndRead() = runTelegram(tdLib, root) {
+    fun aWindowInTheMiddleHasHalfOfItLaterAndKnowsOfMore() = runTelegram(tdLib, root) {
+        val view = windowOf(MessageHistoryAnchor.Message(idOf(4)), count = 4).first { !it.isLoading }
+
+        assertEquals([6, 5, 4, 3], view.numbers())
+        assertTrue(view.hasLater)
+        assertTrue(view.hasEarlier)
+    }
+
+    @Test
+    fun aNewMessageAtTheEndIsShownAndLeftUnread() = runTelegram(tdLib, root) {
         watching(MessageHistoryAnchor.UpperBound) { views, client ->
             tdLib.sendUpdate(client, UpdateNewMessage(numbered(11)))
 
             views.filterNotNull().first { it.numbers().firstOrNull() == 11 }
-            awaitCondition { viewed(client).contains(idOf(11)) }
+            assertFalse(viewed(client).contains(idOf(11)))
         }
     }
 
     @Test
-    fun inTheBackgroundANewMessageIsReadWhenTheAppReturns() = runTelegram(tdLib, root) {
-        watching(MessageHistoryAnchor.UpperBound) { views, client ->
-            foreground.value = false
+    fun theInteractiveReadActionReadsWhatArrivesWhileInstalled() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.sendUpdate(client, UpdateNewChat(chat(CHAT, lastMessage = numbered(10))))
+        val repository = account.koinScope.get<MessageHistoryRepository>()
+        coroutineScope {
+            val action = launch { repository.installInteractiveReadMessagesAction(CHAT, null) }
+            awaitCondition { tdLib.requestsOf(client).any { it is OpenChat } }
             tdLib.sendUpdate(client, UpdateNewMessage(numbered(11)))
-            views.filterNotNull().first { it.numbers().firstOrNull() == 11 }
-            assertFalse(viewed(client).contains(idOf(11)))
-
-            foreground.value = true
-
+            tdLib.sendUpdate(client, UpdateNewMessage(numbered(12).copy(isOutgoing = true)))
             awaitCondition { viewed(client).contains(idOf(11)) }
+
+            action.cancel()
+            action.join()
+            tdLib.sendUpdate(client, UpdateNewMessage(numbered(13)))
+
+            awaitCondition { tdLib.requestsOf(client).any { it is CloseChat } }
+            assertEquals([idOf(11)], viewed(client))
+        }
+    }
+
+    @Test
+    fun aScheduledMessageStaysOutOfTheHistory() = runTelegram(tdLib, root) {
+        watching(MessageHistoryAnchor.UpperBound) { views, client ->
+            val scheduled = message(id = idOf(50), chatId = CHAT, date = 50, isOutgoing = true)
+                .copy(schedulingState = MessageSchedulingStateSendAtDate(sendDate = 50))
+            tdLib.sendUpdate(client, UpdateNewMessage(scheduled))
+            tdLib.sendUpdate(client, UpdateNewMessage(numbered(11)))
+
+            val view = views.filterNotNull().first { it.numbers().firstOrNull() == 11 }
+            assertFalse(view.messages.any { it.id == scheduled.id })
         }
     }
 

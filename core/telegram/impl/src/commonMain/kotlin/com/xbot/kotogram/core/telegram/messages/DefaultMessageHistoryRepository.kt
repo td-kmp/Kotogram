@@ -2,11 +2,12 @@ package com.xbot.kotogram.core.telegram.messages
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.network.DefaultSharedWakeupManager
+import com.xbot.kotogram.core.telegram.extensions.viewSource
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetMessageThread
+import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.MessageTopicDirectMessages
 import io.xbot.tdlib.api.MessageTopicForum
@@ -19,8 +20,9 @@ import io.xbot.tdlib.api.UpdateNewMessage
 import io.xbot.tdlib.api.ViewMessages
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,14 +31,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // Adapted from TelegramCore's AccountViewTracker history views and installInteractiveReadMessagesAction.
 internal class DefaultMessageHistoryRepository(
     private val client: TdClient,
     private val store: AccountStore,
     private val opened: OpenedChats,
-    private val wakeupManager: DefaultSharedWakeupManager,
 ) : MessageHistoryRepository {
     override fun messageHistory(
         chatId: Long,
@@ -47,8 +47,7 @@ internal class DefaultMessageHistoryRepository(
         val updates = Channel<Update>(Channel.UNLIMITED)
         launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect { updates.send(it) } }
         val source = MessageHistorySource(client, chatId, topicId)
-        opened.open(chatId)
-        try {
+        opened.whileOpen(chatId) {
             val start = startOf(source)
             var read = start.read
             val window = MessageHistoryWindow(source, count)
@@ -57,41 +56,40 @@ internal class DefaultMessageHistoryRepository(
                 Logger.e { "History of chat $chatId wasn't loaded: $it" }
             }
             send(window.toView(read, isLoading = false))
-            val unseen = mutableListOf<Long>()
             merge(
                 updates.receiveAsFlow().map(HistoryEvent::Changed),
                 chatReadStates(source).map(HistoryEvent::ReadChanged),
-                wakeupManager.inForeground.map(HistoryEvent::ForegroundChanged),
             ).collect { event ->
-                when (event) {
-                    is HistoryEvent.Changed -> {
-                        val changed = window.applying(event.update)
-                        val following = read.following(event.update, source)
-                        if (changed || following != read) {
-                            read = following
-                            send(window.toView(read, isLoading = false))
-                        }
-                        val arrived = (event.update as? UpdateNewMessage)?.message
-                            ?.takeIf { changed && !it.isOutgoing && window.isAtUpperBound }
-                        if (arrived != null) {
-                            if (wakeupManager.inForeground.value) view(source, [arrived.id]) else unseen += arrived.id
-                        }
-                    }
-
-                    is HistoryEvent.ReadChanged -> if (event.read != read) {
-                        read = event.read
-                        send(window.toView(read, isLoading = false))
-                    }
-
-                    is HistoryEvent.ForegroundChanged -> if (event.isInForeground && unseen.isNotEmpty()) {
-                        view(source, unseen.toList())
-                        unseen.clear()
-                    }
+                val following = when (event) {
+                    is HistoryEvent.Changed -> read.following(event.update, source)
+                    is HistoryEvent.ReadChanged -> event.read
+                }
+                val changed = event is HistoryEvent.Changed && window.applying(event.update)
+                if (changed || following != read) {
+                    read = following
+                    send(window.toView(read, isLoading = false))
                 }
             }
-        } finally {
-            withContext(NonCancellable) { opened.close(chatId) }
         }
+    }
+
+    override suspend fun installInteractiveReadMessagesAction(
+        chatId: Long,
+        topicId: MessageTopic?,
+    ): Nothing = coroutineScope {
+        val source = MessageHistorySource(client, chatId, topicId)
+        val arrivals = Channel<Message>(Channel.UNLIMITED)
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            client.updatesOf<UpdateNewMessage>().collect { arrivals.send(it.message) }
+        }
+        opened.whileOpen(chatId) {
+            for (message in arrivals) {
+                if (!message.isOutgoing && source.contains(message)) {
+                    client.request(ViewMessages(chatId, [message.id], topicId.viewSource, forceRead = false))
+                }
+            }
+        }
+        awaitCancellation()
     }
 
     private suspend fun startOf(source: MessageHistorySource): HistoryStart = when (val topic = source.topicId) {
@@ -160,11 +158,4 @@ internal class DefaultMessageHistoryRepository(
 
         else -> null
     } ?: this
-
-    private suspend fun view(
-        source: MessageHistorySource,
-        messageIds: List<Long>,
-    ) {
-        client.request(ViewMessages(source.chatId, messageIds, source.viewSource, forceRead = false))
-    }
 }

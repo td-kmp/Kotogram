@@ -10,8 +10,4 @@ internal sealed interface HistoryEvent {
     data class ReadChanged(
         val read: MessageReadState,
     ) : HistoryEvent
-
-    data class ForegroundChanged(
-        val isInForeground: Boolean,
-    ) : HistoryEvent
 }

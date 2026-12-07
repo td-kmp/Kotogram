@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.viewSource
 import io.xbot.tdlib.api.ChatAction
 import io.xbot.tdlib.api.ChatMessageSenders
 import io.xbot.tdlib.api.DeleteChatHistory
@@ -223,10 +224,8 @@ internal class DefaultMessagesRepository(
         chatId: Long,
         topicId: MessageTopic?,
         messageIds: List<Long>,
-    ): Either<TelegramError, Unit> {
-        val source = MessageHistorySource(client, chatId, topicId).viewSource
-        return client.request(ViewMessages(chatId, messageIds, source, forceRead = false)).map { }
-    }
+    ): Either<TelegramError, Unit> =
+        client.request(ViewMessages(chatId, messageIds, topicId.viewSource, forceRead = false)).map { }
 
     override suspend fun setChatDraftMessage(
         chatId: Long,

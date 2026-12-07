@@ -9,11 +9,6 @@ import io.xbot.tdlib.api.GetForumTopicHistory
 import io.xbot.tdlib.api.GetMessageThreadHistory
 import io.xbot.tdlib.api.GetSavedMessagesTopicHistory
 import io.xbot.tdlib.api.Message
-import io.xbot.tdlib.api.MessageSource
-import io.xbot.tdlib.api.MessageSourceChatHistory
-import io.xbot.tdlib.api.MessageSourceDirectMessagesChatTopicHistory
-import io.xbot.tdlib.api.MessageSourceForumTopicHistory
-import io.xbot.tdlib.api.MessageSourceMessageThreadHistory
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.MessageTopicDirectMessages
 import io.xbot.tdlib.api.MessageTopicForum
@@ -29,17 +24,34 @@ internal class MessageHistorySource(
     val chatId: Long,
     val topicId: MessageTopic?,
 ) {
-    val viewSource: MessageSource = when (topicId) {
-        null, is MessageTopicSavedMessages -> MessageSourceChatHistory
-        is MessageTopicForum -> MessageSourceForumTopicHistory
-        is MessageTopicThread -> MessageSourceMessageThreadHistory
-        is MessageTopicDirectMessages -> MessageSourceDirectMessagesChatTopicHistory
+    // Adapted from TelegramCore's message namespaces: a scheduled message isn't part of the history.
+    fun contains(message: Message): Boolean = message.chatId == chatId &&
+        message.schedulingState == null &&
+        (topicId == null || message.topicId == topicId)
+
+    suspend fun latest(limit: Int): Either<TelegramError, List<Message>> = page(fromMessageId = 0L, offset = 0, limit)
+
+    suspend fun around(
+        messageId: Long,
+        later: Int,
+        limit: Int,
+    ): Either<TelegramError, List<Message>> = page(messageId, offset = -(later.coerceAtMost(MAX_LATER) + 1), limit)
+
+    suspend fun laterThan(
+        messageId: Long,
+        limit: Int,
+    ): Either<TelegramError, List<Message>> {
+        val asked = limit.coerceAtMost(MAX_LATER) + 1
+        return page(messageId, offset = -asked, limit = asked).map { page -> page.filter { it.id > messageId } }
     }
 
-    fun contains(message: Message): Boolean =
-        message.chatId == chatId && (topicId == null || message.topicId == topicId)
+    suspend fun earlierThan(
+        messageId: Long,
+        limit: Int,
+    ): Either<TelegramError, List<Message>> =
+        page(messageId, offset = 0, limit).map { page -> page.filter { it.id < messageId } }
 
-    suspend fun page(
+    private suspend fun page(
         fromMessageId: Long,
         offset: Int,
         limit: Int,
@@ -70,5 +82,10 @@ internal class MessageHistorySource(
                 )
         }
         return client.request(request).map { it.messages.orEmpty() }
+    }
+
+    private companion object {
+        // Copied from TDLib's OrderedMessages::get_history: an offset counts the message itself, and stays above -100.
+        const val MAX_LATER = 98
     }
 }
