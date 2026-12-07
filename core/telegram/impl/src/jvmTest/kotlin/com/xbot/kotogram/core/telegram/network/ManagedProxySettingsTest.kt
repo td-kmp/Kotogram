@@ -7,9 +7,12 @@ import io.xbot.tdlib.api.Proxy
 import io.xbot.tdlib.api.ProxyTypeMtproto
 import io.xbot.tdlib.api.ProxyTypeSocks5
 import io.xbot.tdlib.api.SetTdlibParameters
+import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class ManagedProxySettingsTest {
     private val root = Files.createTempDirectory("kotogram-proxy").toString()
@@ -28,6 +31,19 @@ class ManagedProxySettingsTest {
 
         proxies.updateProxySettings { it.copy(enabled = false) }
         awaitCondition { tdLib.proxiesOf(client).isEmpty() }
+    }
+
+    @Test
+    fun aProxyTdlibRefusesLeavesTheEnabledOneOn() = runTelegram(tdLib, root) {
+        val client = clientOf(signIn(userId = 1).id)
+        val proxies = koin.get<ProxyRepository>()
+        proxies.updateProxySettings { ProxySettings(enabled = true, servers = [first, refused], activeServer = first) }
+        awaitCondition { enabledProxies(client) == [first] }
+
+        proxies.updateProxySettings { it.copy(activeServer = refused) }
+        awaitCondition { tdLib.requestsOf(client).any { it is AddProxy && it.proxy == refused } }
+
+        assertNull(withTimeoutOrNull(1.seconds) { awaitCondition { enabledProxies(client) != [first] } })
     }
 
     @Test
@@ -52,5 +68,6 @@ class ManagedProxySettingsTest {
     private companion object {
         val first = Proxy(server = "first.example", port = 1080, type = ProxyTypeSocks5(username = "", password = ""))
         val second = Proxy(server = "second.example", port = 443, type = ProxyTypeMtproto(secret = "dd00"))
+        val refused = Proxy(server = "refused.example", port = 0, type = ProxyTypeSocks5(username = "", password = ""))
     }
 }

@@ -35,20 +35,18 @@ internal class ManagedProxySettings(
         server: Proxy?,
     ) {
         val client = instance.client
-        val kept = if (server == null) {
+        if (server == null) {
             client.request(DisableProxy).onLeft {
                 Logger.e { "Proxies weren't disabled for ${instance.id.value}: $it" }
             }
-            null
         } else {
-            client.request(AddProxy(proxy = server, enable = true, comment = ""))
-                .onLeft { Logger.e { "The proxy wasn't enabled for ${instance.id.value}: $it" } }
-                .getOrNull()
-                ?.id
+            client.request(AddProxy(proxy = server, enable = true, comment = "")).onLeft {
+                Logger.e { "The proxy wasn't enabled for ${instance.id.value}: $it" }
+            }
         }
-        // Adapted from Telegram X's Tdlib.cleanupProxies: the instance's own list keeps only the active proxy.
+        // Adapted from Telegram X's Tdlib.cleanupProxies: only disabled proxies go; a refused one leaves the last on.
         client.request(GetProxies).onRight { added ->
-            added.proxies.filter { it.id != kept }.forEach { client.request(RemoveProxy(proxyId = it.id)) }
+            added.proxies.filterNot { it.isEnabled }.forEach { client.request(RemoveProxy(proxyId = it.id)) }
         }
     }
 }

@@ -335,7 +335,10 @@ internal class FakeTdLib : TdLib {
         val proxies = proxyList(clientId)
         return synchronized(proxies) {
             when (function) {
-                is AddProxy -> {
+                // Copied from TDLib's Proxy::create_proxy: a proxy it can't use is refused, the enabled one stays.
+                is AddProxy -> if (checkNotNull(function.proxy).port !in VALID_PORTS) {
+                    Error(400, "Wrong port number")
+                } else {
                     if (function.enable) proxies.replaceAll { it.copy(isEnabled = false) }
                     val existing = proxies.indexOfFirst { it.proxy == function.proxy }
                     val id = if (existing >= 0) proxies[existing].id else lastProxyId.incrementAndGet()
@@ -546,6 +549,7 @@ internal class FakeTdLib : TdLib {
 
     companion object {
         const val UNREACHABLE = "unreachable.example"
+        private val VALID_PORTS = 1..65535
         const val PING = 0.05
         private val NOT_FOUND = Error(404, "Not Found")
         private val DOWNLOAD_FAILED = Error(400, "File download has failed or was canceled")
