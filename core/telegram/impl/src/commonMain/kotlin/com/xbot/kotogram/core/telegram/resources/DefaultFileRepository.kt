@@ -120,7 +120,7 @@ internal class DefaultFileRepository(
     ): Either<TelegramError, ByteArray> = partLock(file.id).withLock {
         either {
             var attempts = 0
-            // Workaround: another part's downloadFile ends this one early, so the downloaded prefix decides.
+            // Workaround: TDLib ends a download another downloadFile took over with 200, so the downloaded prefix decides.
             while (client.request(GetFileDownloadedPrefixSize(fileId = file.id, offset = offset)).bind().size < count) {
                 ensure(attempts++ < PART_ATTEMPTS) { TelegramError.Unavailable("The part wasn't downloaded") }
                 val request = DownloadFile(
@@ -130,7 +130,9 @@ internal class DefaultFileRepository(
                     limit = count,
                     synchronous = true,
                 )
-                client.request(request).bind()
+                client.request(request).onLeft { error ->
+                    ensure((error as? TelegramError.Request)?.code == TAKEN_OVER) { error }
+                }
             }
             client.request(ReadFilePart(fileId = file.id, offset = offset, count = count)).bind().data
         }
@@ -179,5 +181,8 @@ internal class DefaultFileRepository(
 
     private companion object {
         const val PART_ATTEMPTS = 8
+
+        // Copied from TDLib's FileManager::download_file: "Canceled by another downloadFile request".
+        const val TAKEN_OVER = 200
     }
 }
