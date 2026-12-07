@@ -1,5 +1,7 @@
 package com.xbot.kotogram.core.telegram.account
 
+import co.touchlab.kermit.Logger
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -15,15 +17,23 @@ internal class FileAccountDirectories(
         name: String,
     ): String = "${directory(id)}/$name"
 
-    override suspend fun existing(): Set<AccountRecordId> {
+    override suspend fun existing(): Set<AccountRecordId> = try {
         val root = Path(root)
-        if (!SystemFileSystem.exists(root)) return emptySet()
-        return SystemFileSystem.list(root).mapNotNullTo(HashSet()) { path ->
-            path.name.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toLongOrNull()?.let(::AccountRecordId)
-        }
+        val names = if (SystemFileSystem.exists(root)) SystemFileSystem.list(root).map { it.name } else emptyList()
+        names.filter { it.startsWith(PREFIX) }
+            .mapNotNullTo(HashSet()) { it.removePrefix(PREFIX).toLongOrNull()?.let(::AccountRecordId) }
+    } catch (e: IOException) {
+        Logger.w(e) { "The accounts' directories can't be listed" }
+        emptySet()
     }
 
-    override suspend fun delete(id: AccountRecordId) = deleteRecursively(Path(directory(id)))
+    override suspend fun delete(id: AccountRecordId) {
+        try {
+            deleteRecursively(Path(directory(id)))
+        } catch (e: IOException) {
+            Logger.e(e) { "Account ${id.value}'s files weren't deleted" }
+        }
+    }
 
     private fun directory(id: AccountRecordId) = "$root/$PREFIX${id.value}"
 

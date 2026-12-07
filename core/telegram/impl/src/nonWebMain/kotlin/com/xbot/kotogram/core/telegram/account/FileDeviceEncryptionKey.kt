@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.account
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -14,7 +15,13 @@ internal class FileDeviceEncryptionKey(
 ) : DeviceEncryptionKey {
     private val mutex = Mutex()
 
-    override suspend fun getOrCreate(): ByteArray = mutex.withLock { read() ?: create() }
+    override suspend fun getOrCreate(): ByteArray = mutex.withLock {
+        try {
+            read() ?: create()
+        } catch (e: IOException) {
+            throw StorageCipherException("The device key can't be read or written", e)
+        }
+    }
 
     private fun read(): ByteArray? {
         val file = Path(path)

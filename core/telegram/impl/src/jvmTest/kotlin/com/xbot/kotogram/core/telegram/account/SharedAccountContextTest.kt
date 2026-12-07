@@ -245,6 +245,24 @@ class SharedAccountContextTest {
     }
 
     @Test
+    fun anAccountWhoseDeviceKeyCantBeReadKeepsItsFiles() {
+        val id = AccountRecordId(7)
+        val kept = File("${directoryOf(id)}/db", "td.binlog").apply {
+            parentFile.mkdirs()
+            writeText("kept")
+        }
+        File(root, "device.key").mkdirs()
+
+        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
+            awaitCondition { tdLib.allRequests().any { it is Close } }
+
+            assertTrue(tdLib.allRequests().none { it is SetTdlibParameters })
+            assertTrue(kept.exists())
+            assertEquals([id], accountManager.records.first().records.map { it.id })
+        }
+    }
+
+    @Test
     fun anInstanceGetsItsOptionsBeforeItsParameters() = runtime(
         options = mapOf("test_option" to OptionValueBoolean(true)),
     ) {

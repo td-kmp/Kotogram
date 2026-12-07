@@ -193,6 +193,8 @@ internal class FakeTdLib : TdLib {
     fun requestsOf(clientId: Int): List<TdFunction<*>> =
         synchronized(requests) { requests.filter { it.first == clientId }.map { it.second } }
 
+    fun allRequests(): List<TdFunction<*>> = synchronized(requests) { requests.map { it.second } }
+
     fun proxiesOf(clientId: Int): List<AddedProxy> = proxyList(clientId).let { synchronized(it) { it.toList() } }
 
     override fun createClientId(): Int = lastClientId.incrementAndGet()
