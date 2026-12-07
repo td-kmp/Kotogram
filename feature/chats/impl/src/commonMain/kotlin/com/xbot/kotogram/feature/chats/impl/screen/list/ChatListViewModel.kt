@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.syntax.Syntax
@@ -38,6 +39,7 @@ internal class ChatListViewModel(
     OrbitContainerHost<ChatListScreenState, ChatListScreenState, Nothing> {
 
     private val selected = MutableStateFlow<ChatList>(ChatListMain)
+    private val count = MutableStateFlow(INITIAL_COUNT)
     private val requestedTopics = HashSet<Long>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -75,10 +77,9 @@ internal class ChatListViewModel(
                 selected
                     .flatMapLatest { list ->
                         val mapper = ChatListRowMapper()
-                        chatListRepository.chatList(list).map(mapper::map).distinctUntilChanged { old, new ->
-                            old ===
-                                new
-                        }
+                        count.flatMapLatest { shown -> chatListRepository.chatList(list, shown) }
+                            .map(mapper::map)
+                            .distinctUntilChanged { old, new -> old === new }
                     }
                     .flowOn(Dispatchers.Default)
                     .conflate()
@@ -125,10 +126,16 @@ internal class ChatListViewModel(
                 loadFailed = false,
             )
         }
+        count.value = INITIAL_COUNT
         selected.value = chatList
     }
 
+    // Adapted from ChatListUI's ChatListNode: more of the list is asked for as its end comes into view.
     private fun onEndReached() = intent {
+        if (state.rows.size >= count.value) {
+            count.update { it + COUNT_STEP }
+            return@intent
+        }
         if (state.isLoading || state.isComplete) return@intent
         val list = state.selected
         reduce { state.copy(isLoading = true, loadFailed = false) }
@@ -136,5 +143,11 @@ internal class ChatListViewModel(
             ifLeft = { reduce { state.copy(isLoading = false, loadFailed = true) } },
             ifRight = { hasMore -> reduce { state.copy(isLoading = false, isComplete = !hasMore) } },
         )
+    }
+
+    private companion object {
+        // Copied from ChatListUI's ChatListNode: .initial(count: 50).
+        const val INITIAL_COUNT = 50
+        const val COUNT_STEP = 50
     }
 }

@@ -29,9 +29,27 @@ class DefaultChatListRepositoryTest {
         tdLib.sendUpdate(client, UpdateNewChat(chat(1, positions = [position(ChatListMain, 10)])))
         tdLib.sendUpdate(client, UpdateNewChat(chat(2, positions = [position(ChatListMain, 20)])))
 
-        val rows = account.koinScope.get<ChatListRepository>().chatList(ChatListMain).first { it.size == 2 }
+        val rows = account.koinScope.get<ChatListRepository>().chatList(ChatListMain, count = 50).first { it.size == 2 }
 
         assertEquals([2L, 1L], rows.map { it.chat.id })
+    }
+
+    @Test
+    fun aListIsCutToWhatTheScreenAsksFor() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        for (id in 1L..5L) {
+            tdLib.sendUpdate(
+                client,
+                UpdateNewChat(chat(id, positions = [position(ChatListMain, id * 10)])),
+            )
+        }
+        val repository = account.koinScope.get<ChatListRepository>()
+        repository.chatList(ChatListMain, count = 50).first { it.size == 5 }
+
+        val head = repository.chatList(ChatListMain, count = 2).first()
+
+        assertEquals([5L, 4L], head.map { it.chat.id })
     }
 
     @Test

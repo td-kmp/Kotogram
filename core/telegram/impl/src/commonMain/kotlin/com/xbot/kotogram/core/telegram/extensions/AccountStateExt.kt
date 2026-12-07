@@ -30,8 +30,13 @@ import io.xbot.tdlib.api.MessageTopicForum
 import io.xbot.tdlib.api.Supergroup
 import io.xbot.tdlib.api.User
 
-internal fun AccountState.chatListEntries(list: ChatList): List<ChatListEntry> =
-    chatLists.orders[list]?.chatIds.orEmpty().mapNotNull { id -> peers.chats[id]?.let { chatListEntry(it, list) } }
+internal fun AccountState.chatListEntries(
+    list: ChatList,
+    count: Int,
+): List<ChatListEntry> = chatLists.orders[list]?.chatIds.orEmpty().asSequence()
+    .mapNotNull { id -> peers.chats[id]?.let { chatListEntry(it, list) } }
+    .take(count)
+    .toList()
 
 internal fun AccountState.chatListEntries(chatIds: List<Long>): List<ChatListEntry> =
     chatIds.mapNotNull { id -> peers.chats[id]?.let { chatListEntry(it, list = null) } }
@@ -70,10 +75,8 @@ internal fun AccountState.hasSameRowsAs(other: AccountState): Boolean = peers ==
 
 internal fun AccountState.uncountedChatLists(): Set<ChatList> {
     val folders = chatLists.folders?.chatFolders.orEmpty().map { ChatListFolder(chatFolderId = it.id) }
-    return (listOf(ChatListMain, ChatListArchive) + folders).filterTo(LinkedHashSet()) {
-        it !in
-            chatLists.unreadChatCounts
-    }
+    val counted = chatLists.unreadChatCounts
+    return (listOf(ChatListMain, ChatListArchive) + folders).filterTo(LinkedHashSet()) { it !in counted }
 }
 
 internal fun AccountState.staleForumTopics(): Set<ForumTopicKey> = forumTopics.flatMapTo(LinkedHashSet()) { entry ->
