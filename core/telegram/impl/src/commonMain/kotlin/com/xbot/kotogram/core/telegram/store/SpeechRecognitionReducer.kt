@@ -3,9 +3,12 @@ package com.xbot.kotogram.core.telegram.store
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateSpeechRecognitionTrial
 
-internal object SpeechRecognitionReducer {
-    fun reduce(
-        state: AccountState,
+internal object SpeechRecognitionReducer : SliceReducer<UpdateSpeechRecognitionTrial?>(
+    AccountState::speechRecognitionTrial,
+    { state, trial -> state.copy(speechRecognitionTrial = trial) },
+) {
+    override fun reduce(
+        slice: UpdateSpeechRecognitionTrial?,
         update: Update,
-    ): AccountState = if (update is UpdateSpeechRecognitionTrial) state.copy(speechRecognitionTrial = update) else state
+    ): UpdateSpeechRecognitionTrial? = update as? UpdateSpeechRecognitionTrial ?: slice
 }

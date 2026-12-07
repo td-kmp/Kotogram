@@ -2,9 +2,11 @@ package com.xbot.kotogram.core.telegram.extensions
 
 import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.Update
+import io.xbot.tdlib.api.UpdateMessageContainsUnreadPollVotes
 import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateMessageContentOpened
 import io.xbot.tdlib.api.UpdateMessageEdited
+import io.xbot.tdlib.api.UpdateMessageEphemeralContent
 import io.xbot.tdlib.api.UpdateMessageFactCheck
 import io.xbot.tdlib.api.UpdateMessageInteractionInfo
 import io.xbot.tdlib.api.UpdateMessageIsPinned
@@ -24,12 +26,14 @@ private fun Message.patched(update: Update): Message = when (update) {
     is UpdateMessageSendSucceeded -> update.message
     is UpdateMessageSendFailed -> update.message
     is UpdateMessageContent -> copy(content = update.newContent)
+    is UpdateMessageEphemeralContent -> copy(ephemeralContent = update.ephemeralContent)
     is UpdateMessageEdited -> copy(editDate = update.editDate, replyMarkup = update.replyMarkup)
     is UpdateMessageInteractionInfo -> copy(interactionInfo = update.interactionInfo)
     is UpdateMessageIsPinned -> copy(isPinned = update.isPinned)
     is UpdateMessageContentOpened -> copy(content = content.opened())
     is UpdateMessageMentionRead -> copy(containsUnreadMention = false)
     is UpdateMessageUnreadReactions -> copy(unreadReactions = update.unreadReactions)
+    is UpdateMessageContainsUnreadPollVotes -> copy(containsUnreadPollVotes = update.containsUnreadPollVotes)
     is UpdateMessageFactCheck -> copy(factCheck = update.factCheck)
     is UpdateMessageSuggestedPostInfo -> copy(suggestedPostInfo = update.suggestedPostInfo)
     else -> this

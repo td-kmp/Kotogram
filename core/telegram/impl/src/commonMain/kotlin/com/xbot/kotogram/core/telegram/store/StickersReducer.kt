@@ -10,38 +10,32 @@ import io.xbot.tdlib.api.UpdateSavedAnimations
 import io.xbot.tdlib.api.UpdateTrendingStickerSets
 import kotlinx.collections.immutable.toPersistentList
 
-internal object StickersReducer {
-    fun reduce(
-        state: AccountState,
+internal object StickersReducer : SliceReducer<StickersState>(
+    AccountState::stickers,
+    { state, stickers -> state.copy(stickers = stickers) },
+) {
+    override fun reduce(
+        slice: StickersState,
         update: Update,
-    ): AccountState {
-        val stickers = state.stickers
-        val reduced = when (update) {
-            is UpdateInstalledStickerSets -> stickers.copy(
-                installedStickerSetIds = stickers.installedStickerSetIds.putting(
-                    update.stickerType,
-                    update.stickerSetIds,
-                ),
-            )
+    ): StickersState = when (update) {
+        is UpdateInstalledStickerSets -> slice.copy(
+            installedStickerSetIds = slice.installedStickerSetIds.putting(update.stickerType, update.stickerSetIds),
+        )
 
-            is UpdateTrendingStickerSets -> stickers.copy(
-                trendingStickerSets = stickers.trendingStickerSets.putting(update.stickerType, update.stickerSets),
-            )
+        is UpdateTrendingStickerSets -> slice.copy(
+            trendingStickerSets = slice.trendingStickerSets.putting(update.stickerType, update.stickerSets),
+        )
 
-            is UpdateRecentStickers -> if (update.isAttached) stickers else stickers.copy(
-                recentStickerIds = update.stickerIds,
-            )
+        is UpdateRecentStickers -> if (update.isAttached) slice else slice.copy(recentStickerIds = update.stickerIds)
 
-            is UpdateFavoriteStickers -> stickers.copy(favoriteStickerIds = update.stickerIds)
+        is UpdateFavoriteStickers -> slice.copy(favoriteStickerIds = update.stickerIds)
 
-            is UpdateSavedAnimations -> stickers.copy(savedAnimationIds = update.animationIds)
+        is UpdateSavedAnimations -> slice.copy(savedAnimationIds = update.animationIds)
 
-            is UpdateDiceEmojis -> stickers.copy(diceEmojis = update.emojis.toPersistentList())
+        is UpdateDiceEmojis -> slice.copy(diceEmojis = update.emojis.toPersistentList())
 
-            is UpdateAnimationSearchParameters -> stickers.copy(animationSearchParameters = update)
+        is UpdateAnimationSearchParameters -> slice.copy(animationSearchParameters = update)
 
-            else -> return state
-        }
-        return state.copy(stickers = reduced)
+        else -> slice
     }
 }

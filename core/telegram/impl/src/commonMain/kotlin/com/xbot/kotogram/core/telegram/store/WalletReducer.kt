@@ -6,19 +6,18 @@ import io.xbot.tdlib.api.UpdateTonWalletGaslessTransfersInfo
 import io.xbot.tdlib.api.UpdateTonWalletState
 import io.xbot.tdlib.api.UpdateTonWalletTonConnectSession
 
-internal object WalletReducer {
-    fun reduce(
-        state: AccountState,
+internal object WalletReducer : SliceReducer<WalletState>(
+    AccountState::wallet,
+    { state, wallet -> state.copy(wallet = wallet) },
+) {
+    override fun reduce(
+        slice: WalletState,
         update: Update,
-    ): AccountState {
-        val wallet = state.wallet
-        val reduced = when (update) {
-            is UpdateTonWalletState -> wallet.copy(tonWalletState = update.state)
-            is UpdateTonWalletGaslessTransfersInfo -> wallet.copy(gaslessTransfersInfo = update.info)
-            is UpdateTonWalletTonConnectSession -> wallet.withSession(update.session)
-            else -> wallet
-        }
-        return if (reduced === wallet) state else state.copy(wallet = reduced)
+    ): WalletState = when (update) {
+        is UpdateTonWalletState -> slice.copy(tonWalletState = update.state)
+        is UpdateTonWalletGaslessTransfersInfo -> slice.copy(gaslessTransfersInfo = update.info)
+        is UpdateTonWalletTonConnectSession -> slice.withSession(update.session)
+        else -> slice
     }
 
     private fun WalletState.withSession(session: TonConnectSession): WalletState {

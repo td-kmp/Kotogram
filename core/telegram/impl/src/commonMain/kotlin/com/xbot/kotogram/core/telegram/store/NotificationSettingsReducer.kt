@@ -6,8 +6,8 @@ import io.xbot.tdlib.api.UpdateSavedNotificationSounds
 import io.xbot.tdlib.api.UpdateScopeNotificationSettings
 import kotlinx.collections.immutable.toPersistentList
 
-internal object NotificationSettingsReducer {
-    fun reduce(
+internal object NotificationSettingsReducer : AccountReducer {
+    override fun reduce(
         state: AccountState,
         update: Update,
     ): AccountState = when (update) {

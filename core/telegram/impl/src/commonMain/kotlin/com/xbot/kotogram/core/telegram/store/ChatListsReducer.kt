@@ -10,8 +10,8 @@ import io.xbot.tdlib.api.UpdateNewChat
 import io.xbot.tdlib.api.UpdateUnreadChatCount
 import io.xbot.tdlib.api.UpdateUnreadMessageCount
 
-internal object ChatListsReducer {
-    fun reduce(
+internal object ChatListsReducer : AccountReducer {
+    override fun reduce(
         state: AccountState,
         update: Update,
     ): AccountState {

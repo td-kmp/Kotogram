@@ -9,31 +9,30 @@ import io.xbot.tdlib.api.UpdateNotificationGroup
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 
-internal object NotificationsReducer {
-    fun reduce(
-        state: AccountState,
+internal object NotificationsReducer : SliceReducer<NotificationsState>(
+    AccountState::notifications,
+    { state, notifications -> state.copy(notifications = notifications) },
+) {
+    override fun reduce(
+        slice: NotificationsState,
         update: Update,
-    ): AccountState = when (update) {
-        is UpdateActiveNotifications -> state.copy(
-            notifications = state.notifications.copy(
-                groups = update.groups.associateBy { it.id }.toPersistentMap(),
-                restoredNotificationIds = update.groups
-                    .flatMap { group -> group.notifications.map { it.id } }
-                    .toPersistentSet(),
-            ),
+    ): NotificationsState = when (update) {
+        is UpdateActiveNotifications -> slice.copy(
+            groups = update.groups.associateBy { it.id }.toPersistentMap(),
+            restoredNotificationIds = update.groups
+                .flatMap { group -> group.notifications.map { it.id } }
+                .toPersistentSet(),
         )
 
-        is UpdateNotificationGroup -> state.copy(notifications = state.notifications.withGroup(update))
+        is UpdateNotificationGroup -> slice.withGroup(update)
 
-        is UpdateNotification -> state.copy(notifications = state.notifications.withNotification(update))
+        is UpdateNotification -> slice.withNotification(update)
 
-        is UpdateHavePendingNotifications -> state.copy(
-            notifications = state.notifications.copy(
-                havePendingNotifications = update.haveDelayedNotifications || update.haveUnreceivedNotifications,
-            ),
+        is UpdateHavePendingNotifications -> slice.copy(
+            havePendingNotifications = update.haveDelayedNotifications || update.haveUnreceivedNotifications,
         )
 
-        else -> state
+        else -> slice
     }
 
     private fun NotificationsState.withGroup(update: UpdateNotificationGroup): NotificationsState {

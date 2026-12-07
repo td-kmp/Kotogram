@@ -16,8 +16,8 @@ import io.xbot.tdlib.api.UpdateChatBlockList
 import io.xbot.tdlib.api.UpdateUserFullInfo
 import kotlinx.collections.immutable.PersistentMap
 
-internal object BlockListsReducer {
-    fun reduce(
+internal object BlockListsReducer : AccountReducer {
+    override fun reduce(
         state: AccountState,
         update: Update,
     ): AccountState = when (update) {

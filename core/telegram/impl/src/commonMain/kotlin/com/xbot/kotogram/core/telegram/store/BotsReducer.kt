@@ -3,15 +3,15 @@ package com.xbot.kotogram.core.telegram.store
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAllowedBotUsernamePremiumSuffixes
 
-internal object BotsReducer {
-    fun reduce(
-        state: AccountState,
+internal object BotsReducer : SliceReducer<BotsState>(
+    AccountState::bots,
+    { state, bots -> state.copy(bots = bots) },
+) {
+    override fun reduce(
+        slice: BotsState,
         update: Update,
-    ): AccountState = when (update) {
-        is UpdateAllowedBotUsernamePremiumSuffixes -> {
-            state.copy(bots = state.bots.copy(allowedUsernamePremiumSuffixes = update.suffixes))
-        }
-
-        else -> state
+    ): BotsState = when (update) {
+        is UpdateAllowedBotUsernamePremiumSuffixes -> slice.copy(allowedUsernamePremiumSuffixes = update.suffixes)
+        else -> slice
     }
 }

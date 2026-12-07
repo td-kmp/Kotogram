@@ -1,20 +1,20 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatActiveStories
+import kotlinx.collections.immutable.PersistentMap
 
-internal object ActiveStoriesReducer {
-    fun reduce(
-        state: AccountState,
+internal object ActiveStoriesReducer : SliceReducer<PersistentMap<Long, ChatActiveStories>>(
+    AccountState::activeStories,
+    { state, stories -> state.copy(activeStories = stories) },
+) {
+    override fun reduce(
+        slice: PersistentMap<Long, ChatActiveStories>,
         update: Update,
-    ): AccountState {
-        if (update !is UpdateChatActiveStories) return state
+    ): PersistentMap<Long, ChatActiveStories> {
+        if (update !is UpdateChatActiveStories) return slice
         val stories = update.activeStories
-        val active = if (stories.stories.isEmpty()) {
-            state.activeStories.removing(stories.chatId)
-        } else {
-            state.activeStories.putting(stories.chatId, stories)
-        }
-        return state.copy(activeStories = active)
+        return if (stories.stories.isEmpty()) slice.removing(stories.chatId) else slice.putting(stories.chatId, stories)
     }
 }

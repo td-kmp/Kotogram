@@ -4,21 +4,16 @@ import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateUnconfirmedSession
 import io.xbot.tdlib.api.UpdateUserPrivacySettingRules
 
-internal object PrivacyReducer {
-    fun reduce(
-        state: AccountState,
+internal object PrivacyReducer : SliceReducer<PrivacyState>(
+    AccountState::privacy,
+    { state, privacy -> state.copy(privacy = privacy) },
+) {
+    override fun reduce(
+        slice: PrivacyState,
         update: Update,
-    ): AccountState {
-        val privacy = state.privacy
-        val reduced = when (update) {
-            is UpdateUserPrivacySettingRules -> privacy.copy(
-                rules = privacy.rules.putting(update.setting, update.rules),
-            )
-
-            is UpdateUnconfirmedSession -> privacy.copy(unconfirmedSession = update)
-
-            else -> return state
-        }
-        return state.copy(privacy = reduced)
+    ): PrivacyState = when (update) {
+        is UpdateUserPrivacySettingRules -> slice.copy(rules = slice.rules.putting(update.setting, update.rules))
+        is UpdateUnconfirmedSession -> slice.copy(unconfirmedSession = update)
+        else -> slice
     }
 }

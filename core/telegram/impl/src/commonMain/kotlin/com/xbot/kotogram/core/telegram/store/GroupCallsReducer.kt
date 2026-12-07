@@ -16,49 +16,48 @@ import io.xbot.tdlib.api.UpdateNewGroupCallMessage
 import kotlinx.collections.immutable.persistentMapOf
 
 // Adapted from TelegramCore's GroupCallParticipantsContext: the call, its participants and messages follow TDLib.
-internal object GroupCallsReducer {
-    fun reduce(
-        state: AccountState,
+internal object GroupCallsReducer : SliceReducer<GroupCallsState>(
+    AccountState::groupCalls,
+    { state, groupCalls -> state.copy(groupCalls = groupCalls) },
+) {
+    override fun reduce(
+        slice: GroupCallsState,
         update: Update,
-    ): AccountState {
-        val calls = state.groupCalls
-        val reduced = when (update) {
-            is UpdateGroupCall -> calls.copy(calls = calls.calls.putting(update.groupCall.id, update.groupCall))
+    ): GroupCallsState = when (update) {
+        is UpdateGroupCall -> slice.copy(calls = slice.calls.putting(update.groupCall.id, update.groupCall))
 
-            is UpdateGroupCallParticipant -> calls.withParticipant(update.groupCallId, update.participant)
+        is UpdateGroupCallParticipant -> slice.withParticipant(update.groupCallId, update.participant)
 
-            is UpdateGroupCallParticipants -> calls.copy(
-                participantUserIds = calls.participantUserIds.putting(update.groupCallId, update.participantUserIds),
-            )
+        is UpdateGroupCallParticipants -> slice.copy(
+            participantUserIds = slice.participantUserIds.putting(update.groupCallId, update.participantUserIds),
+        )
 
-            is UpdateGroupCallVerificationState -> calls.copy(
-                verificationStates = calls.verificationStates.putting(
-                    update.groupCallId,
-                    GroupCallVerificationState(update.generation, update.emojis),
-                ),
-            )
+        is UpdateGroupCallVerificationState -> slice.copy(
+            verificationStates = slice.verificationStates.putting(
+                update.groupCallId,
+                GroupCallVerificationState(update.generation, update.emojis),
+            ),
+        )
 
-            is UpdateNewGroupCallMessage -> calls.withMessages(update.groupCallId) { messages ->
-                messages.filter { it.messageId != update.message.messageId } + update.message
-            }
-
-            is UpdateGroupCallMessagesDeleted -> calls.withMessages(update.groupCallId) { messages ->
-                messages.filter { it.messageId !in update.messageIds }
-            }
-
-            is UpdateGroupCallMessageSendFailed -> calls.withMessages(update.groupCallId) { messages ->
-                messages.filter { it.messageId != update.messageId }
-            }
-
-            is UpdateGroupCallMessageLevels -> calls.copy(messageLevels = update.levels)
-
-            is UpdateLiveStoryTopDonors -> calls.copy(
-                topDonors = calls.topDonors.putting(update.groupCallId, update.donors),
-            )
-
-            else -> calls
+        is UpdateNewGroupCallMessage -> slice.withMessages(update.groupCallId) { messages ->
+            messages.filter { it.messageId != update.message.messageId } + update.message
         }
-        return if (reduced === calls) state else state.copy(groupCalls = reduced)
+
+        is UpdateGroupCallMessagesDeleted -> slice.withMessages(update.groupCallId) { messages ->
+            messages.filter { it.messageId !in update.messageIds }
+        }
+
+        is UpdateGroupCallMessageSendFailed -> slice.withMessages(update.groupCallId) { messages ->
+            messages.filter { it.messageId != update.messageId }
+        }
+
+        is UpdateGroupCallMessageLevels -> slice.copy(messageLevels = update.levels)
+
+        is UpdateLiveStoryTopDonors -> slice.copy(
+            topDonors = slice.topDonors.putting(update.groupCallId, update.donors),
+        )
+
+        else -> slice
     }
 
     // Copied from TDLib's groupCallParticipant.order: an empty order takes the participant out of the list.

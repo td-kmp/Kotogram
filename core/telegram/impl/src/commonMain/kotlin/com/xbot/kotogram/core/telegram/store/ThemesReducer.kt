@@ -4,28 +4,27 @@ import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDefaultBackground
 import io.xbot.tdlib.api.UpdateEmojiChatThemes
 
-internal object ThemesReducer {
-    fun reduce(
-        state: AccountState,
+internal object ThemesReducer : SliceReducer<ThemesState>(
+    AccountState::themes,
+    { state, themes -> state.copy(themes = themes) },
+) {
+    override fun reduce(
+        slice: ThemesState,
         update: Update,
-    ): AccountState {
-        val themes = state.themes
-        val reduced = when (update) {
-            is UpdateEmojiChatThemes -> themes.copy(emojiChatThemes = update.chatThemes)
+    ): ThemesState = when (update) {
+        is UpdateEmojiChatThemes -> slice.copy(emojiChatThemes = update.chatThemes)
 
-            is UpdateDefaultBackground -> {
-                val defaults = themes.defaultBackgrounds
-                themes.copy(
-                    defaultBackgrounds = if (update.forDarkTheme) {
-                        defaults.copy(dark = update.background)
-                    } else {
-                        defaults.copy(light = update.background)
-                    },
-                )
-            }
-
-            else -> return state
+        is UpdateDefaultBackground -> {
+            val defaults = slice.defaultBackgrounds
+            slice.copy(
+                defaultBackgrounds = if (update.forDarkTheme) {
+                    defaults.copy(dark = update.background)
+                } else {
+                    defaults.copy(light = update.background)
+                },
+            )
         }
-        return state.copy(themes = reduced)
+
+        else -> slice
     }
 }

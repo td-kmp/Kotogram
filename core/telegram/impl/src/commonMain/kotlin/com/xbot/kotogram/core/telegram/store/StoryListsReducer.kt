@@ -12,26 +12,25 @@ import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import kotlinx.collections.immutable.PersistentMap
 
 // Adapted from TelegramCore's PeerStoryListContext: a changed story joins, stays in or leaves each list it belongs to.
-internal object StoryListsReducer {
-    fun reduce(
-        state: AccountState,
+internal object StoryListsReducer : SliceReducer<StoryListsState>(
+    AccountState::storyLists,
+    { state, storyLists -> state.copy(storyLists = storyLists) },
+) {
+    override fun reduce(
+        slice: StoryListsState,
         update: Update,
-    ): AccountState {
-        val lists = state.storyLists
-        val reduced = when (update) {
-            is UpdateStory -> if (update.story.isBeingPosted) lists else lists.applying(update.story)
+    ): StoryListsState = when (update) {
+        is UpdateStory -> if (update.story.isBeingPosted) slice else slice.applying(update.story)
 
-            is UpdateStoryPostSucceeded -> lists.applying(update.story)
+        is UpdateStoryPostSucceeded -> slice.applying(update.story)
 
-            is UpdateStoryDeleted -> lists.deleting(update.storyPosterChatId, update.storyId)
+        is UpdateStoryDeleted -> slice.deleting(update.storyPosterChatId, update.storyId)
 
-            is UpdateStoryListChatCount -> {
-                lists.copy(chatCounts = lists.chatCounts.putting(update.storyList, update.chatCount))
-            }
+        is UpdateStoryListChatCount -> slice.copy(
+            chatCounts = slice.chatCounts.putting(update.storyList, update.chatCount),
+        )
 
-            else -> return state
-        }
-        return if (reduced === lists) state else state.copy(storyLists = reduced)
+        else -> slice
     }
 
     fun withPinnedStories(
@@ -83,14 +82,16 @@ internal object StoryListsReducer {
     ): StoryListsState {
         val isDeleted: (Story) -> Boolean = { it.id == storyId }
         val pinned = pinnedStoryIds[chatId].orEmpty()
-        return copy(
-            chatPageStories = chatPageStories.updating(chatId) { it.removing(isDeleted) },
-            archivedStories = archivedStories.updating(chatId) { it.removing(isDeleted) },
-            albumStories = albumStories.updatingAll({ it.chatId == chatId }) { _, list -> list.removing(isDeleted) },
-            pinnedStoryIds = if (storyId in
-                pinned
-            ) pinnedStoryIds.putting(chatId, pinned - storyId) else pinnedStoryIds,
-        )
+        val pins = if (storyId in pinned) pinnedStoryIds.putting(chatId, pinned - storyId) else pinnedStoryIds
+        val page = chatPageStories.updating(chatId) { it.removing(isDeleted) }
+        val archive = archivedStories.updating(chatId) { it.removing(isDeleted) }
+        val albums = albumStories.updatingAll({ it.chatId == chatId }) { _, list -> list.removing(isDeleted) }
+        val isSame = page === chatPageStories && archive === archivedStories && albums === albumStories
+        return if (isSame && pins === pinnedStoryIds) {
+            this
+        } else {
+            copy(chatPageStories = page, archivedStories = archive, albumStories = albums, pinnedStoryIds = pins)
+        }
     }
 
     private fun PagedList<Story>.applying(

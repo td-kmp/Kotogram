@@ -5,26 +5,25 @@ import io.xbot.tdlib.api.UpdateActiveGiftAuctions
 import io.xbot.tdlib.api.UpdateGiftAuctionState
 import io.xbot.tdlib.api.UpdateOwnedStarCount
 
-internal object PaymentsReducer {
-    fun reduce(
-        state: AccountState,
+internal object PaymentsReducer : SliceReducer<PaymentsState>(
+    AccountState::payments,
+    { state, payments -> state.copy(payments = payments) },
+) {
+    override fun reduce(
+        slice: PaymentsState,
         update: Update,
-    ): AccountState {
-        val payments = state.payments
-        val reduced = when (update) {
-            is UpdateOwnedStarCount -> payments.copy(ownedStarCount = update.starAmount)
+    ): PaymentsState = when (update) {
+        is UpdateOwnedStarCount -> slice.copy(ownedStarCount = update.starAmount)
 
-            is UpdateGiftAuctionState -> payments.copy(
-                giftAuctionStates = payments.giftAuctionStates.putting(update.state.gift.id, update.state),
-            )
+        is UpdateGiftAuctionState -> slice.copy(
+            giftAuctionStates = slice.giftAuctionStates.putting(update.state.gift.id, update.state),
+        )
 
-            is UpdateActiveGiftAuctions -> payments.copy(
-                giftAuctionStates = payments.giftAuctionStates.puttingAll(update.states.associateBy { it.gift.id }),
-                activeGiftAuctions = update.states,
-            )
+        is UpdateActiveGiftAuctions -> slice.copy(
+            giftAuctionStates = slice.giftAuctionStates.puttingAll(update.states.associateBy { it.gift.id }),
+            activeGiftAuctions = update.states,
+        )
 
-            else -> return state
-        }
-        return state.copy(payments = reduced)
+        else -> slice
     }
 }

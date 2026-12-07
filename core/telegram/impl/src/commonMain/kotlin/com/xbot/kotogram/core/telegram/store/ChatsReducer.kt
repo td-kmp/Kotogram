@@ -39,26 +39,28 @@ import io.xbot.tdlib.api.UpdateChatUnreadPollVoteCount
 import io.xbot.tdlib.api.UpdateChatUnreadReactionCount
 import io.xbot.tdlib.api.UpdateChatVideoChat
 import io.xbot.tdlib.api.UpdateChatViewAsTopics
+import io.xbot.tdlib.api.UpdateMessageContainsUnreadPollVotes
 import io.xbot.tdlib.api.UpdateMessageMentionRead
 import io.xbot.tdlib.api.UpdateMessageUnreadReactions
 import io.xbot.tdlib.api.UpdateNewChat
 
 // Adapted from TDLib's getting-started guide: every updateChat* goes into the app's copy of its chat.
-internal object ChatsReducer {
+internal object ChatsReducer : SliceReducer<PeersState>(
+    AccountState::peers,
+    { state, peers -> state.copy(peers = peers) },
+) {
     @Suppress("LongMethod")
-    fun reduce(
-        state: AccountState,
+    override fun reduce(
+        slice: PeersState,
         update: Update,
-    ): AccountState = when (update) {
-        is UpdateNewChat -> state.copy(
-            peers = state.peers.copy(chats = state.peers.chats.putting(update.chat.id, update.chat)),
-        )
+    ): PeersState = when (update) {
+        is UpdateNewChat -> slice.copy(chats = slice.chats.putting(update.chat.id, update.chat))
 
-        is UpdateChatTitle -> state.changing(update.chatId) { it.copy(title = update.title) }
+        is UpdateChatTitle -> slice.changing(update.chatId) { it.copy(title = update.title) }
 
-        is UpdateChatPhoto -> state.changing(update.chatId) { it.copy(photo = update.photo) }
+        is UpdateChatPhoto -> slice.changing(update.chatId) { it.copy(photo = update.photo) }
 
-        is UpdateChatAccentColors -> state.changing(update.chatId) {
+        is UpdateChatAccentColors -> slice.changing(update.chatId) {
             it.copy(
                 accentColorId = update.accentColorId,
                 backgroundCustomEmojiId = update.backgroundCustomEmojiId,
@@ -68,129 +70,133 @@ internal object ChatsReducer {
             )
         }
 
-        is UpdateChatPermissions -> state.changing(update.chatId) { it.copy(permissions = update.permissions) }
+        is UpdateChatPermissions -> slice.changing(update.chatId) { it.copy(permissions = update.permissions) }
 
-        is UpdateChatLastMessage -> state.changing(update.chatId) {
+        is UpdateChatLastMessage -> slice.changing(update.chatId) {
             it.copy(lastMessage = update.lastMessage, positions = update.positions)
         }
 
-        is UpdateChatPosition -> state.changing(update.chatId) { chat ->
+        is UpdateChatPosition -> slice.changing(update.chatId) { chat ->
             val others = chat.positions.filter { it.list != update.position.list }
             chat.copy(positions = if (update.position.order == 0L) others else others + update.position)
         }
 
-        is UpdateChatAddedToList -> state.changing(update.chatId) {
+        is UpdateChatAddedToList -> slice.changing(update.chatId) {
             it.copy(chatLists = it.chatLists.filter { list -> list != update.chatList } + update.chatList)
         }
 
-        is UpdateChatRemovedFromList -> state.changing(update.chatId) {
+        is UpdateChatRemovedFromList -> slice.changing(update.chatId) {
             it.copy(chatLists = it.chatLists.filter { list -> list != update.chatList })
         }
 
-        is UpdateChatReadInbox -> state.changing(update.chatId) {
+        is UpdateChatReadInbox -> slice.changing(update.chatId) {
             it.copy(lastReadInboxMessageId = update.lastReadInboxMessageId, unreadCount = update.unreadCount)
         }
 
-        is UpdateChatReadOutbox -> state.changing(update.chatId) {
+        is UpdateChatReadOutbox -> slice.changing(update.chatId) {
             it.copy(lastReadOutboxMessageId = update.lastReadOutboxMessageId)
         }
 
-        is UpdateChatActionBar -> state.changing(update.chatId) { it.copy(actionBar = update.actionBar) }
+        is UpdateChatActionBar -> slice.changing(update.chatId) { it.copy(actionBar = update.actionBar) }
 
-        is UpdateChatBusinessBotManageBar -> state.changing(update.chatId) {
+        is UpdateChatBusinessBotManageBar -> slice.changing(update.chatId) {
             it.copy(businessBotManageBar = update.businessBotManageBar)
         }
 
-        is UpdateChatAvailableReactions -> state.changing(update.chatId) {
+        is UpdateChatAvailableReactions -> slice.changing(update.chatId) {
             it.copy(availableReactions = update.availableReactions)
         }
 
-        is UpdateChatDraftMessage -> state.changing(update.chatId) {
+        is UpdateChatDraftMessage -> slice.changing(update.chatId) {
             it.copy(draftMessage = update.draftMessage, positions = update.positions)
         }
 
-        is UpdateChatTextCompositionParameters -> state.changing(update.chatId) {
+        is UpdateChatTextCompositionParameters -> slice.changing(update.chatId) {
             it.copy(textCompositionParameters = update.textCompositionParameters)
         }
 
-        is UpdateChatEmojiStatus -> state.changing(update.chatId) { it.copy(emojiStatus = update.emojiStatus) }
+        is UpdateChatEmojiStatus -> slice.changing(update.chatId) { it.copy(emojiStatus = update.emojiStatus) }
 
-        is UpdateChatMessageSender -> state.changing(update.chatId) {
+        is UpdateChatMessageSender -> slice.changing(update.chatId) {
             it.copy(messageSenderId = update.messageSenderId)
         }
 
-        is UpdateChatMessageAutoDeleteTime -> state.changing(update.chatId) {
+        is UpdateChatMessageAutoDeleteTime -> slice.changing(update.chatId) {
             it.copy(messageAutoDeleteTime = update.messageAutoDeleteTime)
         }
 
-        is UpdateChatNotificationSettings -> state.changing(update.chatId) {
+        is UpdateChatNotificationSettings -> slice.changing(update.chatId) {
             it.copy(notificationSettings = update.notificationSettings)
         }
 
-        is UpdateChatPendingJoinRequests -> state.changing(update.chatId) {
+        is UpdateChatPendingJoinRequests -> slice.changing(update.chatId) {
             it.copy(pendingJoinRequests = update.pendingJoinRequests)
         }
 
-        is UpdateChatReplyMarkup -> state.changing(update.chatId) {
+        is UpdateChatReplyMarkup -> slice.changing(update.chatId) {
             it.copy(replyMarkupMessageId = update.replyMarkupMessage?.id ?: 0L)
         }
 
-        is UpdateChatBackground -> state.changing(update.chatId) { it.copy(background = update.background) }
+        is UpdateChatBackground -> slice.changing(update.chatId) { it.copy(background = update.background) }
 
-        is UpdateChatTheme -> state.changing(update.chatId) { it.copy(theme = update.theme) }
+        is UpdateChatTheme -> slice.changing(update.chatId) { it.copy(theme = update.theme) }
 
-        is UpdateChatUnreadMentionCount -> state.changing(update.chatId) {
+        is UpdateChatUnreadMentionCount -> slice.changing(update.chatId) {
             it.copy(unreadMentionCount = update.unreadMentionCount)
         }
 
-        is UpdateChatUnreadReactionCount -> state.changing(update.chatId) {
+        is UpdateChatUnreadReactionCount -> slice.changing(update.chatId) {
             it.copy(unreadReactionCount = update.unreadReactionCount)
         }
 
-        is UpdateChatUnreadPollVoteCount -> state.changing(update.chatId) {
+        is UpdateChatUnreadPollVoteCount -> slice.changing(update.chatId) {
             it.copy(unreadPollVoteCount = update.unreadPollVoteCount)
         }
 
-        is UpdateChatVideoChat -> state.changing(update.chatId) { it.copy(videoChat = update.videoChat) }
+        is UpdateChatVideoChat -> slice.changing(update.chatId) { it.copy(videoChat = update.videoChat) }
 
-        is UpdateChatDefaultDisableNotification -> state.changing(update.chatId) {
+        is UpdateChatDefaultDisableNotification -> slice.changing(update.chatId) {
             it.copy(defaultDisableNotification = update.defaultDisableNotification)
         }
 
-        is UpdateChatHasProtectedContent -> state.changing(update.chatId) {
+        is UpdateChatHasProtectedContent -> slice.changing(update.chatId) {
             it.copy(hasProtectedContent = update.hasProtectedContent)
         }
 
-        is UpdateChatIsTranslatable -> state.changing(update.chatId) { it.copy(isTranslatable = update.isTranslatable) }
+        is UpdateChatIsTranslatable -> slice.changing(update.chatId) { it.copy(isTranslatable = update.isTranslatable) }
 
-        is UpdateChatIsMarkedAsUnread -> state.changing(update.chatId) {
+        is UpdateChatIsMarkedAsUnread -> slice.changing(update.chatId) {
             it.copy(isMarkedAsUnread = update.isMarkedAsUnread)
         }
 
-        is UpdateChatViewAsTopics -> state.changing(update.chatId) { it.copy(viewAsTopics = update.viewAsTopics) }
+        is UpdateChatViewAsTopics -> slice.changing(update.chatId) { it.copy(viewAsTopics = update.viewAsTopics) }
 
-        is UpdateChatBlockList -> state.changing(update.chatId) { it.copy(blockList = update.blockList) }
+        is UpdateChatBlockList -> slice.changing(update.chatId) { it.copy(blockList = update.blockList) }
 
-        is UpdateChatHasScheduledMessages -> state.changing(update.chatId) {
+        is UpdateChatHasScheduledMessages -> slice.changing(update.chatId) {
             it.copy(hasScheduledMessages = update.hasScheduledMessages)
         }
 
-        is UpdateChatHasWelcomeMessages -> state.changing(update.chatId) {
+        is UpdateChatHasWelcomeMessages -> slice.changing(update.chatId) {
             it.copy(hasWelcomeMessages = update.hasWelcomeMessages)
         }
 
-        is UpdateMessageMentionRead -> state.changing(update.chatId) {
+        is UpdateMessageMentionRead -> slice.changing(update.chatId) {
             it.copy(unreadMentionCount = update.unreadMentionCount, lastMessage = it.lastMessage?.applying(update))
         }
 
-        is UpdateMessageUnreadReactions -> state.changing(update.chatId) {
+        is UpdateMessageUnreadReactions -> slice.changing(update.chatId) {
             it.copy(unreadReactionCount = update.unreadReactionCount, lastMessage = it.lastMessage?.applying(update))
         }
 
-        else -> state.applyingToLastMessage(update)
+        is UpdateMessageContainsUnreadPollVotes -> slice.changing(update.chatId) {
+            it.copy(unreadPollVoteCount = update.unreadPollVoteCount, lastMessage = it.lastMessage?.applying(update))
+        }
+
+        else -> slice.applyingToLastMessage(update)
     }
 
-    private fun AccountState.applyingToLastMessage(update: Update): AccountState {
+    private fun PeersState.applyingToLastMessage(update: Update): PeersState {
         val key = update.changedMessageKey() ?: return this
         return changing(key.chatId) { chat ->
             val last = chat.lastMessage
@@ -198,11 +204,12 @@ internal object ChatsReducer {
         }
     }
 
-    private inline fun AccountState.changing(
+    private inline fun PeersState.changing(
         chatId: Long,
         change: (Chat) -> Chat,
-    ): AccountState {
-        val chat = peers.chats[chatId] ?: return this
-        return copy(peers = peers.copy(chats = peers.chats.putting(chatId, change(chat))))
+    ): PeersState {
+        val chat = chats[chatId] ?: return this
+        val changed = change(chat)
+        return if (changed === chat) this else copy(chats = chats.putting(chatId, changed))
     }
 }

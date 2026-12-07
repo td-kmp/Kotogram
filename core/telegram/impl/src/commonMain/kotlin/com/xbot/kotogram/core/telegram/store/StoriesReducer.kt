@@ -16,32 +16,31 @@ import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.api.UpdateStoryStealthMode
 
 // Adapted from TelegramCore's PendingStoryManager: TDLib sends a story being posted as an update before its upload.
-internal object StoriesReducer {
-    fun reduce(
-        state: AccountState,
+internal object StoriesReducer : SliceReducer<StoriesState>(
+    AccountState::stories,
+    { state, stories -> state.copy(stories = stories) },
+) {
+    override fun reduce(
+        slice: StoriesState,
         update: Update,
-    ): AccountState {
-        val stories = state.stories
-        val reduced = when (update) {
-            is UpdateStory -> stories.withStory(update.story)
+    ): StoriesState = when (update) {
+        is UpdateStory -> slice.withStory(update.story)
 
-            is UpdateStoryDeleted -> stories.without(StoryFullId(update.storyPosterChatId, update.storyId))
+        is UpdateStoryDeleted -> slice.without(StoryFullId(update.storyPosterChatId, update.storyId))
 
-            is UpdateStoryPostSucceeded -> {
-                stories.without(StoryFullId(update.story.posterChatId, update.oldStoryId)).withStory(update.story)
-            }
-
-            is UpdateStoryPostFailed -> stories.without(update.story.fullId)
-
-            is UpdateStoryStealthMode -> stories.copy(
-                stealthMode = StoryStealthMode(update.activeUntilDate, update.cooldownUntilDate),
-            )
-
-            is UpdateFile -> stories.withUpload(update)
-
-            else -> return state
+        is UpdateStoryPostSucceeded -> {
+            slice.without(StoryFullId(update.story.posterChatId, update.oldStoryId)).withStory(update.story)
         }
-        return if (reduced === stories) state else state.copy(stories = reduced)
+
+        is UpdateStoryPostFailed -> slice.without(update.story.fullId)
+
+        is UpdateStoryStealthMode -> slice.copy(
+            stealthMode = StoryStealthMode(update.activeUntilDate, update.cooldownUntilDate),
+        )
+
+        is UpdateFile -> slice.withUpload(update)
+
+        else -> slice
     }
 
     private fun StoriesState.withStory(story: Story): StoriesState {

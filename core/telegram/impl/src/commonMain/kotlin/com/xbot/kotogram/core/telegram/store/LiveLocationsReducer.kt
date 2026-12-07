@@ -1,16 +1,20 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateActiveLiveLocationMessages
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
-internal object LiveLocationsReducer {
-    fun reduce(
-        state: AccountState,
+internal object LiveLocationsReducer : SliceReducer<PersistentList<Message>>(
+    AccountState::activeLiveLocationMessages,
+    { state, messages -> state.copy(activeLiveLocationMessages = messages) },
+) {
+    override fun reduce(
+        slice: PersistentList<Message>,
         update: Update,
-    ): AccountState = if (update is UpdateActiveLiveLocationMessages) {
-        state.copy(activeLiveLocationMessages = update.messages.toPersistentList())
-    } else {
-        state
+    ): PersistentList<Message> = when (update) {
+        is UpdateActiveLiveLocationMessages -> update.messages.toPersistentList()
+        else -> slice
     }
 }

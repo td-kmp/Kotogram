@@ -14,16 +14,20 @@ import io.xbot.tdlib.api.UpdateForumTopic
 import io.xbot.tdlib.api.UpdateForumTopicInfo
 import io.xbot.tdlib.api.UpdateNewMessage
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentList
 
 // Adapted from TelegramCore's ForumChannels: TDLib keeps no topic list, so pages and updates are merged here.
 @Suppress("TooManyFunctions")
-internal object ForumTopicsReducer {
-    fun reduce(
-        state: AccountState,
+internal object ForumTopicsReducer : SliceReducer<PersistentMap<Long, ForumTopicList>>(
+    AccountState::forumTopics,
+    { state, forumTopics -> state.copy(forumTopics = forumTopics) },
+) {
+    override fun reduce(
+        slice: PersistentMap<Long, ForumTopicList>,
         update: Update,
-    ): AccountState = when (update) {
-        is UpdateForumTopicInfo -> state.changingList(update.info.chatId) { list ->
+    ): PersistentMap<Long, ForumTopicList> = when (update) {
+        is UpdateForumTopicInfo -> slice.changingList(update.info.chatId) { list ->
             val id = update.info.forumTopicId
             val topic = list.topics[id]
             if (topic == null) {
@@ -33,13 +37,13 @@ internal object ForumTopicsReducer {
             }
         }
 
-        is UpdateForumTopic -> state.changingList(update.chatId) { list -> list.applying(update) }
+        is UpdateForumTopic -> slice.changingList(update.chatId) { list -> list.applying(update) }
 
-        is UpdateNewMessage -> state.receiving(update.message)
+        is UpdateNewMessage -> slice.receiving(update.message)
 
-        is UpdateDeleteMessages -> if (update.isPermanent) state.losingLastMessages(update) else state
+        is UpdateDeleteMessages -> if (update.isPermanent) slice.losingLastMessages(update) else slice
 
-        else -> state.applyingToLastMessages(update)
+        else -> slice.applyingToLastMessages(update)
     }
 
     fun withPage(
@@ -75,26 +79,33 @@ internal object ForumTopicsReducer {
         state: AccountState,
         chatId: Long,
         topic: ForumTopic,
-    ): AccountState = state.changingList(chatId) { list ->
-        val id = topic.info.forumTopicId
-        list.copy(
-            topics = list.topics.putting(id, topic),
-            pinnedTopicIds = list.pinnedTopicIds.pinning(id, topic.isPinned),
-            staleTopicIds = list.staleTopicIds.removing(id),
-        )
-    }
+    ): AccountState = state.withForumTopics(
+        state.forumTopics.changingList(chatId) { list ->
+            val id = topic.info.forumTopicId
+            list.copy(
+                topics = list.topics.putting(id, topic),
+                pinnedTopicIds = list.pinnedTopicIds.pinning(id, topic.isPinned),
+                staleTopicIds = list.staleTopicIds.removing(id),
+            )
+        },
+    )
 
     fun withoutTopic(
         state: AccountState,
         chatId: Long,
         forumTopicId: Int,
-    ): AccountState = state.changingList(chatId) { list ->
-        list.copy(
-            topics = list.topics.removing(forumTopicId),
-            pinnedTopicIds = list.pinnedTopicIds.removing(forumTopicId),
-            staleTopicIds = list.staleTopicIds.removing(forumTopicId),
-        )
-    }
+    ): AccountState = state.withForumTopics(
+        state.forumTopics.changingList(chatId) { list ->
+            list.copy(
+                topics = list.topics.removing(forumTopicId),
+                pinnedTopicIds = list.pinnedTopicIds.removing(forumTopicId),
+                staleTopicIds = list.staleTopicIds.removing(forumTopicId),
+            )
+        },
+    )
+
+    private fun AccountState.withForumTopics(topics: PersistentMap<Long, ForumTopicList>): AccountState =
+        if (topics === forumTopics) this else copy(forumTopics = topics)
 
     private fun ForumTopicList.applying(update: UpdateForumTopic): ForumTopicList {
         val topic = topics[update.forumTopicId] ?: return this
@@ -118,16 +129,19 @@ internal object ForumTopicsReducer {
         )
     }
 
-    private fun AccountState.losingLastMessages(update: UpdateDeleteMessages): AccountState =
-        changingList(update.chatId) { list ->
-            val lost = list.topics.values
-                .filter { topic -> topic.lastMessage?.id?.let { it in update.messageIds } == true }
-                .map { it.info.forumTopicId }
-            if (lost.isEmpty()) list else list.copy(staleTopicIds = list.staleTopicIds.addingAll(lost))
-        }
+    private fun PersistentMap<Long, ForumTopicList>.losingLastMessages(
+        update: UpdateDeleteMessages,
+    ): PersistentMap<Long, ForumTopicList> = changingList(update.chatId) { list ->
+        val lost = list.topics.values
+            .filter { topic -> topic.lastMessage?.id?.let { it in update.messageIds } == true }
+            .map { it.info.forumTopicId }
+        if (lost.isEmpty()) list else list.copy(staleTopicIds = list.staleTopicIds.addingAll(lost))
+    }
 
-    private fun AccountState.receiving(message: Message): AccountState {
-        val topicId = (message.topicId as? MessageTopicForum)?.forumTopicId ?: return this
+    // Adapted from TelegramCore's message namespaces: a scheduled message isn't part of a topic's history.
+    private fun PersistentMap<Long, ForumTopicList>.receiving(message: Message): PersistentMap<Long, ForumTopicList> {
+        val topicId = (message.topicId as? MessageTopicForum)?.forumTopicId
+        if (topicId == null || message.schedulingState != null) return this
         return changingTopic(message.chatId, topicId) { topic ->
             val last = topic.lastMessage
             val latest = if (last == null || message.order() >= last.order()) {
@@ -140,7 +154,9 @@ internal object ForumTopicsReducer {
         }
     }
 
-    private fun AccountState.applyingToLastMessages(update: Update): AccountState {
+    private fun PersistentMap<Long, ForumTopicList>.applyingToLastMessages(
+        update: Update,
+    ): PersistentMap<Long, ForumTopicList> {
         val key = update.changedMessageKey() ?: return this
         return changingList(key.chatId) { list ->
             val changed = list.topics.values.filter { it.lastMessage?.id == key.messageId }
@@ -182,20 +198,22 @@ internal object ForumTopicsReducer {
         else -> this
     }
 
-    private inline fun AccountState.changingList(
+    private inline fun PersistentMap<Long, ForumTopicList>.changingList(
         chatId: Long,
         change: (ForumTopicList) -> ForumTopicList,
-    ): AccountState {
-        val list = forumTopics[chatId] ?: return this
-        return copy(forumTopics = forumTopics.putting(chatId, change(list)))
+    ): PersistentMap<Long, ForumTopicList> {
+        val list = this[chatId] ?: return this
+        val changed = change(list)
+        return if (changed === list) this else putting(chatId, changed)
     }
 
-    private inline fun AccountState.changingTopic(
+    private inline fun PersistentMap<Long, ForumTopicList>.changingTopic(
         chatId: Long,
         topicId: Int,
         change: (ForumTopic) -> ForumTopic,
-    ): AccountState = changingList(chatId) { list ->
+    ): PersistentMap<Long, ForumTopicList> = changingList(chatId) { list ->
         val topic = list.topics[topicId] ?: return@changingList list
-        list.copy(topics = list.topics.putting(topicId, change(topic)))
+        val changed = change(topic)
+        if (changed === topic) list else list.copy(topics = list.topics.putting(topicId, changed))
     }
 }

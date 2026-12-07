@@ -16,28 +16,27 @@ import io.xbot.tdlib.api.UpdateNewMessage
 import kotlinx.collections.immutable.PersistentMap
 
 // Adapted from TelegramCore's CallList: a new call joins the history, a changed one is replaced, a deleted one leaves.
-internal object CallsReducer {
-    fun reduce(
-        state: AccountState,
+internal object CallsReducer : SliceReducer<CallsState>(
+    AccountState::calls,
+    { state, calls -> state.copy(calls = calls) },
+) {
+    override fun reduce(
+        slice: CallsState,
         update: Update,
-    ): AccountState {
-        val calls = state.calls
-        val reduced = when (update) {
-            is UpdateCall -> calls.copy(calls = calls.calls.putting(update.call.id, update.call))
+    ): CallsState = when (update) {
+        is UpdateCall -> slice.copy(calls = slice.calls.putting(update.call.id, update.call))
 
-            is UpdateNewMessage -> calls.withNewMessage(update.message)
+        is UpdateNewMessage -> slice.withNewMessage(update.message)
 
-            is UpdateMessageContent -> calls.withHistory { _, found -> found.withContent(update) }
+        is UpdateMessageContent -> slice.withHistory { _, found -> found.withContent(update) }
 
-            is UpdateDeleteMessages -> if (update.isPermanent) {
-                calls.withHistory { _, found -> found.removing(update.chatId, update.messageIds) }
-            } else {
-                calls
-            }
-
-            else -> calls
+        is UpdateDeleteMessages -> if (update.isPermanent) {
+            slice.withHistory { _, found -> found.removing(update.chatId, update.messageIds) }
+        } else {
+            slice
         }
-        return if (reduced === calls) state else state.copy(calls = reduced)
+
+        else -> slice
     }
 
     private fun CallsState.withNewMessage(message: Message): CallsState = if (message.isCall()) {
@@ -61,14 +60,9 @@ internal object CallsReducer {
     }
 
     private fun FoundMessages.withContent(update: UpdateMessageContent): FoundMessages {
-        if (messages.none { it.chatId == update.chatId && it.id == update.messageId }) return this
-        return copy(
-            messages = messages.map {
-                if (it.chatId == update.chatId &&
-                    it.id == update.messageId
-                ) it.copy(content = update.newContent) else it
-            },
-        )
+        val changes: (Message) -> Boolean = { it.chatId == update.chatId && it.id == update.messageId }
+        if (messages.none(changes)) return this
+        return copy(messages = messages.map { if (changes(it)) it.copy(content = update.newContent) else it })
     }
 
     private fun <K, V> PersistentMap<K, V>.editing(transform: (K, V) -> V): PersistentMap<K, V> =

@@ -5,18 +5,17 @@ import io.xbot.tdlib.api.UpdateAccentColors
 import io.xbot.tdlib.api.UpdateProfileAccentColors
 import io.xbot.tdlib.api.UpdateTermsOfService
 
-internal object AccountDataReducer {
-    fun reduce(
-        state: AccountState,
+internal object AccountDataReducer : SliceReducer<AccountDataState>(
+    AccountState::accountData,
+    { state, accountData -> state.copy(accountData = accountData) },
+) {
+    override fun reduce(
+        slice: AccountDataState,
         update: Update,
-    ): AccountState {
-        val data = state.accountData
-        val reduced = when (update) {
-            is UpdateAccentColors -> data.copy(accentColors = update)
-            is UpdateProfileAccentColors -> data.copy(profileAccentColors = update)
-            is UpdateTermsOfService -> data.copy(termsOfService = update)
-            else -> return state
-        }
-        return state.copy(accountData = reduced)
+    ): AccountDataState = when (update) {
+        is UpdateAccentColors -> slice.copy(accentColors = update)
+        is UpdateProfileAccentColors -> slice.copy(profileAccentColors = update)
+        is UpdateTermsOfService -> slice.copy(termsOfService = update)
+        else -> slice
     }
 }

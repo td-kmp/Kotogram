@@ -13,7 +13,7 @@ import io.xbot.tdlib.api.UserPrivacySettingRules
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 
-internal class PrivacyState(
+internal data class PrivacyState(
     val rules: PersistentMap<UserPrivacySetting, UserPrivacySettingRules> = persistentMapOf(),
     val readDate: ReadDatePrivacySettings? = null,
     val newChat: NewChatPrivacySettings? = null,
@@ -24,29 +24,4 @@ internal class PrivacyState(
     val sessions: Sessions? = null,
     val unconfirmedSession: UpdateUnconfirmedSession? = null,
     val websites: ConnectedWebsites? = null,
-) {
-    @Suppress("LongParameterList")
-    fun copy(
-        rules: PersistentMap<UserPrivacySetting, UserPrivacySettingRules> = this.rules,
-        readDate: ReadDatePrivacySettings? = this.readDate,
-        newChat: NewChatPrivacySettings? = this.newChat,
-        archive: ArchiveChatListSettings? = this.archive,
-        accountTtl: AccountTtl? = this.accountTtl,
-        defaultMessageAutoDeleteTime: MessageAutoDeleteTime? = this.defaultMessageAutoDeleteTime,
-        closeFriendIds: List<Long>? = this.closeFriendIds,
-        sessions: Sessions? = this.sessions,
-        unconfirmedSession: UpdateUnconfirmedSession? = this.unconfirmedSession,
-        websites: ConnectedWebsites? = this.websites,
-    ) = PrivacyState(
-        rules,
-        readDate,
-        newChat,
-        archive,
-        accountTtl,
-        defaultMessageAutoDeleteTime,
-        closeFriendIds,
-        sessions,
-        unconfirmedSession,
-        websites,
-    )
-}
+) : StoreState()

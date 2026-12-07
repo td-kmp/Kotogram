@@ -6,19 +6,18 @@ import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateTextCompositionStyles
 
 // Adapted from TelegramCore's SummarizationMessageAttribute: a summary lives with its message's content.
-internal object AiComposeReducer {
-    fun reduce(
-        state: AccountState,
+internal object AiComposeReducer : SliceReducer<AiComposeState>(
+    AccountState::aiCompose,
+    { state, aiCompose -> state.copy(aiCompose = aiCompose) },
+) {
+    override fun reduce(
+        slice: AiComposeState,
         update: Update,
-    ): AccountState {
-        val ai = state.aiCompose
-        val reduced = when (update) {
-            is UpdateTextCompositionStyles -> ai.copy(textCompositionStyles = update.styles)
-            is UpdateDeleteMessages -> if (update.isPermanent) ai.without(update.chatId, update.messageIds) else ai
-            is UpdateMessageContent -> ai.without(update.chatId, [update.messageId])
-            else -> return state
-        }
-        return if (reduced === ai) state else state.copy(aiCompose = reduced)
+    ): AiComposeState = when (update) {
+        is UpdateTextCompositionStyles -> slice.copy(textCompositionStyles = update.styles)
+        is UpdateDeleteMessages -> if (update.isPermanent) slice.without(update.chatId, update.messageIds) else slice
+        is UpdateMessageContent -> slice.without(update.chatId, [update.messageId])
+        else -> slice
     }
 
     private fun AiComposeState.without(
