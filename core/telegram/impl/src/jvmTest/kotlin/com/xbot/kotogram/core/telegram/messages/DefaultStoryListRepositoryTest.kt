@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FormattedText
@@ -51,6 +52,20 @@ class DefaultStoryListRepositoryTest {
             }
             assertEquals(false, lists.loadMoreActiveStories(StoryListMain).getOrNull())
         }
+    }
+
+    @Test
+    fun aChatTdlibKeepsOutOfTheListIsLeftOut() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.results[LoadActiveStories(StoryListMain)] = Error(404, "Not Found")
+
+        tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 2, order = 10)))
+        tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 3, order = 0)))
+        account.koinScope.get<AccountStore>().state.first { 3L in it.activeStories }
+
+        val main = account.koinScope.get<StoryListRepository>().activeStories(StoryListMain).first()
+        assertEquals(listOf(2L), main.items.map { it.chatId })
     }
 
     @Test

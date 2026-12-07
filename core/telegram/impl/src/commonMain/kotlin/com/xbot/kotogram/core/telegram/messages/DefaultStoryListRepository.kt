@@ -290,8 +290,9 @@ internal class DefaultStoryListRepository(
         state: AccountState,
         storyList: StoryList,
     ): PagedList<ChatActiveStories> {
+        // Copied from TDLib's chatActiveStories.order: 0 keeps the chat out of the story list.
         val items = state.activeStories.values
-            .filter { it.list == storyList }
+            .filter { it.list == storyList && it.order != 0L }
             .sortedWith(compareByDescending<ChatActiveStories> { it.order }.thenByDescending { it.chatId })
         val canLoadMore = state.storyLists.activeListCanLoadMore[storyList]
         return PagedList(
