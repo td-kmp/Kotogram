@@ -4,6 +4,100 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-07: KTG-12, `core:telegram` after its review**, three passes, merged into `main`
+([PR #6](https://github.com/td-kmp/Kotogram/pull/6)):
+- **Store, strict Redux** (the developer's picks): `AccountStore` folds TDLib's updates and this account's own
+  `AccountAction`s through `Reducer`s written in Redux Toolkit's `createReducer` style (`reducer(slice, with) { on<A>
+  { … } }`, `accountReducer { }`, `onMessageChange`); a repository writes only by `store.dispatch`, and
+  `AccountStore.update` is gone. Only the store reads `TdClient.updates`; the rest read `store.changes` or
+  `actionsOf<T>()`, as RTK's listener middleware. The store lives in the sign-in's scope too, as iOS's
+  `UnauthorizedAccountStateManager`. Pending messages, the connection state and `is_premium` are slices now. States are
+  data classes of `StoreState`, compared by identity; `AccountStore.view`, `stateView`, `askedView` and `me` read it.
+- **Paged lists are contexts** (the developer's pick): a list iOS keeps as a context is a `PagedContext` over Paginator
+  10.4.0's `CursorPaginator` (`CursorPagedContext`, made by `pagedContext`, `offsetContext` or `listContext`), held by
+  the screen and closed with it. It follows the account through events on `store.changes`: `on<A>` (Paginator's
+  `CursorReactiveEvent`s), `onFirstPage` (iOS's `toggleStarGiftsNotifications`), `onRefreshHead` (iOS's
+  `StarsTransactionsContextImpl`) and `ListChange.arranging` (the loaded items set anew, as iOS's contexts do). Ported
+  on the way: `PeerStoryListContext` (a story takes its place by pins, then date; an album asks its stories again when
+  they change), and `ProfileGiftsContext`'s order after pinning and after hiding a pinned gift. `PagedListLoader`,
+  `PageLoader`, `ViewedEntries` and the lists' slices are gone; `PagedList` stays for lists TDLib keeps itself.
+- **History** is a `MessageHistoryContext`, paged both ways from its anchor (`HistoryCursor.Opening`, `Before`,
+  `After`); its first page is what the window loaded before.
+- **One-shot events** (`callSignalingData`, `storyPostResults` and four more) wait in `BufferedEvents` (a channel of
+  64 that drops the oldest) until something collects them; their repositories bind `ManagedOperation`.
+- **Message history:** TDLib counts `from_message_id` itself in a negative offset (`OrderedMessage.cpp:397-403`), so a
+  window around a message asked for one too few later ones and took itself for the chat's end. The rule now lives in
+  `MessageHistorySource` (`around`, `laterThan`, `earlierThan`), and `FakeTdLib.pageOf` pages as TDLib does. Scheduled
+  messages stay out of a window and out of a topic's last message, as iOS keeps them in namespaces of their own.
+- **Reading as iOS** (the developer's pick): `MessageHistoryRepository.installInteractiveReadMessagesAction`. A history
+  reads nothing; the screen installs the action while it can read and shows the end
+  (`ChatHistoryListNode.updateReadHistoryActions`), and views what is on screen itself.
+- **Accounts:**
+  - an instance TDLib can't open keeps its files; only a wrong key (401) starts the database over, as iOS's
+    `SqliteValueBox` recreates it. A second copy of the desktop app used to delete the running one's account;
+  - at a cold start the current account is published first and alone, the others together
+    (`SharedAccountContext.swift`), so another account no longer flashes as the primary one;
+  - `AccountLoggedOut` keeps TDLib's log out as iOS's `Account.loggedOut`, however fast the instance closes;
+  - the device key is written atomically, and Android replaces it only when it can't come back (no file, no wrapping
+    key, a bad tag); a Keystore that fails for now leaves the accounts closed for this run.
+- **Chat list** (the developer's pick): `ChatListRepository.chatList(list, count)`; the screen starts with 50 chats,
+  as iOS's `.initial(count: 50)`, and asks for 50 more at the end.
+- **Also:** `updateMessageContainsUnreadPollVotes`, `updateMessageEphemeralContent` and `updateFileGenerationStop` are
+  handled; a part download another `downloadFile` took over (TDLib's 200) is asked again; stories removed from an
+  album leave its list; `OpenChat` and `OpenGiftAuction` no longer leak when cancelled.
+- **Second pass** (what the first one skimmed, each part against iOS, Telegram X, Web A or TDLib):
+  - a cipher that fails for now no longer costs the Mini Apps' secure storage: only data its key doesn't open is
+    corrupt, as in DataStore's `AeadSerializer`; a Keystore, Keychain or secret store that fails fails the call and
+    keeps the file. DataStore's OPFS storage calls any failed read corruption, so the web's handler throws such a
+    failure again;
+  - the desktop's secret stores give nothing only for a missing item (`errSecItemNotFound`, `ERROR_NOT_FOUND`, a
+    lookup without a `GError`) and throw otherwise, so a locked store no longer replaces the key; the macOS item is
+    updated in place, and a stored key of the wrong size is made anew;
+  - iOS makes the storage key only when the Keychain has none, and releases the tag and errors it created;
+  - a proxy TDLib refuses leaves the one before on: only disabled proxies are removed, as Telegram X's
+    `cleanupProxies`; before, every proxy went and the connection was direct;
+  - a device key file that can't be read keeps the accounts closed for the run instead of ending the app; account
+    directories that can't be listed or deleted are logged, as on the web;
+  - on the web every awaited promise goes through `awaitJs`: kotlinx-coroutines' `await` turns a rejection into a plain
+    `Exception`, so no `catch (e: JsException)` caught one. The stream worker claims a page it doesn't control, as
+    after a hard reload, and the page gives up after 3 s, as Web A;
+  - a chat whose active stories have order 0 stays out of the story list (`td_api.tl`, `StoryManager.cpp`).
+- **Checked:** 250 JVM tests of `core:telegram:impl`, 13 of `feature:chats:impl`, `shared`'s `KoinGraphTest`,
+  spotless, detekt; `core:telegram:impl` compiles for Android, wasm and the iOS simulator, `shared` for the JVM (the
+  second pass also built `core:platform` for macOS, Linux and Windows). **Not run:** the app, the Keystore's and the Keychain's paths on a device,
+  the web in a browser.
+- **Open from the review:**
+  - every history window closes and opens its chat again (iOS keeps a peer polled for the screen's life);
+  - `prefetchFile` and `downloadFilePart` aren't counted when the last waiter of `downloadFile` cancels;
+  - a file generation can't resume after a restart (the source is only in memory);
+  - on the web `status()` shows a file moved into OPFS as not downloaded;
+  - a push at a cold start goes to the accounts ready first, not to its receiver;
+  - 58 of 202 update types are handled nowhere, 27 of them for bots only; among the rest Saved Messages topics, quick
+    replies, a bot's pending messages, `updateServiceNotification`, `updateOwnedGramCount`, `updateChatJoinResult` and
+    `updateStickerSet`. A notification's sound id is dropped;
+  - a 406 is `Silent`, and the server sends `UPDATE_APP_TO_LOGIN` as one, so `AppOutdated` never comes; the text would
+    arrive as `updateServiceNotification`;
+  - two local edits of gift lists differ from iOS's contexts: a resale price and a bought gift in the seller's list;
+  - a context counts what joins or leaves past its loaded part, where iOS's story lists take `max(total, items)`; a
+    story deleted outside an album's loaded part leaves its count as it was;
+  - **Paginator 10.4.0** (a finding, nothing filed): a reactive `Removed` that empties the only page drops the page and
+    `snapshot()` emits nothing, and `refreshAll` to an empty answer never shows `Empty`, so the screen keeps the old
+    items. `CursorPagedContext` starts such a list over (`restart`) instead of passing `Invalidate` on;
+  - nothing handles an exception out of a `launch`, which ends the app on Android and iOS;
+  - that a failed `SecKeyCreateDecryptedData` with the key at hand always means other data isn't checked on a device;
+  - **tdlib-kmp** (issues filed 2026-12-07, to go into one of its releases):
+    [#14](https://github.com/td-kmp/tdlib-kmp/issues/14) fields documented "pass null" in classes are generated
+    non-null. TDLib sends a draft that replies without a quote with `quote: null`, so such a chat's `updateNewChat`
+    doesn't decode and the chat never reaches Kotogram; a plain photo or video, a reply without a quote, send options and
+    the phone number's settings (login tokens) can't be built.
+    [#15](https://github.com/td-kmp/tdlib-kmp/issues/15) `Messages.messages` is a nullable list, not a list of nullable
+    messages, so `getMessages` with a missing id and a partly failed `forwardMessages` don't decode.
+    [#16](https://github.com/td-kmp/tdlib-kmp/issues/16) `@param_description` isn't parsed.
+    [#17](https://github.com/td-kmp/tdlib-kmp/issues/17) an update that doesn't decode is dropped without a trace;
+  - a sole account that can't be opened still shows the splash; iOS's three failed opens before a wipe aren't ported,
+    as TDLib gives no errno;
+  - 242 `.map { }` over `Ok`, and `Update*` classes used as models in the api.
+
 **2026-12-07: KTG-11, sign-in and close fixes** (`bugfix/KTG-11-sign-in-scope`):
 - **The sign-in and the account are separate roots**, as iOS's `UnauthorizedApplicationContext` and
   `AuthorizedApplicationContext` (`AppDelegate.swift:1571-1590` at `4334a02`). The sign-in's root showed the chat list on
@@ -718,7 +812,7 @@ Checked on 2026-11-10, on a second Mac and committed as `afb3131` ("wip fixes", 
 - Checked on 2026-11-11: `components` compiles for the JVM, Android, wasm and iOS (with both metadata tasks), `shared` for the JVM, Android, wasm and iOS metadata, `catalog-app` and `jvm-app`; the app builds with `xcodebuild`; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. All 60 catalog screenshots were recorded again (the bar is 4 lower in every page); `network-image` still differs from run to run. On the simulator: the picker (above) and the bar beside UIKit's. Not run: Android and the web as apps, the desktop catalog with the new bar, iOS below 26, a device.
 - After that, the same night, the picker's list, `ListItem`'s touch look and `ScrollThumb` changed, and only `components` and `catalog-app` were compiled, for the JVM; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. Not compiled: Android, iOS and wasm, `shared` and the apps. Not run again: the iOS picker on the simulator. The Material picker and the scroller's motion were seen only in a JVM render with a faked platform. The catalog's screenshots of the scroller's page are stale: record them again (`:catalog-app:recordRoborazziJvm`).
 
-Next task number after it: **KTG-10**.
+Next task number: **KTG-13**.
 
 **Committed on 2026-11-10 after `afb3131`, not pushed: the design system split, `appkit` and JDK 25** ([design/designsystem.md](design/designsystem.md#modules)):
 - `core:designsystem` is `:theme` (every token, media queries, styles, transitions, previews, `KotogramWindow`), `:components`, `:icons` and `:appkit`, as AnilibriaRefresh's design system. Packages didn't move. `KotogramTheme` no longer installs the platform components: `ProvidePlatformComponents` does, at `App`'s root and the catalog's. `PlatformInfo` is public under `@InternalDesignSystemApi`.

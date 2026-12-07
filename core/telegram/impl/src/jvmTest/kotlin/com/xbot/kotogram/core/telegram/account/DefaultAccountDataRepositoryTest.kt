@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DefaultAccountDataRepositoryTest {
@@ -62,12 +63,13 @@ class DefaultAccountDataRepositoryTest {
             ChatPhotos(totalCount = 2, photos = [ChatPhoto(id = 10), ChatPhoto(id = 11)])
         val data = account.koinScope.get<AccountDataRepository>()
 
-        watching(data.userProfilePhotos(ME)) { photos ->
-            photos.filterNotNull().first { it.isLoaded }
-            data.deleteProfilePhoto(10)
+        val photos = data.userProfilePhotosContext(ME)
+        photos.state.first { it.items.size == 2 }
+        data.deleteProfilePhoto(10)
 
-            photos.filterNotNull().first { list -> list.items.map { it.id } == listOf(11L) && list.totalCount == 1 }
-        }
+        photos.state.first { state -> state.items.map { it.id } == [11L] }
+        assertEquals(1, photos.totalCount.value)
+        photos.close()
     }
 
     private fun status(customEmojiId: Long) =

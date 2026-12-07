@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AddMessageReaction
 import io.xbot.tdlib.api.AddPendingPaidMessageReaction
@@ -40,15 +41,11 @@ internal class DefaultReactionRepository(
     instance: TdlibInstance,
     private val client: TdClient,
 ) : ReactionRepository {
-    override val activeEmojiReactions: StateFlow<List<String>> = store.state
-        .map { it.reactions.activeEmojiReactions }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.reactions.activeEmojiReactions)
+    override val activeEmojiReactions: StateFlow<List<String>> =
+        store.stateView(instance.scope) { it.reactions.activeEmojiReactions }
 
-    override val defaultReactionType: StateFlow<ReactionType?> = store.state
-        .map { it.reactions.defaultReactionType }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.reactions.defaultReactionType)
+    override val defaultReactionType: StateFlow<ReactionType?> =
+        store.stateView(instance.scope) { it.reactions.defaultReactionType }
 
     override val availableMessageEffects: StateFlow<AvailableMessageEffects?> = store.state
         .map { it.reactions.availableMessageEffects }
@@ -56,10 +53,8 @@ internal class DefaultReactionRepository(
         .map { it?.let { effects -> AvailableMessageEffects(effects.reactionEffectIds, effects.stickerEffectIds) } }
         .stateIn(instance.scope, SharingStarted.Eagerly, null)
 
-    override val defaultPaidReactionType: StateFlow<PaidReactionType?> = store.state
-        .map { it.reactions.defaultPaidReactionType }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.reactions.defaultPaidReactionType)
+    override val defaultPaidReactionType: StateFlow<PaidReactionType?> =
+        store.stateView(instance.scope) { it.reactions.defaultPaidReactionType }
 
     override suspend fun addMessageReaction(
         chatId: Long,

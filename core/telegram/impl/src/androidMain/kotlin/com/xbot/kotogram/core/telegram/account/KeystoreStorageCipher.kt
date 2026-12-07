@@ -6,8 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,28 +20,36 @@ internal class KeystoreStorageCipher : StorageCipher {
     override suspend fun isAvailable(): Boolean = true
 
     override suspend fun encrypt(plaintext: ByteArray): ByteArray = withContext(Dispatchers.IO) {
-        try {
+        val key = key()
+        keystore("A storage can't be encrypted") {
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, key())
+            cipher.init(Cipher.ENCRYPT_MODE, key)
             cipher.iv + cipher.doFinal(plaintext)
-        } catch (e: GeneralSecurityException) {
-            throw StorageCipherException("A storage can't be encrypted", e)
         }
     }
 
     override suspend fun decrypt(ciphertext: ByteArray): ByteArray = withContext(Dispatchers.IO) {
-        try {
+        if (ciphertext.size <= IV_SIZE) throw StorageCipherException("A storage is too short", isDataLost = true)
+        val key = key()
+        keystore("A storage can't be decrypted") {
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, ciphertext, 0, IV_SIZE))
-            cipher.doFinal(ciphertext, IV_SIZE, ciphertext.size - IV_SIZE)
-        } catch (e: GeneralSecurityException) {
-            throw StorageCipherException("A storage can't be decrypted", e)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, ciphertext, 0, IV_SIZE))
+            try {
+                cipher.doFinal(ciphertext, IV_SIZE, ciphertext.size - IV_SIZE)
+            } catch (e: AEADBadTagException) {
+                throw StorageCipherException("A storage doesn't open with its key", e, isDataLost = true)
+            }
         }
     }
 
     private suspend fun key(): SecretKey = mutex.withLock {
-        val keyStore = KeyStore.getInstance(KEY_STORE).apply { load(null) }
-        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return@withLock it }
+        keystore("The storage key can't be had") { stored() ?: generated() }
+    }
+
+    private fun stored(): SecretKey? =
+        KeyStore.getInstance(KEY_STORE).apply { load(null) }.getKey(ALIAS, null) as? SecretKey
+
+    private fun generated(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEY_STORE)
         generator.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -50,7 +58,7 @@ internal class KeystoreStorageCipher : StorageCipher {
                 .setKeySize(KEY_BITS)
                 .build(),
         )
-        generator.generateKey()
+        return generator.generateKey()
     }
 
     private companion object {

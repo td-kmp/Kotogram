@@ -6,6 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.EditMessageSchedulingState
 import io.xbot.tdlib.api.GetChatScheduledMessages
 import io.xbot.tdlib.api.Message
@@ -24,11 +25,12 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's scheduledMessagesViewForLocation: TDLib's list once, then kept current from its updates.
 internal class DefaultScheduledMessageRepository(
+    private val store: AccountStore,
     private val client: TdClient,
 ) : ScheduledMessageRepository {
     override fun scheduledMessages(chatId: Long): Flow<List<Message>> = channelFlow {
         val updates = Channel<Update>(Channel.UNLIMITED)
-        launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect { updates.send(it) } }
+        launch(start = CoroutineStart.UNDISPATCHED) { store.actionsOf<Update>().collect { updates.send(it) } }
         var messages = client.request(GetChatScheduledMessages(chatId = chatId))
             .onLeft { Logger.e { "Scheduled messages of chat $chatId weren't loaded: $it" } }
             .getOrNull()?.messages.orEmpty()

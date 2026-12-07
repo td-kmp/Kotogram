@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundFillSolid
@@ -79,14 +80,14 @@ class DefaultThemesRepositoryTest {
         tdLib.results[GetGiftChatThemes(offset = "2", limit = 50)] = GiftChatThemes(themes = [giftTheme(3, "c")])
         val themes = account.koinScope.get<ThemesRepository>()
 
-        watching(themes.giftChatThemes()) { gifts ->
-            gifts.first { it?.themes?.size == 2 }
-            assertEquals(false, themes.loadMoreGiftChatThemes().getOrNull())
-            gifts.first { it?.themes?.size == 3 }
-            themes.setChatTheme(CHAT, InputChatThemeGift(name = "a"))
+        val gifts = themes.giftChatThemesContext()
+        gifts.state.first { it.items.size == 2 }
+        gifts.loadMore()
+        gifts.state.first { it.items.size == 3 }
+        themes.setChatTheme(CHAT, InputChatThemeGift(name = "a"))
 
-            gifts.first { list -> list?.themes?.map { it.gift.usedThemeChatId } == listOf(CHAT, 0L, 0L) }
-        }
+        gifts.state.first { state -> state.items.map { it.gift.usedThemeChatId } == [CHAT, 0L, 0L] }
+        gifts.close()
     }
 
     private fun background(id: Long) = Background(id = id, type = BackgroundTypeFill(BackgroundFillSolid(color = 0)))

@@ -8,12 +8,16 @@ import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
 import io.xbot.tdlib.api.InputFileLocal
 import io.xbot.tdlib.api.UpdateFileGenerationStart
+import io.xbot.tdlib.api.UpdateFileGenerationStop
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GeneratedFilesTest {
     private val root = Files.createTempDirectory("kotogram-generated").toString()
@@ -47,6 +51,29 @@ class GeneratedFilesTest {
         awaitCondition { tdLib.requestsOf(client).any { it is FinishFileGeneration } }
 
         assertEquals("Gone", tdLib.requestsOf(client).filterIsInstance<FinishFileGeneration>().single().error?.message)
+    }
+
+    @Test
+    fun aGenerationTdlibStopsIsCancelled() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        val input = account.koinScope.get<GeneratedFiles>().add("picked.txt", 3) {
+            started.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled.complete(Unit)
+            }
+        }
+        tdLib.sendUpdate(client, generationStart(input, Path.of(root, "generated.txt").toString()))
+        started.await()
+
+        tdLib.sendUpdate(client, UpdateFileGenerationStop(generationId = GENERATION))
+
+        cancelled.await()
+        assertTrue(tdLib.requestsOf(client).none { it is FinishFileGeneration })
     }
 
     @Test

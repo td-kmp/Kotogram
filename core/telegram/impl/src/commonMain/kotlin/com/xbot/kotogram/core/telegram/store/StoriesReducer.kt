@@ -16,57 +16,51 @@ import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.api.UpdateStoryStealthMode
 
 // Adapted from TelegramCore's PendingStoryManager: TDLib sends a story being posted as an update before its upload.
-internal object StoriesReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val stories = state.stories
-        val reduced = when (update) {
-            is UpdateStory -> stories.withStory(update.story)
+internal val StoriesReducer = reducer(AccountState::stories, { copy(stories = it) }) {
+    // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
+    on<StoryLoaded> { if (it.story.fullId in stories) this else withStory(it.story) }
 
-            is UpdateStoryDeleted -> stories.without(StoryFullId(update.storyPosterChatId, update.storyId))
+    on<UpdateStory> { withStory(it.story) }
 
-            is UpdateStoryPostSucceeded -> {
-                stories.without(StoryFullId(update.story.posterChatId, update.oldStoryId)).withStory(update.story)
-            }
+    on<UpdateStoryDeleted> { without(StoryFullId(it.storyPosterChatId, it.storyId)) }
 
-            is UpdateStoryPostFailed -> stories.without(update.story.fullId)
-
-            is UpdateStoryStealthMode -> stories.copy(
-                stealthMode = StoryStealthMode(update.activeUntilDate, update.cooldownUntilDate),
-            )
-
-            is UpdateFile -> stories.withUpload(update)
-
-            else -> return state
-        }
-        return if (reduced === stories) state else state.copy(stories = reduced)
+    on<UpdateStoryPostSucceeded> { update ->
+        without(StoryFullId(update.story.posterChatId, update.oldStoryId)).withStory(update.story)
     }
 
-    private fun StoriesState.withStory(story: Story): StoriesState {
-        val file = story.content.uploadedFile()
-        val uploads = if (story.isBeingPosted && file != null) {
-            uploads.putting(story.fullId, PendingUpload(file.id, file.uploadProgress))
+    on<UpdateStoryPostFailed> { without(it.story.fullId) }
+
+    on<UpdateStoryStealthMode> { update ->
+        copy(
+            stealthMode = StoryStealthMode(update.activeUntilDate, update.cooldownUntilDate),
+        )
+    }
+
+    on<UpdateFile> { withUpload(it) }
+}
+
+private fun StoriesState.withStory(story: Story): StoriesState {
+    val file = story.content.uploadedFile()
+    val uploads = if (story.isBeingPosted && file != null) {
+        uploads.putting(story.fullId, PendingUpload(file.id, file.uploadProgress))
+    } else {
+        uploads.removing(story.fullId)
+    }
+    return copy(stories = stories.putting(story.fullId, story), uploads = uploads)
+}
+
+private fun StoriesState.without(key: StoryFullId) =
+    copy(stories = stories.removing(key), uploads = uploads.removing(key))
+
+private fun StoriesState.withUpload(update: UpdateFile): StoriesState {
+    if (uploads.isEmpty()) return this
+    val progress = update.file.uploadProgress
+    val changed = uploads.entries.fold(uploads) { all, entry ->
+        if (entry.value.fileId == update.file.id && entry.value.progress != progress) {
+            all.putting(entry.key, entry.value.copy(progress = progress))
         } else {
-            uploads.removing(story.fullId)
+            all
         }
-        return copy(stories = stories.putting(story.fullId, story), uploads = uploads)
     }
-
-    private fun StoriesState.without(key: StoryFullId) =
-        copy(stories = stories.removing(key), uploads = uploads.removing(key))
-
-    private fun StoriesState.withUpload(update: UpdateFile): StoriesState {
-        if (uploads.isEmpty()) return this
-        val progress = update.file.uploadProgress
-        val changed = uploads.entries.fold(uploads) { all, entry ->
-            if (entry.value.fileId == update.file.id && entry.value.progress != progress) {
-                all.putting(entry.key, entry.value.copy(progress = progress))
-            } else {
-                all
-            }
-        }
-        return if (changed === uploads) this else copy(uploads = changed)
-    }
+    return if (changed === uploads) this else copy(uploads = changed)
 }

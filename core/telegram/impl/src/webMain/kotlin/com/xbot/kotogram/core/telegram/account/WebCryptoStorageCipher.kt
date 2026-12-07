@@ -2,7 +2,7 @@
 
 package com.xbot.kotogram.core.telegram.account
 
-import kotlinx.coroutines.await
+import com.xbot.kotogram.core.telegram.extensions.awaitJs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.io.encoding.Base64
@@ -21,21 +21,31 @@ internal class WebCryptoStorageCipher : StorageCipher {
 
     override suspend fun isAvailable(): Boolean = hasWebCrypto()
 
-    override suspend fun encrypt(plaintext: ByteArray): ByteArray = transform { key ->
-        encryptBase64(key, Base64.encode(plaintext)).await<JsString>()
+    override suspend fun encrypt(plaintext: ByteArray): ByteArray {
+        val key = key()
+        return try {
+            Base64.decode(encryptBase64(key, Base64.encode(plaintext)).awaitJs().toString())
+        } catch (e: JsException) {
+            throw StorageCipherException("A storage can't be encrypted", e)
+        }
     }
 
-    override suspend fun decrypt(ciphertext: ByteArray): ByteArray = transform { key ->
-        decryptBase64(key, Base64.encode(ciphertext)).await<JsString>()
+    override suspend fun decrypt(ciphertext: ByteArray): ByteArray {
+        val key = key()
+        return try {
+            Base64.decode(decryptBase64(key, Base64.encode(ciphertext)).awaitJs().toString())
+        } catch (e: JsException) {
+            throw StorageCipherException("A storage doesn't open with its key", e, isDataLost = true)
+        }
     }
 
-    private suspend fun transform(block: suspend (JsAny) -> JsString): ByteArray = try {
-        Base64.decode(block(key()).toString())
+    private suspend fun key(): JsAny = mutex.withLock { key ?: loaded().also { key = it } }
+
+    private suspend fun loaded(): JsAny = try {
+        loadKey().awaitJs()
     } catch (e: JsException) {
-        throw StorageCipherException("WebCrypto failed", e)
+        throw StorageCipherException("The storage key can't be loaded", e)
     }
-
-    private suspend fun key(): JsAny = mutex.withLock { key ?: loadKey().await<JsAny>().also { key = it } }
 }
 
 private fun hasWebCrypto(): Boolean =

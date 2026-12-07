@@ -10,38 +10,26 @@ import io.xbot.tdlib.api.UpdateSavedAnimations
 import io.xbot.tdlib.api.UpdateTrendingStickerSets
 import kotlinx.collections.immutable.toPersistentList
 
-internal object StickersReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val stickers = state.stickers
-        val reduced = when (update) {
-            is UpdateInstalledStickerSets -> stickers.copy(
-                installedStickerSetIds = stickers.installedStickerSetIds.putting(
-                    update.stickerType,
-                    update.stickerSetIds,
-                ),
-            )
-
-            is UpdateTrendingStickerSets -> stickers.copy(
-                trendingStickerSets = stickers.trendingStickerSets.putting(update.stickerType, update.stickerSets),
-            )
-
-            is UpdateRecentStickers -> if (update.isAttached) stickers else stickers.copy(
-                recentStickerIds = update.stickerIds,
-            )
-
-            is UpdateFavoriteStickers -> stickers.copy(favoriteStickerIds = update.stickerIds)
-
-            is UpdateSavedAnimations -> stickers.copy(savedAnimationIds = update.animationIds)
-
-            is UpdateDiceEmojis -> stickers.copy(diceEmojis = update.emojis.toPersistentList())
-
-            is UpdateAnimationSearchParameters -> stickers.copy(animationSearchParameters = update)
-
-            else -> return state
-        }
-        return state.copy(stickers = reduced)
+internal val StickersReducer = reducer(AccountState::stickers, { copy(stickers = it) }) {
+    on<UpdateInstalledStickerSets> { update ->
+        copy(
+            installedStickerSetIds = installedStickerSetIds.putting(update.stickerType, update.stickerSetIds),
+        )
     }
+
+    on<UpdateTrendingStickerSets> { update ->
+        copy(
+            trendingStickerSets = trendingStickerSets.putting(update.stickerType, update.stickerSets),
+        )
+    }
+
+    on<UpdateRecentStickers> { if (it.isAttached) this else copy(recentStickerIds = it.stickerIds) }
+
+    on<UpdateFavoriteStickers> { copy(favoriteStickerIds = it.stickerIds) }
+
+    on<UpdateSavedAnimations> { copy(savedAnimationIds = it.animationIds) }
+
+    on<UpdateDiceEmojis> { copy(diceEmojis = it.emojis.toPersistentList()) }
+
+    on<UpdateAnimationSearchParameters> { copy(animationSearchParameters = it) }
 }

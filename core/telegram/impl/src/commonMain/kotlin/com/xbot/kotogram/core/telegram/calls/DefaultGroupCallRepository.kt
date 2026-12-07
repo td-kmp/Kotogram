@@ -2,11 +2,15 @@ package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.GroupCallsState
+import com.xbot.kotogram.core.telegram.store.GroupCallsAction
+import com.xbot.kotogram.core.telegram.store.bufferedEvents
 import io.xbot.tdlib.api.AddPendingLiveStoryReaction
 import io.xbot.tdlib.api.BanGroupCallParticipants
 import io.xbot.tdlib.api.ChatMessageSenders
@@ -100,23 +104,20 @@ internal class DefaultGroupCallRepository(
     private val store: AccountStore,
     instance: TdlibInstance,
     private val client: TdClient,
-) : GroupCallRepository {
-    override val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>> = store.state
-        .map { it.groupCalls.messageLevels }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.groupCalls.messageLevels)
+) : GroupCallRepository,
+    ManagedOperation {
+    private val events = bufferedEvents<UpdateNewGroupCallPaidReaction, GroupCallPaidReaction> {
+        GroupCallPaidReaction(it.groupCallId, it.senderId, it.starCount)
+    }
 
-    override val groupCallPaidReactions: Flow<GroupCallPaidReaction> =
-        client.updates.filterIsInstance<UpdateNewGroupCallPaidReaction>()
-            .map { GroupCallPaidReaction(it.groupCallId, it.senderId, it.starCount) }
+    override val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>> =
+        store.stateView(instance.scope) { it.groupCalls.messageLevels }
 
-    override fun groupCall(groupCallId: Int): Flow<GroupCall?> = asked({ it.groupCalls.calls[groupCallId] }) {
+    override val groupCallPaidReactions: Flow<GroupCallPaidReaction> = events.events
+
+    override fun groupCall(groupCallId: Int): Flow<GroupCall?> = store.askedView({ it.groupCalls.calls[groupCallId] }) {
         client.request(GetGroupCall(groupCallId = groupCallId)).onRight { call ->
-            edit { calls ->
-                if (groupCallId in
-                    calls.calls
-                ) calls else calls.copy(calls = calls.calls.putting(groupCallId, call))
-            }
+            store.dispatch(GroupCallsAction.CallLoaded(groupCallId, call))
         }
     }
 
@@ -140,15 +141,11 @@ internal class DefaultGroupCallRepository(
         .map { it.groupCalls.messages[groupCallId].orEmpty() }
         .distinctUntilChanged { old, new -> old === new }
 
-    override fun liveStoryTopDonors(groupCallId: Int): Flow<LiveStoryDonors?> = asked({
+    override fun liveStoryTopDonors(groupCallId: Int): Flow<LiveStoryDonors?> = store.askedView({
         it.groupCalls.topDonors[groupCallId]
     }) {
         client.request(GetLiveStoryTopDonors(groupCallId = groupCallId)).onRight { donors ->
-            edit { calls ->
-                if (groupCallId in
-                    calls.topDonors
-                ) calls else calls.copy(topDonors = calls.topDonors.putting(groupCallId, donors))
-            }
+            store.dispatch(GroupCallsAction.TopDonorsLoaded(groupCallId, donors))
         }
     }
 
@@ -516,17 +513,7 @@ internal class DefaultGroupCallRepository(
     override suspend fun removePendingLiveStoryReactions(groupCallId: Int): Either<TelegramError, Unit> =
         client.request(RemovePendingLiveStoryReactions(groupCallId = groupCallId)).map { }
 
-    // Workaround: TDLib answers getGroupCall and getLiveStoryTopDonors without an update, so an answer fills the store.
-    private fun <T : Any> asked(
-        read: (AccountState) -> T?,
-        ask: suspend () -> Unit,
-    ): Flow<T?> = flow {
-        if (read(store.state.value) == null) ask()
-        emitAll(store.state.map(read).distinctUntilChanged { old, new -> old === new })
-    }
-
-    private fun edit(transform: (GroupCallsState) -> GroupCallsState) =
-        store.update { it.copy(groupCalls = transform(it.groupCalls)) }
+    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 
     private companion object {
         const val PAGE = 100

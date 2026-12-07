@@ -5,8 +5,10 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.NoticesAction
 import io.xbot.tdlib.api.AgeVerificationParameters
 import io.xbot.tdlib.api.GetApplicationConfig
 import io.xbot.tdlib.api.HideSuggestedAction
@@ -26,24 +28,20 @@ internal class DefaultNoticesRepository(
     private val instance: TdlibInstance,
     private val client: TdClient,
 ) : NoticesRepository {
-    override val suggestedActions: StateFlow<List<SuggestedAction>> = view { it.notices.suggestedActions }
+    override val suggestedActions: StateFlow<List<SuggestedAction>> =
+        store.stateView(instance.scope) { it.notices.suggestedActions }
 
-    override val freezeState: StateFlow<FreezeState> = view { it.notices.freezeState }
+    override val freezeState: StateFlow<FreezeState> = store.stateView(instance.scope) { it.notices.freezeState }
 
     override val ageVerificationParameters: StateFlow<AgeVerificationParameters?> =
-        view { it.notices.ageVerificationParameters }
+        store.stateView(instance.scope) { it.notices.ageVerificationParameters }
 
     override fun applicationConfig(): Flow<JsonValue?> = store.refreshedView({ it.notices.applicationConfig }) {
         client.request(GetApplicationConfig).onRight { config ->
-            store.update { it.copy(notices = it.notices.copy(applicationConfig = config)) }
+            store.dispatch(NoticesAction.ApplicationConfigLoaded(config))
         }
     }
 
     override suspend fun hideSuggestedAction(action: SuggestedAction): Either<TelegramError, Unit> =
         client.request(HideSuggestedAction(action = action)).map { }
-
-    private fun <T> view(read: (AccountState) -> T): StateFlow<T> = store.state
-        .map(read)
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value))
 }

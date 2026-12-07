@@ -11,6 +11,7 @@ import com.xbot.kotogram.core.telegram.extensions.forumTopicEntries
 import com.xbot.kotogram.core.telegram.extensions.hasSameRowsAs
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.ForumTopicsAction
 import com.xbot.kotogram.core.telegram.store.ForumTopicsOffset
 import io.xbot.tdlib.api.AddChatToList
 import io.xbot.tdlib.api.ChatList
@@ -36,11 +37,15 @@ internal class DefaultChatListRepository(
 ) : ChatListRepository {
     private val forumTopicPages = Mutex()
 
-    override fun chatList(list: ChatList): Flow<List<ChatListEntry>> = store.state
+    // Adapted from ChatListUI's chatListViewForLocation: the head of the list, as many chats as the screen asks for.
+    override fun chatList(
+        list: ChatList,
+        count: Int,
+    ): Flow<List<ChatListEntry>> = store.state
         .distinctUntilChanged { old, new ->
             old.chatLists.orders[list] === new.chatLists.orders[list] && old.hasSameRowsAs(new)
         }
-        .map { it.chatListEntries(list) }
+        .map { it.chatListEntries(list, count) }
 
     override suspend fun loadMore(list: ChatList): Either<TelegramError, Boolean> =
         client.request(LoadChats(chatList = list, limit = CHATS_PAGE)).map { true }.untilNotFound()
@@ -76,7 +81,7 @@ internal class DefaultChatListRepository(
             limit = if (offset == ForumTopicsOffset.First) FIRST_TOPICS_PAGE else TOPICS_PAGE,
         )
         client.request(request).map { page ->
-            store.applyForumTopics(chatId, offset, page)
+            store.dispatch(ForumTopicsAction.PageLoaded(chatId, offset, page))
             page.topics.isNotEmpty()
         }
     }

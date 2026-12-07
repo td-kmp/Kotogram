@@ -1,10 +1,12 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundType
 import io.xbot.tdlib.api.EmojiChatTheme
+import io.xbot.tdlib.api.GiftChatTheme
 import io.xbot.tdlib.api.GiftChatThemes
 import io.xbot.tdlib.api.HttpUrl
 import io.xbot.tdlib.api.InputBackground
@@ -20,9 +22,7 @@ interface ThemesRepository {
 
     fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?>
 
-    fun giftChatThemes(): Flow<GiftChatThemes?>
-
-    suspend fun loadMoreGiftChatThemes(): Either<TelegramError, Boolean>
+    fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes>
 
     suspend fun setChatTheme(
         chatId: Long,

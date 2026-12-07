@@ -32,9 +32,8 @@ internal class CoreFoundationWordTokenizer : WordTokenizer {
         try {
             while (CFStringTokenizerAdvanceToNextToken(tokenizer) != kCFStringTokenizerTokenNone) {
                 CFStringTokenizerGetCurrentTokenRange(tokenizer).useContents {
-                    if (location >= 0 &&
-                        length > 0
-                    ) found += string.substring(location.toInt(), (location + length).toInt())
+                    val isWord = location >= 0 && length > 0
+                    if (isWord) found += string.substring(location.toInt(), (location + length).toInt())
                 }
             }
         } finally {

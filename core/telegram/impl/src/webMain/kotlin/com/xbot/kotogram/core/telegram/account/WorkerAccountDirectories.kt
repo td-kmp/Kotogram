@@ -3,7 +3,7 @@
 package com.xbot.kotogram.core.telegram.account
 
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.await
+import com.xbot.kotogram.core.telegram.extensions.awaitJs
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.JsArray
@@ -36,7 +36,7 @@ internal class WorkerAccountDirectories(
     override suspend fun delete(id: AccountRecordId) {
         for (name in storageFiles().filter { it.startsWith("$storagePrefix${id.value}-") }) {
             try {
-                removeOpfsFile(name).await<JsAny?>()
+                removeOpfsFile(name).awaitJs()
             } catch (e: JsException) {
                 Logger.e(e) { "An account's storage wasn't deleted" }
             }
@@ -44,7 +44,7 @@ internal class WorkerAccountDirectories(
     }
 
     private suspend fun storageFiles(): List<String> = try {
-        val names = opfsFileNames().await<JsArray<JsString>>()
+        val names = opfsFileNames().awaitJs()
         (0 until names.length).mapNotNull { names[it]?.toString() }.filter { it.startsWith(storagePrefix) }
     } catch (e: JsException) {
         Logger.w(e) { "The OPFS can't be listed" }

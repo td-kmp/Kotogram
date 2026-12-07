@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.di
 
 import com.xbot.kotogram.core.telegram.account.AccountScope
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.payments.AffiliateProgramRepository
 import com.xbot.kotogram.core.telegram.payments.DefaultAffiliateProgramRepository
 import com.xbot.kotogram.core.telegram.payments.DefaultOnRampRepository
@@ -14,7 +15,6 @@ import com.xbot.kotogram.core.telegram.payments.DefaultStarsRepository
 import com.xbot.kotogram.core.telegram.payments.OnRampRepository
 import com.xbot.kotogram.core.telegram.payments.PaymentRepository
 import com.xbot.kotogram.core.telegram.payments.PremiumRepository
-import com.xbot.kotogram.core.telegram.payments.ReceivedGiftLists
 import com.xbot.kotogram.core.telegram.payments.StarGiftAuctionRepository
 import com.xbot.kotogram.core.telegram.payments.StarGiftCollectionRepository
 import com.xbot.kotogram.core.telegram.payments.StarGiftOfferRepository
@@ -26,9 +26,11 @@ import org.koin.dsl.module
 
 internal val paymentsModule = module {
     scope(AccountScope) {
-        scopedOf(::ReceivedGiftLists)
         scopedOf(::DefaultOnRampRepository) { bind<OnRampRepository>() }
-        scopedOf(::DefaultPremiumRepository) { bind<PremiumRepository>() }
+        scopedOf(::DefaultPremiumRepository) {
+            bind<PremiumRepository>()
+            bind<ManagedOperation>()
+        }
         scopedOf(::DefaultAffiliateProgramRepository) { bind<AffiliateProgramRepository>() }
         scopedOf(::DefaultStarsRepository) { bind<StarsRepository>() }
         scopedOf(::DefaultStarGiftRepository) { bind<StarGiftRepository>() }

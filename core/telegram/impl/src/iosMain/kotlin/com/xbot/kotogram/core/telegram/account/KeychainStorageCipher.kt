@@ -36,6 +36,7 @@ import platform.Security.SecKeyCreateDecryptedData
 import platform.Security.SecKeyCreateEncryptedData
 import platform.Security.SecKeyCreateRandomKey
 import platform.Security.SecKeyRef
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -67,6 +68,7 @@ internal class KeychainStorageCipher : StorageCipher {
             val sealed = SecKeyCreateEncryptedData(publicKey, ALGORITHM, input, error.ptr)
             CFRelease(input)
             publicKey?.let(::CFRelease)
+            error.value?.let(::CFRelease)
             bytes(sealed ?: throw StorageCipherException("A storage can't be encrypted"))
         }
     }
@@ -79,26 +81,39 @@ internal class KeychainStorageCipher : StorageCipher {
             val opened = SecKeyCreateDecryptedData(privateKey, ALGORITHM, input, error.ptr)
             CFRelease(input)
             CFRelease(privateKey)
-            bytes(opened ?: throw StorageCipherException("A storage can't be decrypted"))
+            error.value?.let(::CFRelease)
+            bytes(opened ?: throw StorageCipherException("A storage doesn't open with its key", isDataLost = true))
         }
     }
 
+    // Workaround: only a key the Keychain doesn't have is made; one it can't give now must not be replaced.
     private fun MemScope.privateKey(): SecKeyRef {
-        val query = dictionary(
-            kSecClass to kSecClassKey,
-            kSecAttrApplicationTag to tag(),
-            kSecAttrKeyType to kSecAttrKeyTypeECSECPrimeRandom,
-            kSecReturnRef to kCFBooleanTrue,
-        )
-        val found = alloc<CFTypeRefVar>()
-        val status = SecItemCopyMatching(query, found.ptr)
-        CFRelease(query)
-        if (status == errSecSuccess) found.value?.reinterpret<cnames.structs.__SecKey>()?.let { return it }
+        val tag = data(TAG.encodeToByteArray())
+        try {
+            val query = dictionary(
+                kSecClass to kSecClassKey,
+                kSecAttrApplicationTag to tag,
+                kSecAttrKeyType to kSecAttrKeyTypeECSECPrimeRandom,
+                kSecReturnRef to kCFBooleanTrue,
+            )
+            val found = alloc<CFTypeRefVar>()
+            val status = SecItemCopyMatching(query, found.ptr)
+            CFRelease(query)
+            if (status == errSecItemNotFound) return created(tag)
+            val key = found.value?.reinterpret<cnames.structs.__SecKey>()
+            return key.takeIf { status == errSecSuccess }
+                ?: throw StorageCipherException("The Keychain can't give the storage key: $status")
+        } finally {
+            CFRelease(tag)
+        }
+    }
+
+    private fun MemScope.created(tag: CFDataRef?): SecKeyRef {
         val size = alloc<IntVar>().apply { value = KEY_BITS }
         val bits = CFNumberCreate(null, kCFNumberIntType, size.ptr)
         val privateAttributes = dictionary(
             kSecAttrIsPermanent to kCFBooleanTrue,
-            kSecAttrApplicationTag to tag(),
+            kSecAttrApplicationTag to tag,
             kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         )
         val attributes = dictionary(
@@ -111,10 +126,9 @@ internal class KeychainStorageCipher : StorageCipher {
         CFRelease(attributes)
         CFRelease(privateAttributes)
         CFRelease(bits)
+        error.value?.let(::CFRelease)
         return created ?: throw StorageCipherException("The Keychain didn't make the storage key")
     }
-
-    private fun MemScope.tag(): CFDataRef? = data(TAG.encodeToByteArray())
 
     private fun MemScope.data(bytes: ByteArray): CFDataRef? =
         CFDataCreate(null, allocArrayOf(bytes).reinterpret(), bytes.size.convert())

@@ -5,12 +5,7 @@ import io.xbot.tdlib.api.TextCompositionStyle
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 
-internal class AiComposeState(
+internal data class AiComposeState(
     val textCompositionStyles: List<TextCompositionStyle> = [],
     val summaries: PersistentMap<MessageSummaryKey, FormattedText> = persistentMapOf(),
-) {
-    fun copy(
-        textCompositionStyles: List<TextCompositionStyle> = this.textCompositionStyles,
-        summaries: PersistentMap<MessageSummaryKey, FormattedText> = this.summaries,
-    ) = AiComposeState(textCompositionStyles, summaries)
-}
+) : StoreState()

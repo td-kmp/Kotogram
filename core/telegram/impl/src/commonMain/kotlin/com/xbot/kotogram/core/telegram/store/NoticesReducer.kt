@@ -6,26 +6,21 @@ import io.xbot.tdlib.api.UpdateAgeVerificationParameters
 import io.xbot.tdlib.api.UpdateFreezeState
 import io.xbot.tdlib.api.UpdateSuggestedActions
 
-internal object NoticesReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val notices = state.notices
-        val reduced = when (update) {
-            is UpdateSuggestedActions -> {
-                val kept = notices.suggestedActions - update.removedActions.toSet()
-                notices.copy(suggestedActions = kept + update.addedActions.filter { it !in kept })
-            }
+internal val NoticesReducer = reducer(AccountState::notices, { copy(notices = it) }) {
+    on<NoticesAction.PremiumStateLoaded> { copy(premiumState = it.premiumState) }
 
-            is UpdateFreezeState -> notices.copy(
-                freezeState = FreezeState(update.isFrozen, update.freezingDate, update.deletionDate, update.appealLink),
-            )
+    on<NoticesAction.ApplicationConfigLoaded> { copy(applicationConfig = it.config) }
 
-            is UpdateAgeVerificationParameters -> notices.copy(ageVerificationParameters = update.parameters)
-
-            else -> return state
-        }
-        return state.copy(notices = reduced)
+    on<UpdateSuggestedActions> { update ->
+        val kept = suggestedActions - update.removedActions.toSet()
+        copy(suggestedActions = kept + update.addedActions.filter { it !in kept })
     }
+
+    on<UpdateFreezeState> { update ->
+        copy(
+            freezeState = FreezeState(update.isFrozen, update.freezingDate, update.deletionDate, update.appealLink),
+        )
+    }
+
+    on<UpdateAgeVerificationParameters> { copy(ageVerificationParameters = it.parameters) }
 }

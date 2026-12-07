@@ -24,6 +24,7 @@ kotlin {
     dependencies {
         api(libs.tdlib.client)
         api(libs.arrow.core)
+        api(libs.paginator.core)
         api(libs.kotlinx.coroutines.core)
         api(libs.kotlinx.serialization.core)
         api(libs.koin.core)

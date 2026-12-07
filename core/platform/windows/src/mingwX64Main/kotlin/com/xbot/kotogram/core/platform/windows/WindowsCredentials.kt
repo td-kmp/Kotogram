@@ -18,13 +18,20 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.value
 import kotlinx.cinterop.wcstr
+import platform.windows.DWORD
+import platform.windows.ERROR_NOT_FOUND
+import platform.windows.GetLastError
 
 class WindowsCredentials(
     val target: String,
 ) {
     fun read(): String? = memScoped {
         val credential = alloc<PCREDENTIALWVar>()
-        if (CredReadW(target, CRED_TYPE_GENERIC.convert(), 0u, credential.ptr) == 0) return null
+        if (CredReadW(target, CRED_TYPE_GENERIC.convert(), 0u, credential.ptr) == 0) {
+            val error = GetLastError()
+            check(error == ERROR_NOT_FOUND.convert<DWORD>()) { "The Credential Manager can't be read: $error" }
+            return null
+        }
         val found = credential.value ?: return null
         val blob = found.pointed.CredentialBlob?.reinterpret<ByteVar>()?.readBytes(
             found.pointed.CredentialBlobSize.convert(),

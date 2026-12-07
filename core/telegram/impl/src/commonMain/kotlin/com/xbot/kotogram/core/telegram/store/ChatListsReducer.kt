@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.store
 
 import io.xbot.tdlib.api.ChatPosition
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatDraftMessage
 import io.xbot.tdlib.api.UpdateChatFolders
 import io.xbot.tdlib.api.UpdateChatLastMessage
@@ -10,58 +9,36 @@ import io.xbot.tdlib.api.UpdateNewChat
 import io.xbot.tdlib.api.UpdateUnreadChatCount
 import io.xbot.tdlib.api.UpdateUnreadMessageCount
 
-internal object ChatListsReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val lists = state.chatLists
-        return when (update) {
-            is UpdateNewChat -> state.placing(update.chat.id, old = [], new = update.chat.positions)
+internal val ChatListsReducer = reducer(AccountState::chatLists, { copy(chatLists = it) }) {
+    on<UpdateNewChat> { placing(it.chat.id, it.chat.positions) }
 
-            is UpdateChatPosition -> state.placing(update.chatId, update.position)
+    on<UpdateChatPosition> { placing(it.chatId, it.position) }
 
-            is UpdateChatLastMessage -> state.placing(update.chatId, state.positionsOf(update.chatId), update.positions)
+    on<UpdateChatLastMessage> { placing(it.chatId, it.positions) }
 
-            is UpdateChatDraftMessage -> state.placing(
-                update.chatId,
-                state.positionsOf(update.chatId),
-                update.positions,
-            )
+    on<UpdateChatDraftMessage> { placing(it.chatId, it.positions) }
 
-            is UpdateChatFolders -> state.copy(chatLists = lists.copy(folders = update))
+    on<UpdateChatFolders> { copy(folders = it) }
 
-            is UpdateUnreadChatCount -> state.copy(
-                chatLists = lists.copy(unreadChatCounts = lists.unreadChatCounts.putting(update.chatList, update)),
-            )
+    on<UpdateUnreadChatCount> { copy(unreadChatCounts = unreadChatCounts.putting(it.chatList, it)) }
 
-            is UpdateUnreadMessageCount -> state.copy(
-                chatLists = lists.copy(
-                    unreadMessageCounts = lists.unreadMessageCounts.putting(update.chatList, update),
-                ),
-            )
+    on<UpdateUnreadMessageCount> { copy(unreadMessageCounts = unreadMessageCounts.putting(it.chatList, it)) }
+}
 
-            else -> state
-        }
-    }
+// Adapted from TDLib's updateChatLastMessage: positions it doesn't list any more are lists the chat left.
+private fun ChatListsState.placing(
+    chatId: Long,
+    positions: List<ChatPosition>,
+): ChatListsState {
+    val left = orders.filter { entry -> chatId in entry.value && positions.none { it.list == entry.key } }
+        .map { ChatPosition(list = it.key, order = 0L) }
+    return (left + positions).fold(this) { lists, position -> lists.placing(chatId, position) }
+}
 
-    private fun AccountState.positionsOf(chatId: Long): List<ChatPosition> = peers.chats[chatId]?.positions.orEmpty()
-
-    private fun AccountState.placing(
-        chatId: Long,
-        old: List<ChatPosition>,
-        new: List<ChatPosition>,
-    ): AccountState {
-        val left = old.filter { position -> new.none { it.list == position.list } }.map { it.copy(order = 0L) }
-        return (left + new).fold(this) { state, position -> state.placing(chatId, position) }
-    }
-
-    private fun AccountState.placing(
-        chatId: Long,
-        position: ChatPosition,
-    ): AccountState {
-        val orders = chatLists.orders
-        val order = (orders[position.list] ?: ChatListOrder()).placing(chatId, position.order)
-        return copy(chatLists = chatLists.copy(orders = orders.putting(position.list, order)))
-    }
+private fun ChatListsState.placing(
+    chatId: Long,
+    position: ChatPosition,
+): ChatListsState {
+    val order = (orders[position.list] ?: ChatListOrder()).placing(chatId, position.order)
+    return copy(orders = orders.putting(position.list, order))
 }

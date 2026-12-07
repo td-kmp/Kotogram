@@ -2,13 +2,16 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import arrow.core.recover
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PageLoader
+import com.xbot.kotogram.core.telegram.store.bufferedEvents
 import io.xbot.tdlib.api.AllowBotToSendMessages
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CanBotSendMessages
@@ -59,25 +62,25 @@ internal class DefaultWebAppRepository(
     private val store: AccountStore,
     private val instance: TdlibInstance,
     private val client: TdClient,
-) : WebAppRepository {
-    private val grossing = PageLoader(
-        store = store,
-        pages = { it.webApps.grossingWebAppBots },
-        withPages = { state, pages -> state.copy(webApps = state.webApps.copy(grossingWebAppBots = pages)) },
+) : WebAppRepository,
+    ManagedOperation {
+    private val events = bufferedEvents<UpdateWebAppMessageSent, Long> { it.webAppLaunchId }
+
+    override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =
+        store.stateView(instance.scope) { it.webApps.attachmentMenuBots }
+
+    override val trustedMiniAppBotIds: StateFlow<List<Long>> =
+        store.stateView(instance.scope) { it.webApps.trustedMiniAppBotIds }
+
+    override val webAppMessagesSent: Flow<Long> = events.events
+
+    override fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(GetGrossingWebAppBots(offset = it, limit = PAGE)) },
+        items = FoundUsers::userIds,
         nextOffset = FoundUsers::nextOffset,
-        appending = FoundUsers::appending,
-    ) { _, offset -> client.request(GetGrossingWebAppBots(offset = offset, limit = PAGE)) }
-
-    override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> = view { it.webApps.attachmentMenuBots }
-
-    override val trustedMiniAppBotIds: StateFlow<List<Long>> = view { it.webApps.trustedMiniAppBotIds }
-
-    override val webAppMessagesSent: Flow<Long> =
-        client.updates.filterIsInstance<UpdateWebAppMessageSent>().map { it.webAppLaunchId }
-
-    override fun grossingWebAppBots(): Flow<FoundUsers?> = grossing.view(Unit)
-
-    override suspend fun loadMoreGrossingWebAppBots(): Either<TelegramError, Boolean> = grossing.loadMore(Unit)
+        identity = { it },
+    )
 
     override suspend fun getWebAppUrl(
         botUserId: Long,
@@ -210,10 +213,7 @@ internal class DefaultWebAppRepository(
         ToggleBotIsAddedToAttachmentMenu(botUserId = botUserId, isAdded = isAdded, allowWriteAccess = allowWriteAccess),
     ).map { }
 
-    private fun <T> view(read: (AccountState) -> T): StateFlow<T> = store.state
-        .map(read)
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value))
+    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 
     private companion object {
         const val PAGE = 50

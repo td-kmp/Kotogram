@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.GetTonConnectSessions
 import io.xbot.tdlib.api.GetTonWalletTransactions
@@ -43,13 +44,13 @@ class DefaultWalletRepositoryTest {
             state.first { it?.address == "EQ" }
         }
         assertTrue(LoadTonWalletState in tdLib.requestsOf(client))
-        watching(wallet.tonWalletTransactions(direction = null)) { transactions ->
-            transactions.first { it?.transactions?.size == 1 }
-            tdLib.results[first] = TonWalletTransactions(transactions = [transaction("b"), transaction("a")])
-            wallet.sendTonWalletTransaction(byteArrayOf(1), byteArrayOf())
+        val transactions = wallet.tonWalletTransactionsContext(direction = null)
+        transactions.state.first { it.items.size == 1 }
+        tdLib.results[first] = TonWalletTransactions(transactions = [transaction("b"), transaction("a")])
+        wallet.sendTonWalletTransaction(byteArrayOf(1), byteArrayOf())
 
-            transactions.first { list -> list?.transactions?.map { it.id } == listOf("b", "a") }
-        }
+        transactions.state.first { state -> state.items.map { it.id } == ["b", "a"] }
+        transactions.close()
     }
 
     @Test

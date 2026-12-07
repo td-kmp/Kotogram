@@ -10,55 +10,48 @@ import io.xbot.tdlib.api.UpdateUser
 import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.api.UpdateUserStatus
 
-internal object PeersReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val peers = state.peers
-        return when (update) {
-            is UpdateUser -> state.copy(peers = peers.copy(users = peers.users.putting(update.user.id, update.user)))
+internal val PeersReducer = reducer(AccountState::peers, { copy(peers = it) }) {
+    on<UpdateUser> { copy(users = users.putting(it.user.id, it.user)) }
 
-            is UpdateUserStatus -> {
-                val user = peers.users[update.userId] ?: return state
-                state.copy(peers = peers.copy(users = peers.users.putting(user.id, user.copy(status = update.status))))
-            }
+    on<UpdateUserStatus> { update ->
+        users[update.userId]?.let { user ->
+            copy(users = users.putting(user.id, user.copy(status = update.status)))
+        } ?: this
+    }
 
-            is UpdateBasicGroup -> state.copy(
-                peers = peers.copy(basicGroups = peers.basicGroups.putting(update.basicGroup.id, update.basicGroup)),
-            )
+    on<UpdateBasicGroup> { update ->
+        copy(
+            basicGroups = basicGroups.putting(update.basicGroup.id, update.basicGroup),
+        )
+    }
 
-            is UpdateSupergroup -> state.copy(
-                peers = peers.copy(supergroups = peers.supergroups.putting(update.supergroup.id, update.supergroup)),
-            )
+    on<UpdateSupergroup> { update ->
+        copy(
+            supergroups = supergroups.putting(update.supergroup.id, update.supergroup),
+        )
+    }
 
-            is UpdateSecretChat -> state.copy(
-                peers = peers.copy(secretChats = peers.secretChats.putting(update.secretChat.id, update.secretChat)),
-            )
+    on<UpdateSecretChat> { update ->
+        copy(
+            secretChats = secretChats.putting(update.secretChat.id, update.secretChat),
+        )
+    }
 
-            is UpdateUserFullInfo -> state.copy(
-                peers = peers.copy(userFullInfos = peers.userFullInfos.putting(update.userId, update.userFullInfo)),
-            )
+    on<UpdateUserFullInfo> { update ->
+        copy(
+            userFullInfos = userFullInfos.putting(update.userId, update.userFullInfo),
+        )
+    }
 
-            is UpdateBasicGroupFullInfo -> state.copy(
-                peers = peers.copy(
-                    basicGroupFullInfos = peers.basicGroupFullInfos.putting(
-                        update.basicGroupId,
-                        update.basicGroupFullInfo,
-                    ),
-                ),
-            )
+    on<UpdateBasicGroupFullInfo> { update ->
+        copy(
+            basicGroupFullInfos = basicGroupFullInfos.putting(update.basicGroupId, update.basicGroupFullInfo),
+        )
+    }
 
-            is UpdateSupergroupFullInfo -> state.copy(
-                peers = peers.copy(
-                    supergroupFullInfos = peers.supergroupFullInfos.putting(
-                        update.supergroupId,
-                        update.supergroupFullInfo,
-                    ),
-                ),
-            )
-
-            else -> state
-        }
+    on<UpdateSupergroupFullInfo> { update ->
+        copy(
+            supergroupFullInfos = supergroupFullInfos.putting(update.supergroupId, update.supergroupFullInfo),
+        )
     }
 }

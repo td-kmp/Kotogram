@@ -3,17 +3,24 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import arrow.core.recover
 import arrow.core.right
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Invalidate
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.paging.ListChange
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ListPage
-import com.xbot.kotogram.core.telegram.store.PagedListLoader
-import com.xbot.kotogram.core.telegram.store.StoryAlbumKey
-import com.xbot.kotogram.core.telegram.store.StoryListsReducer
-import com.xbot.kotogram.core.telegram.store.StoryListsState
+import com.xbot.kotogram.core.telegram.store.ActiveStoriesLoaded
+import com.xbot.kotogram.core.telegram.store.StoryListsAction
 import io.xbot.tdlib.api.AddStoryAlbumStories
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.CreateStoryAlbum
@@ -35,13 +42,16 @@ import io.xbot.tdlib.api.SearchPublicStoriesByVenue
 import io.xbot.tdlib.api.SetChatActiveStoriesList
 import io.xbot.tdlib.api.SetChatPinnedStories
 import io.xbot.tdlib.api.SetStoryAlbumName
+import io.xbot.tdlib.api.Stories
 import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryAlbum
 import io.xbot.tdlib.api.StoryList
+import io.xbot.tdlib.api.UpdateStory
+import io.xbot.tdlib.api.UpdateStoryDeleted
+import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -54,57 +64,14 @@ import kotlinx.coroutines.sync.withLock
 @Suppress("TooManyFunctions")
 internal class DefaultStoryListRepository(
     private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
 ) : StoryListRepository {
     private val activeLoading = Mutex()
 
-    private val chatPage = PagedListLoader(
-        store = store,
-        lists = { it.storyLists.chatPageStories },
-        withLists = { state, lists -> state.copy(storyLists = state.storyLists.copy(chatPageStories = lists)) },
-        id = Story::id,
-    ) { chatId, loaded ->
-        val pinned = store.state.value.storyLists.pinnedStoryIds[chatId].orEmpty()
-        val fromStoryId = if (loaded.isEmpty()) 0 else (loaded.lastOrNull { it.id !in pinned } ?: loaded.last()).id
-        client.request(GetChatPostedToChatPageStories(chatId = chatId, fromStoryId = fromStoryId, limit = PAGE))
-            .map { page ->
-                if (loaded.isEmpty()) {
-                    edit { it.copy(pinnedStoryIds = it.pinnedStoryIds.putting(chatId, page.pinnedStoryIds)) }
-                }
-                ListPage(page.stories, page.totalCount)
-            }
-    }
-
-    private val archive = PagedListLoader(
-        store = store,
-        lists = { it.storyLists.archivedStories },
-        withLists = { state, lists -> state.copy(storyLists = state.storyLists.copy(archivedStories = lists)) },
-        id = Story::id,
-    ) { chatId, loaded ->
-        val fromStoryId = loaded.lastOrNull()?.id ?: 0
-        client.request(GetChatArchivedStories(chatId = chatId, fromStoryId = fromStoryId, limit = PAGE))
-            .map { ListPage(it.stories, it.totalCount) }
-    }
-
-    private val album = PagedListLoader(
-        store = store,
-        lists = { it.storyLists.albumStories },
-        withLists = { state, lists -> state.copy(storyLists = state.storyLists.copy(albumStories = lists)) },
-        id = Story::id,
-    ) { key, loaded ->
-        val request = GetStoryAlbumStories(
-            chatId = key.chatId,
-            storyAlbumId = key.storyAlbumId,
-            offset = loaded.size,
-            limit = PAGE,
-        )
-        client.request(request).map { ListPage(it.stories, it.totalCount) }
-    }
-
     override fun activeStories(storyList: StoryList): Flow<PagedList<ChatActiveStories>> = channelFlow {
-        if (storyList !in
-            store.state.value.storyLists.activeListCanLoadMore
-        ) launch { loadMoreActiveStories(storyList) }
+        val isLoadedOnce = storyList in store.state.value.storyLists.activeListCanLoadMore
+        if (!isLoadedOnce) launch { loadMoreActiveStories(storyList) }
         store.state
             .distinctUntilChanged { old, new ->
                 old.activeStories === new.activeStories && old.storyLists === new.storyLists
@@ -120,7 +87,7 @@ internal class DefaultStoryListRepository(
             client.request(LoadActiveStories(storyList = storyList)).map { true }
                 .recover { error -> if (error is TelegramError.NotFound) false else raise(error) }
                 .onRight { canLoadMore ->
-                    edit { it.copy(activeListCanLoadMore = it.activeListCanLoadMore.putting(storyList, canLoadMore)) }
+                    store.dispatch(StoryListsAction.ActiveListLoaded(storyList, canLoadMore))
                 }
         }
 
@@ -130,60 +97,99 @@ internal class DefaultStoryListRepository(
     ): Either<TelegramError, Unit> =
         client.request(SetChatActiveStoriesList(chatId = chatId, storyList = storyList)).map { }
 
-    override fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?> = flow {
-        if (chatId !in store.state.value.activeStories) {
-            // Workaround: TDLib may answer without an update; an empty answer stays out, as the store drops it.
-            client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
-                if (stories.stories.isNotEmpty()) {
-                    store.update { state ->
-                        if (chatId in state.activeStories) {
-                            state
-                        } else {
-                            state.copy(activeStories = state.activeStories.putting(chatId, stories))
-                        }
-                    }
-                }
+    // Workaround: TDLib may answer without an update; an empty answer stays out, as the store drops it.
+    override fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?> = store.askedView({
+        it.activeStories[chatId]
+    }) {
+        client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
+            if (stories.stories.isNotEmpty()) {
+                store.dispatch(ActiveStoriesLoaded(stories))
             }
         }
-        emitAll(store.state.map { it.activeStories[chatId] }.distinctUntilChanged { old, new -> old === new })
     }
 
-    override fun chatPostedToChatPageStories(chatId: Long): Flow<ChatPageStories> = combine(
-        chatPage.view(chatId),
-        store.state.map { it.storyLists.pinnedStoryIds[chatId].orEmpty() }.distinctUntilChanged(),
-    ) { stories, pinned -> ChatPageStories(stories, pinned) }
-
-    override suspend fun loadMoreChatPostedToChatPageStories(chatId: Long): Either<TelegramError, Boolean> =
-        chatPage.loadMore(chatId)
+    override fun chatPostedToChatPageStoriesContext(chatId: Long): PagedContext<Story, Stories> = store.listContext(
+        scope = instance.scope,
+        load = { loaded ->
+            val pinned = loaded.firstPage?.pinnedStoryIds.orEmpty()
+            val from = (loaded.items.lastOrNull { it.id !in pinned } ?: loaded.last)?.id ?: 0
+            client.request(GetChatPostedToChatPageStories(chatId = chatId, fromStoryId = from, limit = PAGE))
+        },
+        items = Stories::stories,
+        identity = Story::id,
+        totalCount = Stories::totalCount,
+    ) {
+        on<UpdateStory> { placing(chatId, it.story, Story::isPostedToChatPage) }
+        on<UpdateStoryPostSucceeded> { placing(chatId, it.story, Story::isPostedToChatPage) }
+        on<UpdateStoryDeleted> {
+            if (it.storyPosterChatId == chatId &&
+                it.storyId in this
+            ) Removed(it.storyId) else null
+        }
+        on<StoryListsAction.Pinned> { if (it.chatId == chatId) arranging(items.ordered(it.storyIds)) else null }
+        onFirstPage<StoryListsAction.Pinned> { if (it.chatId == chatId) copy(pinnedStoryIds = it.storyIds) else this }
+        onFirstPage<UpdateStoryDeleted> { if (it.storyPosterChatId == chatId) unpinning(it.storyId) else this }
+        onFirstPage<UpdateStory> { update ->
+            val story = update.story
+            if (story.posterChatId == chatId && !story.isPostedToChatPage) unpinning(story.id) else this
+        }
+    }
 
     override suspend fun setChatPinnedStories(
         chatId: Long,
         storyIds: List<Int>,
     ): Either<TelegramError, Unit> = client.request(SetChatPinnedStories(chatId = chatId, storyIds = storyIds)).map {
-        store.update { StoryListsReducer.withPinnedStories(it, chatId, storyIds) }
+        store.dispatch(StoryListsAction.Pinned(chatId, storyIds))
     }
 
-    override fun chatArchivedStories(chatId: Long): Flow<PagedList<Story>> = archive.view(chatId)
-
-    override suspend fun loadMoreChatArchivedStories(chatId: Long): Either<TelegramError, Boolean> =
-        archive.loadMore(chatId)
+    override fun chatArchivedStoriesContext(chatId: Long): PagedContext<Story, Stories> = store.listContext(
+        scope = instance.scope,
+        load = {
+            client.request(GetChatArchivedStories(chatId = chatId, fromStoryId = it.last?.id ?: 0, limit = PAGE))
+        },
+        items = Stories::stories,
+        identity = Story::id,
+        totalCount = Stories::totalCount,
+    ) {
+        on<UpdateStory> { placing(chatId, it.story) { true } }
+        on<UpdateStoryPostSucceeded> { placing(chatId, it.story) { true } }
+        on<UpdateStoryDeleted> {
+            if (it.storyPosterChatId == chatId &&
+                it.storyId in this
+            ) Removed(it.storyId) else null
+        }
+    }
 
     override fun chatStoryAlbums(chatId: Long): Flow<List<StoryAlbum>?> =
         store.refreshedView({ it.storyLists.albums[chatId] }) {
             client.request(GetChatStoryAlbums(chatId = chatId)).onRight { found ->
-                edit { it.copy(albums = it.albums.putting(chatId, found.albums)) }
+                store.dispatch(StoryListsAction.AlbumsLoaded(chatId, found.albums))
             }
         }
 
-    override fun storyAlbumStories(
+    override fun storyAlbumStoriesContext(
         chatId: Long,
         storyAlbumId: Int,
-    ): Flow<PagedList<Story>> = album.view(StoryAlbumKey(chatId, storyAlbumId))
-
-    override suspend fun loadMoreStoryAlbumStories(
-        chatId: Long,
-        storyAlbumId: Int,
-    ): Either<TelegramError, Boolean> = album.loadMore(StoryAlbumKey(chatId, storyAlbumId))
+    ): PagedContext<Story, Stories> = store.listContext(
+        scope = instance.scope,
+        load = { client.request(GetStoryAlbumStories(chatId, storyAlbumId, offset = it.count, limit = PAGE)) },
+        items = Stories::stories,
+        identity = Story::id,
+        totalCount = Stories::totalCount,
+    ) {
+        on<UpdateStory> { inAlbum(chatId, storyAlbumId, it.story) }
+        on<UpdateStoryPostSucceeded> { inAlbum(chatId, storyAlbumId, it.story) }
+        on<UpdateStoryDeleted> {
+            if (it.storyPosterChatId == chatId &&
+                it.storyId in this
+            ) Removed(it.storyId) else null
+        }
+        on<StoryListsAction.AlbumChanged> {
+            if (it.chatId == chatId &&
+                it.album.id == storyAlbumId
+            ) Invalidate else null
+        }
+    }
 
     override suspend fun createStoryAlbum(
         storyPosterChatId: Long,
@@ -191,16 +197,14 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         CreateStoryAlbum(storyPosterChatId = storyPosterChatId, name = name, storyIds = storyIds),
-    ).onRight { created -> editAlbums(storyPosterChatId) { it + created } }
+    ).onRight { store.dispatch(StoryListsAction.AlbumCreated(storyPosterChatId, it)) }
 
     override suspend fun reorderStoryAlbums(
         chatId: Long,
         storyAlbumIds: List<Int>,
     ): Either<TelegramError, Unit> =
         client.request(ReorderStoryAlbums(chatId = chatId, storyAlbumIds = storyAlbumIds)).map {
-            editAlbums(chatId) { albums ->
-                albums.sortedBy { album -> storyAlbumIds.indexOf(album.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
-            }
+            store.dispatch(StoryListsAction.AlbumsReordered(chatId, storyAlbumIds))
         }
 
     override suspend fun deleteStoryAlbum(
@@ -208,7 +212,7 @@ internal class DefaultStoryListRepository(
         storyAlbumId: Int,
     ): Either<TelegramError, Unit> =
         client.request(DeleteStoryAlbum(chatId = chatId, storyAlbumId = storyAlbumId)).map {
-            editAlbums(chatId) { albums -> albums.filter { it.id != storyAlbumId } }
+            store.dispatch(StoryListsAction.AlbumDeleted(chatId, storyAlbumId))
         }
 
     override suspend fun setStoryAlbumName(
@@ -217,7 +221,7 @@ internal class DefaultStoryListRepository(
         name: String,
     ): Either<TelegramError, StoryAlbum> = client.request(
         SetStoryAlbumName(chatId = chatId, storyAlbumId = storyAlbumId, name = name),
-    ).onRight { changed -> replaceAlbum(chatId, changed) }
+    ).onRight { store.dispatch(StoryListsAction.AlbumRenamed(chatId, it)) }
 
     override suspend fun addStoryAlbumStories(
         chatId: Long,
@@ -225,10 +229,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         AddStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { changed ->
-        replaceAlbum(chatId, changed)
-        album.refresh { it == StoryAlbumKey(chatId, storyAlbumId) }
-    }
+    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
 
     override suspend fun removeStoryAlbumStories(
         chatId: Long,
@@ -236,7 +237,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         RemoveStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { changed -> replaceAlbum(chatId, changed) }
+    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
 
     override suspend fun reorderStoryAlbumStories(
         chatId: Long,
@@ -244,18 +245,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         ReorderStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { changed ->
-        replaceAlbum(chatId, changed)
-        // Adapted from TDLib's reorderStoryAlbumStories: the given stories go first, the rest keep their order.
-        album.edit { key, list ->
-            if (key != StoryAlbumKey(chatId, storyAlbumId)) {
-                list
-            } else {
-                val moved = storyIds.mapNotNull { id -> list.items.firstOrNull { it.id == id } }
-                list.copy(items = moved + list.items.filter { it.id !in storyIds })
-            }
-        }
-    }
+    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
 
     override suspend fun searchPublicStoriesByTag(
         storyPosterChatId: Long,
@@ -286,8 +276,9 @@ internal class DefaultStoryListRepository(
         state: AccountState,
         storyList: StoryList,
     ): PagedList<ChatActiveStories> {
+        // Copied from TDLib's chatActiveStories.order: 0 keeps the chat out of the story list.
         val items = state.activeStories.values
-            .filter { it.list == storyList }
+            .filter { it.list == storyList && it.order != 0L }
             .sortedWith(compareByDescending<ChatActiveStories> { it.order }.thenByDescending { it.chatId })
         val canLoadMore = state.storyLists.activeListCanLoadMore[storyList]
         return PagedList(
@@ -298,21 +289,40 @@ internal class DefaultStoryListRepository(
         )
     }
 
-    private fun replaceAlbum(
+    // Adapted from TelegramCore's PeerStoryListContext: a story joins or leaves by where it's posted, in the list's order.
+    private fun ListChange<Story, Stories, Int>.placing(
         chatId: Long,
-        changed: StoryAlbum,
-    ) = editAlbums(chatId) { albums -> albums.map { if (it.id == changed.id) changed else it } }
-
-    private fun editAlbums(
-        chatId: Long,
-        transform: (List<StoryAlbum>) -> List<StoryAlbum>,
-    ) = edit { lists ->
-        val albums = lists.albums[chatId]
-        if (albums == null) lists else lists.copy(albums = lists.albums.putting(chatId, transform(albums)))
+        story: Story,
+        belongs: (Story) -> Boolean,
+    ): CursorReactiveEvent<Story, Int>? = when {
+        story.posterChatId != chatId || story.isBeingPosted -> null
+        !belongs(story) -> if (story.id in this) Removed(story.id) else null
+        else -> arranging((items.filter { it.id != story.id } + story).ordered(firstPage?.pinnedStoryIds.orEmpty()))
     }
 
-    private fun edit(transform: (StoryListsState) -> StoryListsState) =
-        store.update { it.copy(storyLists = transform(it.storyLists)) }
+    // Adapted from TelegramCore's PeerStoryListContext: an album asks its stories again when one joins or leaves it.
+    private fun ListChange<Story, Stories, Int>.inAlbum(
+        chatId: Long,
+        storyAlbumId: Int,
+        story: Story,
+    ): CursorReactiveEvent<Story, Int>? {
+        val belongs = storyAlbumId in story.albumIds
+        return when {
+            story.posterChatId != chatId || story.isBeingPosted -> null
+            story.id in this -> if (belongs) Updated(story) else Invalidate
+            belongs -> Invalidate
+            else -> null
+        }
+    }
+
+    // Adapted from TelegramCore's PeerStoryListContext: the pinned stories first, in their order, then the newest.
+    private fun List<Story>.ordered(pinnedStoryIds: List<Int>): List<Story> = sortedWith(
+        compareBy<Story> { story -> pinnedStoryIds.indexOf(story.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+            .thenByDescending { it.date },
+    )
+
+    private fun Stories.unpinning(storyId: Int): Stories =
+        if (storyId in pinnedStoryIds) copy(pinnedStoryIds = pinnedStoryIds - storyId) else this
 
     private companion object {
         const val PAGE = 50

@@ -1,11 +1,14 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.InputTonWalletCardSticker
 import io.xbot.tdlib.api.TonCenterApiRequestType
 import io.xbot.tdlib.api.TonCenterStreamingApiUrl
+import io.xbot.tdlib.api.TonNft
 import io.xbot.tdlib.api.TonNfts
+import io.xbot.tdlib.api.TonTransaction
 import io.xbot.tdlib.api.TonTransactions
 import io.xbot.tdlib.api.TonWalletCard
 import io.xbot.tdlib.api.TonWalletGaslessTransfersInfo
@@ -29,17 +32,13 @@ interface WalletRepository {
 
     fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?>
 
-    fun tonWalletTransactions(direction: TransactionDirection?): Flow<TonWalletTransactions?>
+    fun tonWalletTransactionsContext(
+        direction: TransactionDirection?,
+    ): PagedContext<TonWalletTransaction, TonWalletTransactions>
 
-    suspend fun loadMoreTonWalletTransactions(direction: TransactionDirection?): Either<TelegramError, Boolean>
+    fun tonTransactionsContext(direction: TransactionDirection?): PagedContext<TonTransaction, TonTransactions>
 
-    fun tonTransactions(direction: TransactionDirection?): Flow<TonTransactions?>
-
-    suspend fun loadMoreTonTransactions(direction: TransactionDirection?): Either<TelegramError, Boolean>
-
-    fun tonWalletNfts(): Flow<TonNfts?>
-
-    suspend fun loadMoreTonWalletNfts(): Either<TelegramError, Boolean>
+    fun tonWalletNftsContext(): PagedContext<TonNft, TonNfts>
 
     @Suppress("LongParameterList")
     suspend fun sendTonWalletTransfer(

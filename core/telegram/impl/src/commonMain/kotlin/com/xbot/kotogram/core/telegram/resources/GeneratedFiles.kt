@@ -4,13 +4,18 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FinishFileGeneration
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateFileGenerationStart
+import io.xbot.tdlib.api.UpdateFileGenerationStop
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -18,8 +23,11 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 // Adapted from Telegram X's TdlibFileGenerationManager: a picked file TDLib can't open is copied where TDLib asks.
-internal class GeneratedFiles : ManagedOperation {
+internal class GeneratedFiles(
+    private val store: AccountStore,
+) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, suspend (String) -> Unit>())
+    private val running = MutableStateFlow(persistentMapOf<Long, Job>())
 
     @OptIn(ExperimentalUuidApi::class)
     fun add(
@@ -34,8 +42,20 @@ internal class GeneratedFiles : ManagedOperation {
 
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            instance.client.updatesOf<UpdateFileGenerationStart>().collect { update ->
-                if (update.conversion.startsWith(CONVERSION_PREFIX)) launch { generate(instance, update) }
+            store.actionsOf<Update>().collect { update ->
+                when (update) {
+                    is UpdateFileGenerationStart -> if (update.conversion.startsWith(CONVERSION_PREFIX)) {
+                        val job = launch(start = CoroutineStart.LAZY) { generate(instance, update) }
+                        running.update { it.putting(update.generationId, job) }
+                        job.invokeOnCompletion { running.update { all -> all.removing(update.generationId) } }
+                        job.start()
+                    }
+
+                    // Adapted from Telegram X's Tdlib.updateFileGenerationStop: what TDLib no longer needs is cancelled.
+                    is UpdateFileGenerationStop -> running.value[update.generationId]?.cancel()
+
+                    else -> Unit
+                }
             }
         }
     }

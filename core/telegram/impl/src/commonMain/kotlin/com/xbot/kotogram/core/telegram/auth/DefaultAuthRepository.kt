@@ -80,10 +80,10 @@ internal class DefaultAuthRepository(
     override suspend fun requestPasswordRecovery() = client.request(RequestPasswordRecovery)
         .mapLeft(TelegramError::toRequestTwoStepVerificationPasswordRecoveryCodeError)
 
-    override suspend fun checkPasswordRecoveryCode(recoveryCode: String) = client.request(
-        CheckPasswordRecoveryCode(recoveryCode = recoveryCode),
-    ).mapLeft(TelegramError::toPasswordRecoveryError).map {
-    }
+    override suspend fun checkPasswordRecoveryCode(recoveryCode: String) =
+        client.request(CheckPasswordRecoveryCode(recoveryCode = recoveryCode))
+            .mapLeft(TelegramError::toPasswordRecoveryError)
+            .map { }
 
     override suspend fun recoverPassword(
         recoveryCode: String,
@@ -95,8 +95,8 @@ internal class DefaultAuthRepository(
     override suspend fun resetPassword() =
         client.request(ResetPassword).mapLeft(TelegramError::toRequestTwoStepPasswordResetError)
 
-    override suspend fun cancelPasswordReset(): Either<TelegramError, Unit> = client.request(CancelPasswordReset).map {
-    }
+    override suspend fun cancelPasswordReset(): Either<TelegramError, Unit> =
+        client.request(CancelPasswordReset).map { }
 
     override suspend fun createTemporaryPassword(
         password: String,

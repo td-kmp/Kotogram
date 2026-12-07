@@ -98,6 +98,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.reflect.KClass
@@ -107,6 +108,11 @@ internal class FakeTdLib : TdLib {
     val sessions = ConcurrentHashMap<String, Session>()
 
     val unfinishedLogOuts: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    val openFailures = ConcurrentHashMap<String, ConcurrentLinkedQueue<Error>>()
+
+    val heldDirectories: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val heldClients = ConcurrentHashMap<String, Int>()
 
     private val requests = mutableListOf<Pair<Int, TdFunction<*>>>()
 
@@ -132,6 +138,8 @@ internal class FakeTdLib : TdLib {
 
     @Volatile
     var historyPageLimit = 100
+
+    val takenOverPartDownloads = AtomicInteger()
 
     val files = ConcurrentHashMap<Int, File>()
     val fileBytes = ConcurrentHashMap<Int, ByteArray>()
@@ -161,6 +169,11 @@ internal class FakeTdLib : TdLib {
 
     fun endRemotely(clientId: Int) = logOut(clientId)
 
+    fun release(databaseDirectory: String) {
+        heldDirectories -= databaseDirectory
+        heldClients.remove(databaseDirectory)?.let { open(it, databaseDirectory) }
+    }
+
     fun setConnectionState(
         clientId: Int,
         state: ConnectionState,
@@ -180,6 +193,8 @@ internal class FakeTdLib : TdLib {
     fun requestsOf(clientId: Int): List<TdFunction<*>> =
         synchronized(requests) { requests.filter { it.first == clientId }.map { it.second } }
 
+    fun allRequests(): List<TdFunction<*>> = synchronized(requests) { requests.map { it.second } }
+
     fun proxiesOf(clientId: Int): List<AddedProxy> = proxyList(clientId).let { synchronized(it) { it.toList() } }
 
     override fun createClientId(): Int = lastClientId.incrementAndGet()
@@ -195,16 +210,20 @@ internal class FakeTdLib : TdLib {
         if (states.putIfAbsent(clientId, AuthorizationStateWaitTdlibParameters) == null) {
             update(clientId, UpdateAuthorizationState(AuthorizationStateWaitTdlibParameters))
         }
+        val openFailure = (function as? SetTdlibParameters)?.let { parameters ->
+            databases[clientId] = parameters.databaseDirectory
+            openFailures[parameters.databaseDirectory]?.poll()
+        }
         if (function is DownloadFile && waitsForDownload(function)) {
             synchronized(pendingDownloads) {
                 pendingDownloads.getOrPut(function.fileId) { mutableListOf() } += PendingDownload(clientId, extra)
             }
         } else {
-            answer(clientId, extra, resultOf(clientId, function))
+            answer(clientId, extra, openFailure ?: resultOf(clientId, function))
         }
         when (function) {
             is CancelDownloadFile -> finishDownloads(function.fileId, file = null)
-            is SetTdlibParameters -> open(clientId, function.databaseDirectory)
+            is SetTdlibParameters -> if (openFailure == null) open(clientId, function.databaseDirectory)
             is LogOut -> logOut(clientId)
             is Destroy -> close(clientId, destroy = true)
             is Close -> close(clientId, destroy = false)
@@ -254,6 +273,9 @@ internal class FakeTdLib : TdLib {
         )
 
         is DownloadFile -> files[function.fileId]?.let {
+            if (function.limit > 0 && takenOverPartDownloads.getAndUpdate { left -> maxOf(left - 1, 0) } > 0) {
+                return Error(code = 200, message = "Canceled by another downloadFile request")
+            }
             if (function.limit > 0) download(function.fileId, function.offset, function.limit)
             if (it.local.isDownloadingCompleted) it else it.copy(local = it.local.copy(isDownloadingActive = true))
         }
@@ -284,7 +306,7 @@ internal class FakeTdLib : TdLib {
         else -> null
     }
 
-    // Adapted from TDLib's getChatHistory: newest first from from_message_id, a negative offset adding newer ones.
+    // Copied from TDLib's OrderedMessages::get_history: offset 0 starts below from_message_id, -N gives it and N - 1 newer.
     private fun pageOf(
         chatId: Long,
         topic: MessageTopic?,
@@ -293,10 +315,16 @@ internal class FakeTdLib : TdLib {
         limit: Int,
     ): Messages {
         val history = chatHistories[chatId].orEmpty().filter { topic == null || it.topicId == topic }
-        val from = if (fromMessageId ==
-            0L
-        ) 0 else history.indexOfFirst { it.id <= fromMessageId }.takeIf { it >= 0 } ?: history.size
-        val page = history.drop((from + offset).coerceAtLeast(0)).take(minOf(limit, historyPageLimit))
+        val start = if (fromMessageId == 0L || fromMessageId > (history.firstOrNull()?.id ?: 0L)) {
+            offset
+        } else {
+            val atOrBelow = history.indexOfFirst { it.id <= fromMessageId }.takeIf { it >= 0 } ?: history.size
+            val below = if (history.getOrNull(atOrBelow)?.id == fromMessageId) atOrBelow + 1 else atOrBelow
+            below + offset
+        }
+        // Copied from TDLib: what the offset couldn't reach at the end of the history is taken off the limit.
+        val taken = if (start < 0) limit + start else limit
+        val page = history.drop(start.coerceAtLeast(0)).take(minOf(taken, historyPageLimit).coerceAtLeast(0))
         return Messages(totalCount = history.size, messages = page)
     }
 
@@ -307,7 +335,10 @@ internal class FakeTdLib : TdLib {
         val proxies = proxyList(clientId)
         return synchronized(proxies) {
             when (function) {
-                is AddProxy -> {
+                // Copied from TDLib's Proxy::create_proxy: a proxy it can't use is refused, the enabled one stays.
+                is AddProxy -> if (checkNotNull(function.proxy).port !in VALID_PORTS) {
+                    Error(400, "Wrong port number")
+                } else {
                     if (function.enable) proxies.replaceAll { it.copy(isEnabled = false) }
                     val existing = proxies.indexOfFirst { it.proxy == function.proxy }
                     val id = if (existing >= 0) proxies[existing].id else lastProxyId.incrementAndGet()
@@ -399,6 +430,10 @@ internal class FakeTdLib : TdLib {
         databaseDirectory: String,
     ) {
         databases[clientId] = databaseDirectory
+        if (databaseDirectory in heldDirectories) {
+            heldClients[databaseDirectory] = clientId
+            return
+        }
         val session = sessions[databaseDirectory]
         when {
             databaseDirectory in unfinishedLogOuts -> logOut(clientId)
@@ -514,6 +549,7 @@ internal class FakeTdLib : TdLib {
 
     companion object {
         const val UNREACHABLE = "unreachable.example"
+        private val VALID_PORTS = 1..65535
         const val PING = 0.05
         private val NOT_FOUND = Error(404, "Not Found")
         private val DOWNLOAD_FAILED = Error(400, "File download has failed or was canceled")

@@ -1,12 +1,16 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Invalidate
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PageLoader
-import com.xbot.kotogram.core.telegram.store.TonTransactionsKey
+import com.xbot.kotogram.core.telegram.store.TonWalletTransferSent
 import io.xbot.tdlib.api.CheckWalletBotBalance
 import io.xbot.tdlib.api.CreateUserTonWallet
 import io.xbot.tdlib.api.DeleteTonWallet
@@ -34,7 +38,9 @@ import io.xbot.tdlib.api.SendTonWalletTransfer
 import io.xbot.tdlib.api.SetTonWalletCardStickers
 import io.xbot.tdlib.api.TonCenterApiRequestType
 import io.xbot.tdlib.api.TonCenterStreamingApiUrl
+import io.xbot.tdlib.api.TonNft
 import io.xbot.tdlib.api.TonNfts
+import io.xbot.tdlib.api.TonTransaction
 import io.xbot.tdlib.api.TonTransactions
 import io.xbot.tdlib.api.TonWalletCard
 import io.xbot.tdlib.api.TonWalletGaslessTransfersInfo
@@ -61,61 +67,45 @@ import kotlinx.coroutines.flow.map
 @Suppress("TooManyFunctions")
 internal class DefaultWalletRepository(
     private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
 ) : WalletRepository {
-    private val walletTransactions = PageLoader(
-        store = store,
-        pages = { it.wallet.walletTransactions },
-        withPages = { state, pages -> state.copy(wallet = state.wallet.copy(walletTransactions = pages)) },
-        nextOffset = TonWalletTransactions::nextOffset,
-        appending = TonWalletTransactions::appending,
-    ) { key, offset ->
-        client.request(GetTonWalletTransactions(direction = key.direction, offset = offset, limit = PAGE))
-    }
-
-    private val tonTransactions = PageLoader(
-        store = store,
-        pages = { it.wallet.tonTransactions },
-        withPages = { state, pages -> state.copy(wallet = state.wallet.copy(tonTransactions = pages)) },
-        nextOffset = TonTransactions::nextOffset,
-        appending = TonTransactions::appending,
-    ) { key, offset -> client.request(GetTonTransactions(direction = key.direction, offset = offset, limit = PAGE)) }
-
-    private val nfts = PageLoader(
-        store = store,
-        pages = { it.wallet.nfts },
-        withPages = { state, pages -> state.copy(wallet = state.wallet.copy(nfts = pages)) },
-        nextOffset = TonNfts::nextOffset,
-        appending = TonNfts::appending,
-    ) { _, offset -> client.request(GetTonWalletNfts(offset = offset, limit = PAGE)) }
-
     // Workaround: TDLib sends the wallet's state and gasless transfers only after they were loaded once.
-    override fun tonWalletState(): Flow<TonWalletState?> = flow {
-        if (store.state.value.wallet.tonWalletState == null) client.request(LoadTonWalletState)
-        emitAll(store.state.map { it.wallet.tonWalletState }.distinctUntilChanged { old, new -> old === new })
-    }
+    override fun tonWalletState(): Flow<TonWalletState?> =
+        store.askedView({ it.wallet.tonWalletState }) { client.request(LoadTonWalletState) }
 
-    override fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?> = flow {
-        if (store.state.value.wallet.gaslessTransfersInfo == null) client.request(LoadTonWalletGaslessTransfersInfo)
-        emitAll(store.state.map { it.wallet.gaslessTransfersInfo }.distinctUntilChanged { old, new -> old === new })
-    }
+    override fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?> =
+        store.askedView({ it.wallet.gaslessTransfersInfo }) { client.request(LoadTonWalletGaslessTransfersInfo) }
 
-    override fun tonWalletTransactions(direction: TransactionDirection?): Flow<TonWalletTransactions?> =
-        walletTransactions.view(TonTransactionsKey(direction))
-
-    override suspend fun loadMoreTonWalletTransactions(
+    override fun tonWalletTransactionsContext(
         direction: TransactionDirection?,
-    ): Either<TelegramError, Boolean> = walletTransactions.loadMore(TonTransactionsKey(direction))
+    ): PagedContext<TonWalletTransaction, TonWalletTransactions> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(GetTonWalletTransactions(direction = direction, offset = it, limit = PAGE)) },
+        items = TonWalletTransactions::transactions,
+        nextOffset = TonWalletTransactions::nextOffset,
+        identity = TonWalletTransaction::id,
+    ) {
+        on<TonWalletTransferSent> { Invalidate }
+    }
 
-    override fun tonTransactions(direction: TransactionDirection?): Flow<TonTransactions?> =
-        tonTransactions.view(TonTransactionsKey(direction))
+    override fun tonTransactionsContext(
+        direction: TransactionDirection?,
+    ): PagedContext<TonTransaction, TonTransactions> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(GetTonTransactions(direction = direction, offset = it, limit = PAGE)) },
+        items = TonTransactions::transactions,
+        nextOffset = TonTransactions::nextOffset,
+        identity = TonTransaction::id,
+    )
 
-    override suspend fun loadMoreTonTransactions(direction: TransactionDirection?): Either<TelegramError, Boolean> =
-        tonTransactions.loadMore(TonTransactionsKey(direction))
-
-    override fun tonWalletNfts(): Flow<TonNfts?> = nfts.view(Unit)
-
-    override suspend fun loadMoreTonWalletNfts(): Either<TelegramError, Boolean> = nfts.loadMore(Unit)
+    override fun tonWalletNftsContext(): PagedContext<TonNft, TonNfts> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(GetTonWalletNfts(offset = it, limit = PAGE)) },
+        items = TonNfts::nfts,
+        nextOffset = TonNfts::nextOffset,
+        identity = TonNft::address,
+    )
 
     override suspend fun sendTonWalletTransfer(
         userId: Long,
@@ -137,7 +127,7 @@ internal class DefaultWalletRepository(
             regularTransferData = regularTransferData,
             gaslessTransferData = gaslessTransferData,
         ),
-    ).onRight { walletTransactions.refresh { true } }
+    ).onRight { store.dispatch(TonWalletTransferSent) }
 
     override suspend fun sendTonWalletTransaction(
         regularTransactionData: ByteArray,
@@ -147,7 +137,7 @@ internal class DefaultWalletRepository(
             regularTransactionData = regularTransactionData,
             gaslessTransactionData = gaslessTransactionData,
         ),
-    ).onRight { walletTransactions.refresh { true } }
+    ).onRight { store.dispatch(TonWalletTransferSent) }
 
     override suspend fun getTonWalletTransaction(transactionId: String): Either<TelegramError, TonWalletTransaction> =
         client.request(GetTonWalletTransaction(transactionId = transactionId))

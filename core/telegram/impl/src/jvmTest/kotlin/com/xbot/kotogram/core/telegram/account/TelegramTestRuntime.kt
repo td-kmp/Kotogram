@@ -16,6 +16,7 @@ import io.xbot.tdlib.api.NetworkType
 import io.xbot.tdlib.api.NetworkTypeWiFi
 import io.xbot.tdlib.api.OptionValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -81,7 +82,7 @@ internal class TelegramTestRuntime(
         test: suspend (StateFlow<T?>) -> Unit,
     ) = coroutineScope {
         val latest = MutableStateFlow<T?>(null)
-        val job = launch { view.collect { latest.value = it } }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { view.collect { latest.value = it } }
         test(latest)
         job.cancel()
     }

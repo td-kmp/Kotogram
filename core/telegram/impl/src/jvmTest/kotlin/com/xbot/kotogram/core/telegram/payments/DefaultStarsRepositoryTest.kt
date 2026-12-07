@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.EditStarSubscription
 import io.xbot.tdlib.api.GetStarSubscriptions
@@ -18,6 +19,7 @@ import io.xbot.tdlib.api.UpdateOwnedStarCount
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DefaultStarsRepositoryTest {
@@ -53,19 +55,20 @@ class DefaultStarsRepositoryTest {
             StarTransactions(starAmount = StarAmount(), transactions = [transaction("z")])
         val stars = account.koinScope.get<StarsRepository>()
 
-        watching(stars.starTransactions(MessageSenderUser(ME), subscriptionId = "", direction = null)) { list ->
-            list.first { it?.transactions?.size == 1 }
-            stars.loadMoreStarTransactions(MessageSenderUser(ME), subscriptionId = "", direction = null)
-            list.first { it?.transactions?.size == 2 }
-            tdLib.results[firstPage] = StarTransactions(
-                starAmount = StarAmount(),
-                transactions = [transaction("b"), transaction("a")],
-                nextOffset = "2",
-            )
-            tdLib.sendUpdate(client, UpdateOwnedStarCount(StarAmount(starCount = 10)))
+        val list = stars.starTransactionsContext(MessageSenderUser(ME), subscriptionId = "", direction = null)
+        list.state.first { it.items.size == 1 }
+        list.loadMore()
+        list.state.first { it.items.size == 2 }
+        tdLib.results[firstPage] = StarTransactions(
+            starAmount = StarAmount(starCount = 10),
+            transactions = [transaction("b"), transaction("a")],
+            nextOffset = "2",
+        )
+        tdLib.sendUpdate(client, UpdateOwnedStarCount(StarAmount(starCount = 10)))
 
-            list.first { page -> page?.transactions?.map { it.id } == listOf("b", "a", "z") }
-        }
+        list.state.first { state -> state.items.map { it.id } == ["b", "a", "z"] }
+        assertEquals(10L, list.firstPage.value?.starAmount?.starCount)
+        list.close()
     }
 
     @Test
@@ -83,12 +86,12 @@ class DefaultStarsRepositoryTest {
         )
         val stars = account.koinScope.get<StarsRepository>()
 
-        watching(stars.starSubscriptions(onlyExpiring = false)) { list ->
-            list.first { it?.subscriptions?.size == 1 }
-            stars.editStarSubscription("s", isCanceled = true)
+        val list = stars.starSubscriptionsContext(onlyExpiring = false)
+        list.state.first { it.items.size == 1 }
+        stars.editStarSubscription("s", isCanceled = true)
 
-            list.first { it?.subscriptions?.single()?.isCanceled == true }
-        }
+        list.state.first { it.items.single().isCanceled }
+        list.close()
         assertTrue(EditStarSubscription("s", isCanceled = true) in tdLib.requestsOf(clientOf(account.id)))
     }
 

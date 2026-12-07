@@ -1,7 +1,7 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.CanTransferOwnershipResult
 import io.xbot.tdlib.api.ChatAdministrators
@@ -20,15 +20,10 @@ import kotlinx.coroutines.flow.Flow
 interface ChatMemberRepository {
     fun onlineMemberCount(chatId: Long): Flow<Int>
 
-    fun supergroupMembers(
+    fun supergroupMembersContext(
         supergroupId: Long,
         filter: SupergroupMembersFilter?,
-    ): Flow<PagedList<ChatMember>>
-
-    suspend fun loadMoreSupergroupMembers(
-        supergroupId: Long,
-        filter: SupergroupMembersFilter?,
-    ): Either<TelegramError, Boolean>
+    ): PagedContext<ChatMember, ChatMembers>
 
     suspend fun joinChat(chatId: Long): Either<TelegramError, ChatJoinResult>
 

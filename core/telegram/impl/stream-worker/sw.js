@@ -10,6 +10,10 @@ const SECURITY_HEADERS = [
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// Copied from Web A's service.worker.ts: a page the worker doesn't control yet asks to be claimed.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'claimClient') event.waitUntil(self.clients.claim());
+});
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   const base = new URL(PATH, self.registration.scope);

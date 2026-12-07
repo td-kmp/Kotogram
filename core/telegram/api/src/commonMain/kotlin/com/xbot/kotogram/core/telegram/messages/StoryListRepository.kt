@@ -1,11 +1,13 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.FoundStories
 import io.xbot.tdlib.api.LocationAddress
+import io.xbot.tdlib.api.Stories
 import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryAlbum
 import io.xbot.tdlib.api.StoryList
@@ -24,30 +26,21 @@ interface StoryListRepository {
 
     fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?>
 
-    fun chatPostedToChatPageStories(chatId: Long): Flow<ChatPageStories>
-
-    suspend fun loadMoreChatPostedToChatPageStories(chatId: Long): Either<TelegramError, Boolean>
+    fun chatPostedToChatPageStoriesContext(chatId: Long): PagedContext<Story, Stories>
 
     suspend fun setChatPinnedStories(
         chatId: Long,
         storyIds: List<Int>,
     ): Either<TelegramError, Unit>
 
-    fun chatArchivedStories(chatId: Long): Flow<PagedList<Story>>
-
-    suspend fun loadMoreChatArchivedStories(chatId: Long): Either<TelegramError, Boolean>
+    fun chatArchivedStoriesContext(chatId: Long): PagedContext<Story, Stories>
 
     fun chatStoryAlbums(chatId: Long): Flow<List<StoryAlbum>?>
 
-    fun storyAlbumStories(
+    fun storyAlbumStoriesContext(
         chatId: Long,
         storyAlbumId: Int,
-    ): Flow<PagedList<Story>>
-
-    suspend fun loadMoreStoryAlbumStories(
-        chatId: Long,
-        storyAlbumId: Int,
-    ): Either<TelegramError, Boolean>
+    ): PagedContext<Story, Stories>
 
     suspend fun createStoryAlbum(
         storyPosterChatId: Long,

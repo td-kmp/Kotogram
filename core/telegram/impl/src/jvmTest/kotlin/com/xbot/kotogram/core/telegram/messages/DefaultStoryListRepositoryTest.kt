@@ -1,7 +1,10 @@
 package com.xbot.kotogram.core.telegram.messages
 
+import com.jamal_aliev.paginator.core.page.PaginatorUiState
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FormattedText
@@ -54,6 +57,20 @@ class DefaultStoryListRepositoryTest {
     }
 
     @Test
+    fun aChatTdlibKeepsOutOfTheListIsLeftOut() = runTelegram(tdLib, root) {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.results[LoadActiveStories(StoryListMain)] = Error(404, "Not Found")
+
+        tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 2, order = 10)))
+        tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 3, order = 0)))
+        account.koinScope.get<AccountStore>().state.first { 3L in it.activeStories }
+
+        val main = account.koinScope.get<StoryListRepository>().activeStories(StoryListMain).first()
+        assertEquals(listOf(2L), main.items.map { it.chatId })
+    }
+
+    @Test
     fun aChatPageFollowsItsStoriesAndPins() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
@@ -61,43 +78,50 @@ class DefaultStoryListRepositoryTest {
             Stories(totalCount = 3, stories = [story(2), story(9), story(5)], pinnedStoryIds = [2])
         val lists = account.koinScope.get<StoryListRepository>()
 
-        watching(lists.chatPostedToChatPageStories(CHAT)) { page ->
-            page.first { it?.stories?.isLoaded == true && it.pinnedStoryIds == listOf(2) }
-            tdLib.sendUpdate(client, UpdateStory(story(7)))
-            page.first { ids(it) == listOf(2, 9, 7, 5) }
-            tdLib.sendUpdate(client, UpdateStory(story(9).copy(isPostedToChatPage = false)))
-            page.first { ids(it) == listOf(2, 7, 5) }
-            lists.setChatPinnedStories(CHAT, [5])
-            page.first { ids(it) == listOf(5, 7, 2) && it?.pinnedStoryIds == listOf(5) }
-            tdLib.sendUpdate(client, UpdateStoryDeleted(storyPosterChatId = CHAT, storyId = 5))
+        val page = lists.chatPostedToChatPageStoriesContext(CHAT)
+        page.state.first { ids(it) == [2, 9, 5] }
+        assertEquals([2], page.firstPage.value?.pinnedStoryIds)
+        tdLib.sendUpdate(client, UpdateStory(story(7)))
+        page.state.first { ids(it) == [2, 9, 7, 5] }
+        tdLib.sendUpdate(client, UpdateStory(story(9).copy(isPostedToChatPage = false)))
+        page.state.first { ids(it) == [2, 7, 5] }
+        lists.setChatPinnedStories(CHAT, [5])
+        page.state.first { ids(it) == [5, 7, 2] }
+        assertEquals([5], page.firstPage.value?.pinnedStoryIds)
+        tdLib.sendUpdate(client, UpdateStoryDeleted(storyPosterChatId = CHAT, storyId = 5))
 
-            page.first { ids(it) == listOf(7, 2) && it?.pinnedStoryIds?.isEmpty() == true }
-        }
+        page.state.first { ids(it) == [7, 2] }
+        assertEquals([], page.firstPage.value?.pinnedStoryIds)
+        page.close()
     }
 
     @Test
-    fun anAlbumTakesItsStoriesAtTheBeginningAndAReorder() = runTelegram(tdLib, root) {
+    fun anAlbumAsksItsStoriesAgainWhenOneJoinsOrTheyAreReordered() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetChatStoryAlbums(chatId = CHAT)] = StoryAlbums([StoryAlbum(id = ALBUM, name = "Trips")])
-        tdLib.results[GetStoryAlbumStories(chatId = CHAT, storyAlbumId = ALBUM, limit = 50)] =
+        val albumPage = GetStoryAlbumStories(chatId = CHAT, storyAlbumId = ALBUM, limit = 50)
+        tdLib.results[albumPage] =
             Stories(totalCount = 2, stories = [story(3, albumIds = [ALBUM]), story(4, albumIds = [ALBUM])])
         tdLib.results[ReorderStoryAlbumStories(chatId = CHAT, storyAlbumId = ALBUM, storyIds = [4])] =
             StoryAlbum(id = ALBUM, name = "Trips")
         val lists = account.koinScope.get<StoryListRepository>()
 
-        watching(lists.storyAlbumStories(CHAT, ALBUM)) { album ->
-            album.first { list -> list?.items?.map { it.id } == listOf(3, 4) }
-            tdLib.sendUpdate(client, UpdateStory(story(8, albumIds = [ALBUM])))
-            album.first { list -> list?.items?.map { it.id } == listOf(8, 3, 4) && list.totalCount == 3 }
-            lists.reorderStoryAlbumStories(CHAT, ALBUM, [4])
+        val album = lists.storyAlbumStoriesContext(CHAT, ALBUM)
+        album.state.first { ids(it) == [3, 4] }
+        tdLib.results[albumPage] = Stories(totalCount = 3, stories = [8, 3, 4].map { story(it, albumIds = [ALBUM]) })
+        tdLib.sendUpdate(client, UpdateStory(story(8, albumIds = [ALBUM])))
+        album.state.first { ids(it) == [8, 3, 4] }
+        assertEquals(3, album.totalCount.value)
+        tdLib.results[albumPage] = Stories(totalCount = 3, stories = [4, 8, 3].map { story(it, albumIds = [ALBUM]) })
+        lists.reorderStoryAlbumStories(CHAT, ALBUM, [4])
 
-            album.first { list -> list?.items?.map { it.id } == listOf(4, 8, 3) }
-        }
+        album.state.first { ids(it) == [4, 8, 3] }
+        album.close()
         lists.chatStoryAlbums(CHAT).first { it?.singleOrNull()?.name == "Trips" }
     }
 
-    private fun ids(page: ChatPageStories?) = page?.stories?.items?.map { it.id }
+    private fun ids(state: PaginatorUiState<Story>) = state.items.map { it.id }
 
     private fun active(
         chatId: Long,
@@ -111,6 +135,7 @@ class DefaultStoryListRepositoryTest {
     ) = Story(
         id = id,
         posterChatId = CHAT,
+        date = id,
         isPostedToChatPage = true,
         albumIds = albumIds,
         privacySettings = StoryPrivacySettingsEveryone(),

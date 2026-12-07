@@ -5,6 +5,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.xbot.kotogram.core.telegram.AppCoroutineScope
 import com.xbot.kotogram.core.telegram.account.AccountDataRepository
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
+import com.xbot.kotogram.core.telegram.account.AccountLoggedOut
 import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.account.AccountRepository
@@ -20,6 +21,7 @@ import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.SelfUserOptions
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.account.TdlibInstances
+import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
 import com.xbot.kotogram.core.telegram.account.UnusedAccountDirectories
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.TdLib
@@ -81,10 +83,15 @@ internal val accountModule = module {
     } bind AccountRepository::class
     single<AppClient> { DefaultAppClient(context = get()) }
 
+    // Adapted from TelegramCore's UnauthorizedAccountStateManager: a sign-in's instance folds its updates too.
+    scope(UnauthorizedAccountScope) {
+        scopedOf(::AccountStore) { bind<ManagedOperation>() }
+    }
     scope(AccountScope) {
         scopedOf(::AccountStore) { bind<ManagedOperation>() }
-        scopedOf(::SelfUserOptions) { bind<ManagedOperation>() }
+        scopedOf(::SelfUserOptions)
         scopedOf(::FutureLoginTokens) { bind<ManagedOperation>() }
+        scopedOf(::AccountLoggedOut) { bind<ManagedOperation>() }
         scopedOf(::DefaultAccountDataRepository) { bind<AccountDataRepository>() }
     }
 }

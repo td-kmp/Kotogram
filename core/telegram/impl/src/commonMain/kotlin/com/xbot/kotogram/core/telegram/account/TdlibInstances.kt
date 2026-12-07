@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.account
 
 import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.closeAfterScreens
 import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.TdLib
@@ -47,12 +48,6 @@ internal class TdlibInstances(
 
     suspend fun endSignIn(id: AccountRecordId) {
         mutex.withLock { signInScopes.remove(id) }?.closeAfterScreens(appScope)
-    }
-
-    suspend fun close(id: AccountRecordId) {
-        val instance = mutex.withLock { opened[id] } ?: return
-        instance.client.close()
-        releaseClosed(id)
     }
 
     suspend fun destroy(id: AccountRecordId) {
@@ -108,15 +103,30 @@ internal class TdlibInstances(
 
     private suspend fun initialize(instance: TdlibInstance) {
         InstanceOptions(instance.koinScope.getAll()).startSending(instance)
+        val error = open(instance) ?: return
+        Logger.e { "TDLib can't open account ${instance.id.value}, its files stay: $error" }
+        instance.client.close()
+    }
+
+    // Adapted from Postbox's SqliteValueBox: a wrong key starts the database over, any other failure leaves its files.
+    private suspend fun open(instance: TdlibInstance): TelegramError? {
+        val key = try {
+            encryptionKey.getOrCreate()
+        } catch (e: StorageCipherException) {
+            return TelegramError.Unavailable(e.message.orEmpty())
+        }
         val parameters = arguments.parameters(
             databaseDirectory = directories.database(instance.id),
             filesDirectory = directories.files(instance.id),
-            encryptionKey = encryptionKey.getOrCreate(),
+            encryptionKey = key,
         )
-        instance.client.request(parameters).onLeft { error ->
-            Logger.e { "TDLib can't open account ${instance.id.value}, its data goes: $error" }
-            instance.client.close()
+        val error = instance.client.request(parameters).leftOrNull()
+        return if (error is TelegramError.Unauthorized) {
+            Logger.e { "Account ${instance.id.value} was kept under another key, its data goes" }
             directories.delete(instance.id)
+            instance.client.request(parameters).leftOrNull()
+        } else {
+            error
         }
     }
 

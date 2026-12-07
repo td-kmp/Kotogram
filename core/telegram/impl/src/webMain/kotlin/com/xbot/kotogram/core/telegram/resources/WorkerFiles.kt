@@ -7,7 +7,7 @@ import arrow.core.left
 import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
-import kotlinx.coroutines.await
+import com.xbot.kotogram.core.telegram.extensions.awaitJs
 import org.w3c.dom.Worker
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
@@ -23,7 +23,7 @@ internal class WorkerFiles(
     private val channel = openFilesChannel(worker)
 
     suspend fun mount(file: JsAny): Either<TelegramError, String> = try {
-        mountFile(channel, file).await<JsString>().toString().right()
+        mountFile(channel, file).awaitJs().toString().right()
     } catch (e: JsException) {
         Logger.w(e) { "A file wasn't mounted in the worker" }
         TelegramError.Unavailable(e.message ?: "The file can't be opened").left()

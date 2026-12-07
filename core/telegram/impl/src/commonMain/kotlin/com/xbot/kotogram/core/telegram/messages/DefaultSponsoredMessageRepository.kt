@@ -3,7 +3,9 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.SponsoredMessagesAction
 import io.xbot.tdlib.api.ClickChatSponsoredMessage
 import io.xbot.tdlib.api.ClickVideoMessageAdvertisement
 import io.xbot.tdlib.api.GetChatSponsoredMessages
@@ -22,7 +24,6 @@ import io.xbot.tdlib.api.VideoMessageAdvertisements
 import io.xbot.tdlib.api.ViewSponsoredChat
 import io.xbot.tdlib.api.ViewVideoMessageAdvertisement
 import io.xbot.tdlib.client.TdClient
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,12 +39,10 @@ internal class DefaultSponsoredMessageRepository(
     override fun chatSponsoredMessages(chatId: Long): Flow<SponsoredMessages?> = channelFlow {
         launch {
             client.request(GetChatSponsoredMessages(chatId = chatId)).onRight { found ->
-                store.update { it.copy(sponsoredMessages = it.sponsoredMessages.putting(chatId, found)) }
+                store.dispatch(SponsoredMessagesAction.Loaded(chatId, found))
             }
         }
-        store.state
-            .map { it.sponsoredMessages[chatId] }
-            .distinctUntilChanged { old, new -> old === new }
+        store.view { it.sponsoredMessages[chatId] }
             .collect { send(it) }
     }
 
@@ -69,14 +68,8 @@ internal class DefaultSponsoredMessageRepository(
         client.request(ReportChatSponsoredMessage(chatId = chatId, messageId = messageId, optionId = optionId))
             .onRight { result ->
                 when (result) {
-                    ReportSponsoredResultOk -> store.update { state ->
-                        val found = state.sponsoredMessages[chatId] ?: return@update state
-                        val kept = found.copy(messages = found.messages.filter { it.messageId != messageId })
-                        state.copy(sponsoredMessages = state.sponsoredMessages.putting(chatId, kept))
-                    }
-
-                    ReportSponsoredResultAdsHidden -> store.update { it.copy(sponsoredMessages = persistentMapOf()) }
-
+                    ReportSponsoredResultOk -> store.dispatch(SponsoredMessagesAction.Reported(chatId, messageId))
+                    ReportSponsoredResultAdsHidden -> store.dispatch(SponsoredMessagesAction.AdsHidden)
                     else -> Unit
                 }
             }

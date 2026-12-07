@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.isLoaded
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.ChatInviteLink
 import io.xbot.tdlib.api.ChatInviteLinks
@@ -10,7 +12,6 @@ import io.xbot.tdlib.api.CreateChatInviteLink
 import io.xbot.tdlib.api.GetChatInviteLinks
 import io.xbot.tdlib.api.GetChatJoinRequests
 import io.xbot.tdlib.api.RevokeChatInviteLink
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
@@ -31,18 +32,18 @@ class DefaultInviteLinkRepositoryTest {
             ChatInviteLinks(totalCount = 1, inviteLinks = [link("new", isRevoked = true)])
         val links = account.koinScope.get<InviteLinkRepository>()
 
-        watching(links.chatInviteLinks(CHAT, ME, isRevoked = false)) { active ->
-            watching(links.chatInviteLinks(CHAT, ME, isRevoked = true)) { revoked ->
-                active.filterNotNull().first { it.isLoaded }
-                revoked.filterNotNull().first { it.isLoaded }
-                links.createChatInviteLink(CHAT, "new", expirationDate = 0, memberLimit = 0, createsJoinRequest = false)
-                active.filterNotNull().first { it.items.map(ChatInviteLink::inviteLink) == listOf("new", "primary") }
-                links.revokeChatInviteLink(CHAT, "new")
+        val active = links.chatInviteLinksContext(CHAT, ME, isRevoked = false)
+        val revoked = links.chatInviteLinksContext(CHAT, ME, isRevoked = true)
+        active.state.first { it.isLoaded }
+        revoked.state.first { it.isLoaded }
+        links.createChatInviteLink(CHAT, "new", expirationDate = 0, memberLimit = 0, createsJoinRequest = false)
+        active.state.first { it.items.map(ChatInviteLink::inviteLink) == ["new", "primary"] }
+        links.revokeChatInviteLink(CHAT, "new")
 
-                active.filterNotNull().first { it.items.map(ChatInviteLink::inviteLink) == listOf("primary") }
-                revoked.filterNotNull().first { it.items.map(ChatInviteLink::inviteLink) == listOf("new") }
-            }
-        }
+        active.state.first { it.items.map(ChatInviteLink::inviteLink) == ["primary"] }
+        revoked.state.first { it.items.map(ChatInviteLink::inviteLink) == ["new"] }
+        active.close()
+        revoked.close()
     }
 
     @Test
@@ -52,13 +53,13 @@ class DefaultInviteLinkRepositoryTest {
             ChatJoinRequests(totalCount = 2, requests = [ChatJoinRequest(userId = 7), ChatJoinRequest(userId = 8)])
         val links = account.koinScope.get<InviteLinkRepository>()
 
-        watching(links.chatJoinRequests(CHAT, inviteLink = "", query = "")) { requests ->
-            requests.filterNotNull().first { it.isLoaded }
-            links.processChatJoinRequest(CHAT, userId = 7, approve = true)
+        val requests = links.chatJoinRequestsContext(CHAT, inviteLink = "", query = "")
+        requests.state.first { it.isLoaded }
+        links.processChatJoinRequest(CHAT, userId = 7, approve = true)
 
-            val left = requests.filterNotNull().first { it.items.map(ChatJoinRequest::userId) == listOf(8L) }
-            assertEquals(1, left.totalCount)
-        }
+        requests.state.first { it.items.map(ChatJoinRequest::userId) == [8L] }
+        assertEquals(1, requests.totalCount.value)
+        requests.close()
     }
 
     private fun firstPage(isRevoked: Boolean) =

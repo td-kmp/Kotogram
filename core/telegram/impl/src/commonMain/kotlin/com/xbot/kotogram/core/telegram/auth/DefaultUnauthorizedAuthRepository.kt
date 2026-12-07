@@ -52,7 +52,7 @@ internal class DefaultUnauthorizedAuthRepository(
 ) : UnauthorizedAuthRepository {
     override val authorizationState: Flow<AuthorizationState> = instance.authorizationState.filterNotNull()
 
-    // Workaround: tdlib-kmp makes firebase_authentication_settings non-null, so the settings and login tokens can't go yet.
+    // Workaround: tdlib-kmp#14 makes firebase_authentication_settings non-null; settings and login tokens can't go yet.
     override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) =
         call(SetAuthenticationPhoneNumber(phoneNumber = phoneNumber), TelegramError::toAuthorizationCodeRequestError)
 

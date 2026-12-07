@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.AffiliateProgramInfo
 import io.xbot.tdlib.api.AffiliateProgramParameters
@@ -35,14 +36,16 @@ class DefaultAffiliateProgramRepositoryTest {
             connected("a", bot = 5)
         val affiliates = account.koinScope.get<AffiliateProgramRepository>()
 
-        watching(affiliates.connectedAffiliatePrograms(AffiliateTypeCurrentUser)) { programs ->
-            programs.first { it?.programs?.size == 1 }
-            affiliates.connectAffiliateProgram(AffiliateTypeCurrentUser, 6)
-            programs.first { list -> list?.programs?.map { it.url } == listOf("b", "a") && list.totalCount == 2 }
-            affiliates.disconnectAffiliateProgram(AffiliateTypeCurrentUser, "a")
+        val programs = affiliates.connectedAffiliateProgramsContext(AffiliateTypeCurrentUser)
+        programs.state.first { it.items.size == 1 }
+        affiliates.connectAffiliateProgram(AffiliateTypeCurrentUser, 6)
+        programs.state.first { state -> state.items.map { it.url } == ["b", "a"] }
+        assertEquals(2, programs.totalCount.value)
+        affiliates.disconnectAffiliateProgram(AffiliateTypeCurrentUser, "a")
 
-            programs.first { list -> list?.programs?.map { it.url } == listOf("b") && list.totalCount == 1 }
-        }
+        programs.state.first { state -> state.items.map { it.url } == ["b"] }
+        assertEquals(1, programs.totalCount.value)
+        programs.close()
     }
 
     @Test
@@ -55,18 +58,15 @@ class DefaultAffiliateProgramRepositoryTest {
             FoundAffiliatePrograms(totalCount = 3, programs = [found(6), found(7)])
         val affiliates = account.koinScope.get<AffiliateProgramRepository>()
 
-        watching(
-            affiliates.foundAffiliatePrograms(AffiliateTypeCurrentUser, AffiliateProgramSortOrderProfitability),
-        ) { found ->
-            found.first { it?.programs?.size == 2 }
-            val hasMore = affiliates.loadMoreFoundAffiliatePrograms(
-                AffiliateTypeCurrentUser,
-                AffiliateProgramSortOrderProfitability,
-            )
-            assertEquals(false, hasMore.getOrNull())
+        val found = affiliates.foundAffiliateProgramsContext(
+            AffiliateTypeCurrentUser,
+            AffiliateProgramSortOrderProfitability,
+        )
+        found.state.first { it.items.size == 2 }
+        found.loadMore()
 
-            found.first { list -> list?.programs?.map { it.botUserId } == listOf(5L, 6L, 7L) }
-        }
+        found.state.first { state -> state.items.map { it.botUserId } == [5L, 6L, 7L] }
+        found.close()
     }
 
     private fun connected(

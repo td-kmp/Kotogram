@@ -1,16 +1,14 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.MessageSender
-import kotlinx.coroutines.flow.Flow
+import io.xbot.tdlib.api.MessageSenders
 
 interface BlockedPeersRepository {
-    fun blockedMessageSenders(blockList: BlockList): Flow<PagedList<MessageSender>>
-
-    suspend fun loadMoreBlockedMessageSenders(blockList: BlockList): Either<TelegramError, Boolean>
+    fun blockedMessageSendersContext(blockList: BlockList): PagedContext<MessageSender, MessageSenders>
 
     suspend fun setMessageSenderBlockList(
         senderId: MessageSender,

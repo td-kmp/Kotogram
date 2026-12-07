@@ -4,10 +4,11 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.SessionsAction
 import io.xbot.tdlib.api.ConfirmSession
 import io.xbot.tdlib.api.GetActiveSessions
-import io.xbot.tdlib.api.Session
 import io.xbot.tdlib.api.Sessions
 import io.xbot.tdlib.api.SetInactiveSessionTtl
 import io.xbot.tdlib.api.TerminateAllOtherSessions
@@ -39,28 +40,28 @@ internal class DefaultActiveSessionsRepository(
 
     override fun activeSessions(): Flow<Sessions?> = channelFlow {
         launch {
-            store.state.map { it.privacy.unconfirmedSession }.distinctUntilChanged { old, new -> old === new }.collect {
+            store.view { it.privacy.unconfirmedSession }.collect {
                 client.request(GetActiveSessions).onRight { sessions ->
-                    store.update { state -> state.copy(privacy = state.privacy.copy(sessions = sessions)) }
+                    store.dispatch(SessionsAction.Loaded(sessions))
                 }
             }
         }
-        store.state.map { it.privacy.sessions }.distinctUntilChanged { old, new -> old === new }.collect { send(it) }
+        store.view { it.privacy.sessions }.collect { send(it) }
     }
 
     override suspend fun terminateSession(sessionId: Long): Either<TelegramError, Unit> =
         client.request(TerminateSession(sessionId = sessionId)).map {
-            editSessions { it.copy(sessions = it.sessions.filter { session -> session.id != sessionId }) }
+            store.dispatch(SessionsAction.Terminated(sessionId))
         }
 
     override suspend fun terminateAllOtherSessions(): Either<TelegramError, Unit> =
         client.request(TerminateAllOtherSessions).map {
-            editSessions { it.copy(sessions = it.sessions.filter(Session::isCurrent)) }
+            store.dispatch(SessionsAction.OthersTerminated)
         }
 
     override suspend fun confirmSession(sessionId: Long): Either<TelegramError, Unit> =
         client.request(ConfirmSession(sessionId = sessionId)).map {
-            editSession(sessionId) { it.copy(isUnconfirmed = false) }
+            store.dispatch(SessionsAction.Confirmed(sessionId))
         }
 
     override suspend fun toggleSessionCanAcceptCalls(
@@ -68,7 +69,7 @@ internal class DefaultActiveSessionsRepository(
         canAcceptCalls: Boolean,
     ): Either<TelegramError, Unit> =
         client.request(ToggleSessionCanAcceptCalls(sessionId = sessionId, canAcceptCalls = canAcceptCalls)).map {
-            editSession(sessionId) { it.copy(canAcceptCalls = canAcceptCalls) }
+            store.dispatch(SessionsAction.CallsToggled(sessionId, canAcceptCalls))
         }
 
     override suspend fun toggleSessionCanAcceptSecretChats(
@@ -76,24 +77,12 @@ internal class DefaultActiveSessionsRepository(
         canAcceptSecretChats: Boolean,
     ): Either<TelegramError, Unit> = client.request(
         ToggleSessionCanAcceptSecretChats(sessionId = sessionId, canAcceptSecretChats = canAcceptSecretChats),
-    ).map { editSession(sessionId) { it.copy(canAcceptSecretChats = canAcceptSecretChats) } }
+    ).map { store.dispatch(SessionsAction.SecretChatsToggled(sessionId, canAcceptSecretChats)) }
 
     override suspend fun setInactiveSessionTtl(inactiveSessionTtlDays: Int): Either<TelegramError, Unit> =
         client.request(SetInactiveSessionTtl(inactiveSessionTtlDays = inactiveSessionTtlDays)).map {
-            editSessions { it.copy(inactiveSessionTtlDays = inactiveSessionTtlDays) }
+            store.dispatch(SessionsAction.InactiveTtlSet(inactiveSessionTtlDays))
         }
-
-    private fun editSession(
-        sessionId: Long,
-        transform: (Session) -> Session,
-    ) = editSessions { sessions ->
-        sessions.copy(sessions = sessions.sessions.map { if (it.id == sessionId) transform(it) else it })
-    }
-
-    private fun editSessions(transform: (Sessions) -> Sessions) = store.update { state ->
-        val sessions = state.privacy.sessions
-        if (sessions == null) state else state.copy(privacy = state.privacy.copy(sessions = transform(sessions)))
-    }
 
     private fun unconfirmed(update: UpdateUnconfirmedSession?) =
         UnconfirmedSessions(latest = update?.session, count = update?.unconfirmedSessionCount ?: 0)

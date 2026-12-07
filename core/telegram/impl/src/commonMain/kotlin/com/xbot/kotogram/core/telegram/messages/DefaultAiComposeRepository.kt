@@ -4,8 +4,11 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.MessageSummaryKey
+import com.xbot.kotogram.core.telegram.store.MessageSummaryLoaded
 import io.xbot.tdlib.api.AddTextCompositionStyle
 import io.xbot.tdlib.api.ComposeRichMessageWithAi
 import io.xbot.tdlib.api.ComposeTextWithAi
@@ -42,10 +45,8 @@ internal class DefaultAiComposeRepository(
     instance: TdlibInstance,
     private val client: TdClient,
 ) : AiComposeRepository {
-    override val textCompositionStyles: StateFlow<List<TextCompositionStyle>> = store.state
-        .map { it.aiCompose.textCompositionStyles }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.aiCompose.textCompositionStyles)
+    override val textCompositionStyles: StateFlow<List<TextCompositionStyle>> =
+        store.stateView(instance.scope) { it.aiCompose.textCompositionStyles }
 
     override fun messageSummary(
         chatId: Long,
@@ -54,7 +55,7 @@ internal class DefaultAiComposeRepository(
         tone: String,
     ): Flow<FormattedText?> {
         val key = MessageSummaryKey(chatId, messageId, translateToLanguageCode, tone)
-        return store.state.map { it.aiCompose.summaries[key] }.distinctUntilChanged { old, new -> old === new }
+        return store.view { it.aiCompose.summaries[key] }
     }
 
     override suspend fun summarizeMessage(
@@ -71,9 +72,7 @@ internal class DefaultAiComposeRepository(
         ),
     ).onRight { summary ->
         val key = MessageSummaryKey(chatId, messageId, translateToLanguageCode, tone)
-        store.update {
-            it.copy(aiCompose = it.aiCompose.copy(summaries = it.aiCompose.summaries.putting(key, summary)))
-        }
+        store.dispatch(MessageSummaryLoaded(key, summary))
     }
 
     override suspend fun createTextCompositionStyle(

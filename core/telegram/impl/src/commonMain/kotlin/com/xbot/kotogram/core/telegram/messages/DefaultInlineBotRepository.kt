@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.ChatSearchAction
 import io.xbot.tdlib.api.CallbackQueryAnswer
 import io.xbot.tdlib.api.CallbackQueryPayload
 import io.xbot.tdlib.api.GetCallbackQueryAnswer
@@ -27,7 +28,7 @@ internal class DefaultInlineBotRepository(
 ) : InlineBotRepository {
     override fun recentInlineBots(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentInlineBotIds }) {
         client.request(GetRecentInlineBots).onRight { found ->
-            store.update { it.copy(chatSearch = it.chatSearch.copy(recentInlineBotIds = found.userIds)) }
+            store.dispatch(ChatSearchAction.RecentInlineBotsLoaded(found.userIds))
         }
     }
 

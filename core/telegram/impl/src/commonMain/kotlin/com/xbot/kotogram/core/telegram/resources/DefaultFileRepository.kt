@@ -7,6 +7,7 @@ import arrow.core.raise.ensure
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.CancelPreliminaryUploadFile
@@ -38,6 +39,7 @@ import kotlinx.coroutines.withContext
 // Adapted from TelegramCore's TelegramEngine.Resources: fetches by priority, statuses, data and storage, over TDLib's files.
 @Suppress("TooManyFunctions")
 internal class DefaultFileRepository(
+    private val store: AccountStore,
     private val client: TdClient,
     private val downloads: FileDownloads,
     private val inputFiles: InputFiles,
@@ -54,7 +56,7 @@ internal class DefaultFileRepository(
         var isUpdated = false
         // Workaround: updates have no replay, so the file's updates are followed before TDLib is asked for it.
         launch(start = CoroutineStart.UNDISPATCHED) {
-            client.updatesOf<UpdateFile>().collect { update ->
+            store.actionsOf<UpdateFile>().collect { update ->
                 if (update.file.id == file.id) {
                     order.withLock {
                         isUpdated = true
@@ -120,7 +122,7 @@ internal class DefaultFileRepository(
     ): Either<TelegramError, ByteArray> = partLock(file.id).withLock {
         either {
             var attempts = 0
-            // Workaround: another part's downloadFile ends this one early, so the downloaded prefix decides.
+            // Workaround: TDLib ends a download another downloadFile took over with 200, so the downloaded prefix decides.
             while (client.request(GetFileDownloadedPrefixSize(fileId = file.id, offset = offset)).bind().size < count) {
                 ensure(attempts++ < PART_ATTEMPTS) { TelegramError.Unavailable("The part wasn't downloaded") }
                 val request = DownloadFile(
@@ -130,7 +132,9 @@ internal class DefaultFileRepository(
                     limit = count,
                     synchronous = true,
                 )
-                client.request(request).bind()
+                client.request(request).onLeft { error ->
+                    ensure((error as? TelegramError.Request)?.code == TAKEN_OVER) { error }
+                }
             }
             client.request(ReadFilePart(fileId = file.id, offset = offset, count = count)).bind().data
         }
@@ -179,5 +183,8 @@ internal class DefaultFileRepository(
 
     private companion object {
         const val PART_ATTEMPTS = 8
+
+        // Copied from TDLib's FileManager::download_file: "Canceled by another downloadFile request".
+        const val TAKEN_OVER = 200
     }
 }

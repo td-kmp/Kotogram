@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.emptyPreferences
 import com.xbot.kotogram.core.telegram.account.StorageCipher
 import com.xbot.kotogram.core.telegram.account.WebCryptoStorageCipher
+import com.xbot.kotogram.core.telegram.extensions.passingFailure
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.scope.Scope
 
@@ -21,7 +22,10 @@ internal actual fun <T> platformDataStore(
     scope: CoroutineScope,
 ): DataStore<T> = DataStoreFactory.create(
     storage = WebOpfsStorage(serializer, location),
-    corruptionHandler = ReplaceFileCorruptionHandler { serializer.defaultValue },
+    corruptionHandler = ReplaceFileCorruptionHandler { corruption ->
+        corruption.passingFailure()?.let { throw it }
+        serializer.defaultValue
+    },
     scope = scope,
 )
 

@@ -14,6 +14,8 @@ internal class ChatListOrder(
 
     val size: Int get() = orders.size
 
+    operator fun contains(chatId: Long): Boolean = chatId in orders
+
     fun placing(
         chatId: Long,
         order: Long,

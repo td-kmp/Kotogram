@@ -177,6 +177,22 @@ class DefaultFileRepositoryTest {
     }
 
     @Test
+    fun aPartAnotherDownloadTookOverIsAskedAgain() = runTelegram(tdLib, root) {
+        tdLib.files[remote.id] = remote
+        tdLib.fileBytes[remote.id] = ByteArray(100) { it.toByte() }
+        tdLib.takenOverPartDownloads.set(1)
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+
+        val part = account.koinScope.get<FileRepository>()
+            .downloadFilePart(remote, offset = 10, count = 20, priority = FilePriority.StreamingDefault)
+            .getOrNull()
+
+        assertContentEquals(ByteArray(20) { (it + 10).toByte() }, part)
+        assertEquals(2, tdLib.requestsOf(client).count { it is DownloadFile })
+    }
+
+    @Test
     fun aDownloadedPartIsReadWithoutADownload() = runTelegram(tdLib, root) {
         tdLib.files[remote.id] = remote
         tdLib.fileBytes[remote.id] = ByteArray(100) { it.toByte() }

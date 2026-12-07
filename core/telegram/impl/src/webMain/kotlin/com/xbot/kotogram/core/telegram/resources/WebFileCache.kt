@@ -5,7 +5,7 @@ package com.xbot.kotogram.core.telegram.resources
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import kotlinx.coroutines.await
+import com.xbot.kotogram.core.telegram.extensions.awaitJs
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.ExperimentalWasmJsInterop
@@ -22,14 +22,14 @@ internal class WebFileCache(
     private val directories: AccountDirectories,
 ) {
     suspend fun contains(uniqueId: String): Boolean = try {
-        hasOpfsFile(name(uniqueId)).await<JsBoolean>().toBoolean()
+        hasOpfsFile(name(uniqueId)).awaitJs().toBoolean()
     } catch (e: JsException) {
         Logger.w(e) { "A cached file can't be checked" }
         false
     }
 
     suspend fun read(uniqueId: String): ByteArray? = try {
-        readOpfsFile(name(uniqueId)).await<JsString?>()?.let { Base64.decode(it.toString()) }
+        readOpfsFile(name(uniqueId)).awaitJs()?.let { Base64.decode(it.toString()) }
     } catch (e: JsException) {
         Logger.w(e) { "A cached file can't be read" }
         null
@@ -42,7 +42,7 @@ internal class WebFileCache(
         uniqueId: String,
         data: ByteArray,
     ): Boolean = try {
-        writeOpfsFile(name(uniqueId), Base64.encode(data)).await<JsAny?>()
+        writeOpfsFile(name(uniqueId), Base64.encode(data)).awaitJs()
         true
     } catch (e: JsException) {
         Logger.w(e) { "A file can't be cached" }

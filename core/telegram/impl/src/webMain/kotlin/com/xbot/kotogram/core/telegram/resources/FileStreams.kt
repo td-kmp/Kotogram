@@ -8,11 +8,11 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.extensions.awaitJs
 import io.xbot.tdlib.api.File
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
-import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -48,7 +48,8 @@ internal class FileStreams {
     }
 
     private suspend fun register(): String? = try {
-        registerStreamWorker(::answer).await<JsString>().toString()
+        registerStreamWorker(::answer).awaitJs()?.toString()
+            .also { if (it == null) Logger.w { "The stream worker doesn't control the page" } }
     } catch (e: JsException) {
         Logger.w(e) { "The stream worker wasn't registered" }
         null
@@ -83,8 +84,9 @@ internal class FileStreams {
     }
 }
 
+// Adapted from Web A's setupServiceWorker: a page left uncontrolled, as by a hard reload, asks the worker to claim it.
 @Suppress("UnusedParameter")
-private fun registerStreamWorker(onPart: (String, Int, Double, Double, JsAny) -> Unit): Promise<JsString> = js(
+private fun registerStreamWorker(onPart: (String, Int, Double, Double, JsAny) -> Unit): Promise<JsString?> = js(
     """(async () => {
         navigator.serviceWorker.addEventListener('message', (event) => {
             const request = event.data && event.data.kotogramStreamPart;
@@ -94,13 +96,20 @@ private fun registerStreamWorker(onPart: (String, Int, Double, Double, JsAny) ->
         const registration = await navigator.serviceWorker.register(
             new URL('kotogram-stream-worker/sw.js', import.meta.url),
         );
-        await navigator.serviceWorker.ready;
-        if (!navigator.serviceWorker.controller) {
+        const ready = await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller && ready.active) {
             await new Promise((resolve) => {
-                navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+                const finish = () => {
+                    clearTimeout(timeout);
+                    navigator.serviceWorker.removeEventListener('controllerchange', finish);
+                    resolve();
+                };
+                const timeout = setTimeout(finish, 3000);
+                navigator.serviceWorker.addEventListener('controllerchange', finish);
+                ready.active.postMessage({ type: 'claimClient' });
             });
         }
-        return registration.scope;
+        return navigator.serviceWorker.controller ? registration.scope : null;
     })()""",
 )
 

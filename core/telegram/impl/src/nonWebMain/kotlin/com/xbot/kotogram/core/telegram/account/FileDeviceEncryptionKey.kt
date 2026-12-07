@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.account
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -14,7 +15,13 @@ internal class FileDeviceEncryptionKey(
 ) : DeviceEncryptionKey {
     private val mutex = Mutex()
 
-    override suspend fun getOrCreate(): ByteArray = mutex.withLock { read() ?: create() }
+    override suspend fun getOrCreate(): ByteArray = mutex.withLock {
+        try {
+            read() ?: create()
+        } catch (e: IOException) {
+            throw StorageCipherException("The device key can't be read or written", e)
+        }
+    }
 
     private fun read(): ByteArray? {
         val file = Path(path)
@@ -22,11 +29,14 @@ internal class FileDeviceEncryptionKey(
         return SystemFileSystem.source(file).buffered().use { it.readByteArray() }.takeIf { it.size == KEY_SIZE }
     }
 
+    // Adapted from Telegram for iOS, which writes the key atomically: a torn write reads as no key yet.
     private fun create(): ByteArray {
         val key = secureRandomBytes(KEY_SIZE)
         val file = Path(path)
+        val temporary = Path("$path.tmp")
         file.parent?.let(SystemFileSystem::createDirectories)
-        SystemFileSystem.sink(file).buffered().use { it.write(key) }
+        SystemFileSystem.sink(temporary).buffered().use { it.write(key) }
+        SystemFileSystem.atomicMove(temporary, file)
         return key
     }
 

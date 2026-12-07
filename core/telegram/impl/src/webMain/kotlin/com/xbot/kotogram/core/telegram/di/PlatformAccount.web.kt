@@ -8,9 +8,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.AccountRecords
-import com.xbot.kotogram.core.telegram.account.AccountRecordsSerializer
 import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
+import com.xbot.kotogram.core.telegram.account.JsonSerializer
 import com.xbot.kotogram.core.telegram.account.NoDeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.WorkerAccountDirectories
 import io.xbot.tdlib.TdLib
@@ -44,8 +44,10 @@ internal actual fun Scope.platformAccountDirectories(): AccountDirectories =
 internal actual fun Scope.platformDeviceEncryptionKey(): DeviceEncryptionKey = NoDeviceEncryptionKey
 
 // Workaround: DataStore's createWithPath is sessionStorage on the web, which a closed tab loses.
-internal actual fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords> =
-    WebLocalStorage(AccountRecordsSerializer, "kotogram/$accountsDirectoryName/records")
+internal actual fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords> = WebLocalStorage(
+    JsonSerializer(AccountRecords.serializer(), AccountRecords()),
+    "kotogram/$accountsDirectoryName/records",
+)
 
 internal actual fun Scope.platformAppPreferences(): DataStore<Preferences> = PreferenceDataStoreFactory.create(
     storage = WebLocalStorage(PreferencesSerializer, "kotogram/$accountsDirectoryName/app"),

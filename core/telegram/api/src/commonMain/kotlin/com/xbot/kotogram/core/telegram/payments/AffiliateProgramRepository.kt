@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AffiliateProgramParameters
 import io.xbot.tdlib.api.AffiliateProgramSortOrder
@@ -8,23 +9,19 @@ import io.xbot.tdlib.api.AffiliateType
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ConnectedAffiliateProgram
 import io.xbot.tdlib.api.ConnectedAffiliatePrograms
+import io.xbot.tdlib.api.FoundAffiliateProgram
 import io.xbot.tdlib.api.FoundAffiliatePrograms
 import kotlinx.coroutines.flow.Flow
 
 interface AffiliateProgramRepository {
-    fun foundAffiliatePrograms(
+    fun foundAffiliateProgramsContext(
         affiliate: AffiliateType,
         sortOrder: AffiliateProgramSortOrder,
-    ): Flow<FoundAffiliatePrograms?>
+    ): PagedContext<FoundAffiliateProgram, FoundAffiliatePrograms>
 
-    suspend fun loadMoreFoundAffiliatePrograms(
+    fun connectedAffiliateProgramsContext(
         affiliate: AffiliateType,
-        sortOrder: AffiliateProgramSortOrder,
-    ): Either<TelegramError, Boolean>
-
-    fun connectedAffiliatePrograms(affiliate: AffiliateType): Flow<ConnectedAffiliatePrograms?>
-
-    suspend fun loadMoreConnectedAffiliatePrograms(affiliate: AffiliateType): Either<TelegramError, Boolean>
+    ): PagedContext<ConnectedAffiliateProgram, ConnectedAffiliatePrograms>
 
     suspend fun connectAffiliateProgram(
         affiliate: AffiliateType,

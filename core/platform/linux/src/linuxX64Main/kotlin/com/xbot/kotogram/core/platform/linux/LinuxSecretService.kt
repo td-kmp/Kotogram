@@ -22,8 +22,11 @@ class LinuxSecretService(
 
     fun read(): String? = memScoped {
         val failed = alloc<IntVar>()
-        val found = ktg_secret_lookup(name, failed.ptr) ?: return null
-        found.toKString().also { free(found) }
+        val found = ktg_secret_lookup(name, failed.ptr)
+        val value = found?.toKString()
+        free(found)
+        check(failed.value == 0) { "The Secret Service can't be read" }
+        value
     }
 
     fun write(value: String): Boolean = ktg_secret_store(name, label, value) != 0

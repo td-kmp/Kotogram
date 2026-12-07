@@ -28,7 +28,7 @@ class ForumTopicsReducerTest {
 
     @Test
     fun anEmptyPageEndsTheList() {
-        val state = ForumTopicsReducer.withPage(loaded, FORUM, ForumTopicsOffset(1, 1, 1), topicsOf())
+        val state = loaded.reduced(ForumTopicsAction.PageLoaded(FORUM, ForumTopicsOffset(1, 1, 1), topicsOf()))
         assertNull(state.forumTopics[FORUM]?.nextOffset)
     }
 
@@ -78,7 +78,7 @@ class ForumTopicsReducerTest {
         )
         val stale = loaded.reduced(UpdateForumTopicInfo(info = info))
         assertEquals(setOf(9), stale.forumTopics[FORUM]?.staleTopicIds?.toSet())
-        val fetched = ForumTopicsReducer.withTopic(stale, FORUM, topic(9))
+        val fetched = stale.reduced(ForumTopicsAction.TopicLoaded(FORUM, topic(9)))
         assertTrue(fetched.forumTopics[FORUM]?.staleTopicIds.orEmpty().isEmpty())
         assertTrue(9 in fetched.forumTopics[FORUM]?.topicIds.orEmpty())
     }
@@ -87,13 +87,13 @@ class ForumTopicsReducerTest {
     fun aPageKeepsAReadStateThisClientSawLater() {
         val read = loaded.reduced(read(topicId = 1, upTo = 1L shl 20))
         val stalePage = topic(1, lastMessage = older.lastMessage, order = older.order, unreadCount = 3)
-        val state = ForumTopicsReducer.withPage(read, FORUM, ForumTopicsOffset.First, topicsOf(stalePage))
+        val state = read.reduced(ForumTopicsAction.PageLoaded(FORUM, ForumTopicsOffset.First, topicsOf(stalePage)))
         assertEquals(1L shl 20, state.forumTopics[FORUM]?.topics?.get(1)?.lastReadInboxMessageId)
         assertEquals(0, state.forumTopics[FORUM]?.topics?.get(1)?.unreadCount)
     }
 
     private fun page(vararg topics: io.xbot.tdlib.api.ForumTopic) =
-        ForumTopicsReducer.withPage(AccountState(), FORUM, ForumTopicsOffset.First, topicsOf(*topics))
+        AccountState().reduced(ForumTopicsAction.PageLoaded(FORUM, ForumTopicsOffset.First, topicsOf(*topics)))
 
     private fun topicsOf(vararg topics: io.xbot.tdlib.api.ForumTopic) = ForumTopics(
         totalCount = topics.size,

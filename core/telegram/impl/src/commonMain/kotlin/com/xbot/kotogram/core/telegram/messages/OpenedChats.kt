@@ -4,28 +4,42 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.api.CloseChat
 import io.xbot.tdlib.api.OpenChat
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-// Adapted from TDLib's openChat docs: a chat stays open while any of its windows is collected.
+// Adapted from TDLib's openChat docs: a chat stays open while anything that shows it runs.
 internal class OpenedChats(
     private val client: TdClient,
 ) {
     private val mutex = Mutex()
-    private val windows = HashMap<Long, Int>()
+    private val holders = HashMap<Long, Int>()
 
-    suspend fun open(chatId: Long) = mutex.withLock {
-        val count = windows[chatId] ?: 0
-        windows[chatId] = count + 1
-        if (count == 0) client.request(OpenChat(chatId = chatId))
+    suspend fun <T> whileOpen(
+        chatId: Long,
+        block: suspend () -> T,
+    ): T {
+        var isHeld = false
+        try {
+            mutex.withLock {
+                val count = holders[chatId] ?: 0
+                holders[chatId] = count + 1
+                isHeld = true
+                if (count == 0) client.request(OpenChat(chatId = chatId))
+            }
+            return block()
+        } finally {
+            if (isHeld) withContext(NonCancellable) { close(chatId) }
+        }
     }
 
-    suspend fun close(chatId: Long) = mutex.withLock {
-        val count = (windows[chatId] ?: 1) - 1
+    private suspend fun close(chatId: Long) = mutex.withLock {
+        val count = (holders[chatId] ?: 1) - 1
         if (count > 0) {
-            windows[chatId] = count
+            holders[chatId] = count
         } else {
-            windows.remove(chatId)
+            holders.remove(chatId)
             client.request(CloseChat(chatId = chatId))
         }
     }

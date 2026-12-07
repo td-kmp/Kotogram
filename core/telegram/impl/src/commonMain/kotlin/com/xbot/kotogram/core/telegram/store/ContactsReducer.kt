@@ -1,16 +1,11 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.CloseBirthdayUser
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateContactCloseBirthdays
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
-internal object ContactsReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState = if (update is UpdateContactCloseBirthdays) {
-        state.copy(closeBirthdayUsers = update.closeBirthdayUsers.toPersistentList())
-    } else {
-        state
-    }
+internal val ContactsReducer = reducer(AccountState::closeBirthdayUsers, { copy(closeBirthdayUsers = it) }) {
+    on<UpdateContactCloseBirthdays> { it.closeBirthdayUsers.toPersistentList() }
 }

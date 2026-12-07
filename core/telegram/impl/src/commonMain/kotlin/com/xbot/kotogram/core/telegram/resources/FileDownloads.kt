@@ -3,9 +3,11 @@ package com.xbot.kotogram.core.telegram.resources
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.SearchFileDownloads
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateFileAddedToDownloads
 import io.xbot.tdlib.api.UpdateFileDownload
 import io.xbot.tdlib.api.UpdateFileDownloads
@@ -19,7 +21,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class FileDownloads : ManagedOperation {
+internal class FileDownloads(
+    private val store: AccountStore,
+) : ManagedOperation {
     val pausedFileIds: StateFlow<PersistentSet<Int>>
         field = MutableStateFlow(persistentSetOf())
 
@@ -31,7 +35,7 @@ internal class FileDownloads : ManagedOperation {
 
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            instance.client.updates.collect { update ->
+            store.actionsOf<Update>().collect { update ->
                 when (update) {
                     is UpdateFileAddedToDownloads -> {
                         pausing(update.fileDownload.fileId, update.fileDownload.isPaused)

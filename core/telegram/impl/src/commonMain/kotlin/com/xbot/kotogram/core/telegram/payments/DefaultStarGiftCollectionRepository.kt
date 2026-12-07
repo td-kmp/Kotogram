@@ -4,6 +4,8 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.GiftCollectionsAction
+import com.xbot.kotogram.core.telegram.store.GiftsAction
 import io.xbot.tdlib.api.AddGiftCollectionGifts
 import io.xbot.tdlib.api.CreateGiftCollection
 import io.xbot.tdlib.api.DeleteGiftCollection
@@ -25,12 +27,11 @@ import kotlinx.coroutines.launch
 internal class DefaultStarGiftCollectionRepository(
     private val store: AccountStore,
     private val client: TdClient,
-    private val lists: ReceivedGiftLists,
 ) : StarGiftCollectionRepository {
     override fun giftCollections(ownerId: MessageSender): Flow<List<GiftCollection>> = channelFlow {
         launch {
             client.request(GetGiftCollections(ownerId = ownerId)).onRight { found ->
-                editCollections(ownerId) { found.collections }
+                store.dispatch(GiftCollectionsAction.Loaded(ownerId, found.collections))
             }
         }
         store.state.map { it.payments.giftCollections[ownerId].orEmpty() }.distinctUntilChanged().collect { send(it) }
@@ -42,17 +43,14 @@ internal class DefaultStarGiftCollectionRepository(
         receivedGiftIds: List<String>,
     ): Either<TelegramError, GiftCollection> = client.request(
         CreateGiftCollection(ownerId = ownerId, name = name, receivedGiftIds = receivedGiftIds),
-    ).onRight { collection -> editCollections(ownerId) { it + collection } }
+    ).onRight { store.dispatch(GiftCollectionsAction.Created(ownerId, it)) }
 
     override suspend fun reorderGiftCollections(
         ownerId: MessageSender,
         collectionIds: List<Int>,
     ): Either<TelegramError, Unit> =
         client.request(ReorderGiftCollections(ownerId = ownerId, collectionIds = collectionIds)).map {
-            editCollections(ownerId) { collections ->
-                val ordered = collectionIds.mapNotNull { id -> collections.firstOrNull { it.id == id } }
-                ordered + collections.filter { it.id !in collectionIds }
-            }
+            store.dispatch(GiftCollectionsAction.Reordered(ownerId, collectionIds))
         }
 
     override suspend fun deleteGiftCollection(
@@ -60,7 +58,7 @@ internal class DefaultStarGiftCollectionRepository(
         collectionId: Int,
     ): Either<TelegramError, Unit> =
         client.request(DeleteGiftCollection(ownerId = ownerId, collectionId = collectionId)).map {
-            editCollections(ownerId) { collections -> collections.filter { it.id != collectionId } }
+            store.dispatch(GiftCollectionsAction.Deleted(ownerId, collectionId))
         }
 
     override suspend fun setGiftCollectionName(
@@ -69,7 +67,7 @@ internal class DefaultStarGiftCollectionRepository(
         name: String,
     ): Either<TelegramError, GiftCollection> = client.request(
         SetGiftCollectionName(ownerId = ownerId, collectionId = collectionId, name = name),
-    ).onRight { replacing(ownerId, it) }
+    ).onRight { store.dispatch(GiftCollectionsAction.Replaced(ownerId, it)) }
 
     override suspend fun addGiftCollectionGifts(
         ownerId: MessageSender,
@@ -99,21 +97,7 @@ internal class DefaultStarGiftCollectionRepository(
         ownerId: MessageSender,
         collection: GiftCollection,
     ) {
-        replacing(ownerId, collection)
-        lists.pages.refresh { it.ownerId == ownerId && it.filter.collectionId == collection.id }
-    }
-
-    private fun replacing(
-        ownerId: MessageSender,
-        collection: GiftCollection,
-    ) = editCollections(ownerId) { collections -> collections.map { if (it.id == collection.id) collection else it } }
-
-    private fun editCollections(
-        ownerId: MessageSender,
-        transform: (List<GiftCollection>) -> List<GiftCollection>,
-    ) = store.update { state ->
-        val collections = state.payments.giftCollections
-        val edited = collections.putting(ownerId, transform(collections[ownerId].orEmpty()))
-        state.copy(payments = state.payments.copy(giftCollections = edited))
+        store.dispatch(GiftCollectionsAction.Replaced(ownerId, collection))
+        store.dispatch(GiftsAction.OwnerChanged(ownerId, collection.id))
     }
 }

@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.isLoaded
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.store.chat
 import io.xbot.tdlib.api.ChatMember
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DefaultChatMemberRepositoryTest {
@@ -52,16 +55,18 @@ class DefaultChatMemberRepositoryTest {
         tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusBanned())
         val members = account.koinScope.get<ChatMemberRepository>()
 
-        watching(members.supergroupMembers(CHAT, SupergroupMembersFilterRecent)) { recent ->
-            watching(members.supergroupMembers(CHAT, SupergroupMembersFilterBanned())) { banned ->
-                recent.filterNotNull().first { it.isLoaded }
-                banned.filterNotNull().first { it.isLoaded }
-                members.banChatMember(CHAT, USER, bannedUntilDate = 0, revokeMessages = false)
+        val recent = members.supergroupMembersContext(CHAT, SupergroupMembersFilterRecent)
+        val banned = members.supergroupMembersContext(CHAT, SupergroupMembersFilterBanned())
+        recent.state.first { it.items.size == 1 }
+        banned.state.first { it.isLoaded }
+        tdLib.results[membersPage(SupergroupMembersFilterRecent)] = ChatMembers()
+        members.banChatMember(CHAT, USER, bannedUntilDate = 0, revokeMessages = false)
 
-                recent.filterNotNull().first { it.items.isEmpty() && it.totalCount == 0 }
-                banned.filterNotNull().first { it.items.map(ChatMember::memberId) == listOf(USER) }
-            }
-        }
+        recent.state.first { it.isLoaded && it.items.isEmpty() }
+        assertEquals(0, recent.totalCount.value)
+        banned.state.first { it.items.map(ChatMember::memberId) == [USER] }
+        recent.close()
+        banned.close()
     }
 
     @Test
@@ -81,16 +86,16 @@ class DefaultChatMemberRepositoryTest {
         tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusMember())
         val members = account.koinScope.get<ChatMemberRepository>()
 
-        watching(members.supergroupMembers(CHAT, SupergroupMembersFilterSearch(query = "petr"))) { found ->
-            watching(members.supergroupMembers(CHAT, SupergroupMembersFilterSearch(query = "sidorov"))) { other ->
-                found.filterNotNull().first { it.isLoaded }
-                other.filterNotNull().first { it.isLoaded }
-                members.setChatMemberStatus(CHAT, USER, ChatMemberStatusMember())
+        val found = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "petr"))
+        val other = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "sidorov"))
+        found.state.first { it.isLoaded }
+        other.state.first { it.isLoaded }
+        members.setChatMemberStatus(CHAT, USER, ChatMemberStatusMember())
 
-                found.filterNotNull().first { it.items.map(ChatMember::memberId) == listOf(USER) }
-                assertTrue(other.value?.items.orEmpty().isEmpty())
-            }
-        }
+        found.state.first { it.items.map(ChatMember::memberId) == [USER] }
+        assertTrue(other.state.value.items.isEmpty())
+        found.close()
+        other.close()
     }
 
     private fun membersPage(filter: SupergroupMembersFilter) =

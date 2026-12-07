@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.calls
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.isLoaded
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.Call
@@ -18,6 +20,7 @@ import io.xbot.tdlib.api.UpdateNewMessage
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class DefaultCallRepositoryTest {
     private val root = Files.createTempDirectory("kotogram-calls").toString()
@@ -50,18 +53,19 @@ class DefaultCallRepositoryTest {
         tdLib.results[SearchCallMessages(limit = 50, onlyMissed = true)] = FoundMessages(totalCount = 0)
         val history = account.koinScope.get<CallListRepository>()
 
-        watching(history.callMessages(onlyMissed = false)) { all ->
-            watching(history.callMessages(onlyMissed = true)) { missed ->
-                all.first { it?.messages?.size == 1 }
-                missed.first { it != null }
-                tdLib.sendUpdate(client, UpdateNewMessage(callMessage(2, outgoing = false)))
-                all.first { list -> list?.messages?.map { it.id } == listOf(2L, 1L) }
-                missed.first { list -> list?.messages?.map { it.id } == listOf(2L) }
-                tdLib.sendUpdate(client, UpdateDeleteMessages(chatId = CHAT, messageIds = [1], isPermanent = true))
+        val all = history.callMessagesContext(onlyMissed = false)
+        val missed = history.callMessagesContext(onlyMissed = true)
+        all.state.first { it.items.size == 1 }
+        missed.state.first { it.isLoaded }
+        tdLib.sendUpdate(client, UpdateNewMessage(callMessage(2, outgoing = false)))
+        all.state.first { state -> state.items.map { it.id } == [2L, 1L] }
+        missed.state.first { state -> state.items.map { it.id } == [2L] }
+        tdLib.sendUpdate(client, UpdateDeleteMessages(chatId = CHAT, messageIds = [1], isPermanent = true))
 
-                all.first { list -> list?.messages?.map { it.id } == listOf(2L) && list.totalCount == 1 }
-            }
-        }
+        all.state.first { state -> state.items.map { it.id } == [2L] }
+        assertEquals(1, all.totalCount.value)
+        all.close()
+        missed.close()
     }
 
     private fun call(state: io.xbot.tdlib.api.CallState) = Call(id = CALL, userId = 2, state = state)

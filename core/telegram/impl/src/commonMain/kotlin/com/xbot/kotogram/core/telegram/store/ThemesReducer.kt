@@ -3,29 +3,34 @@ package com.xbot.kotogram.core.telegram.store
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDefaultBackground
 import io.xbot.tdlib.api.UpdateEmojiChatThemes
+import kotlinx.collections.immutable.toPersistentMap
 
-internal object ThemesReducer {
-    fun reduce(
-        state: AccountState,
-        update: Update,
-    ): AccountState {
-        val themes = state.themes
-        val reduced = when (update) {
-            is UpdateEmojiChatThemes -> themes.copy(emojiChatThemes = update.chatThemes)
+internal val ThemesReducer = reducer(AccountState::themes, { copy(themes = it) }) {
+    on<UpdateEmojiChatThemes> { copy(emojiChatThemes = it.chatThemes) }
 
-            is UpdateDefaultBackground -> {
-                val defaults = themes.defaultBackgrounds
-                themes.copy(
-                    defaultBackgrounds = if (update.forDarkTheme) {
-                        defaults.copy(dark = update.background)
-                    } else {
-                        defaults.copy(light = update.background)
-                    },
-                )
+    on<UpdateDefaultBackground> { update ->
+        val defaults = defaultBackgrounds
+        copy(
+            defaultBackgrounds = if (update.forDarkTheme) {
+                defaults.copy(dark = update.background)
+            } else {
+                defaults.copy(light = update.background)
+            },
+        )
+    }
+
+    on<ThemesAction.InstalledBackgroundsLoaded> {
+        copy(installedBackgrounds = installedBackgrounds.putting(it.forDarkTheme, it.backgrounds))
+    }
+    on<ThemesAction.InstalledBackgroundRemoved> { removed ->
+        copy(
+            installedBackgrounds = installedBackgrounds.mapValues { entry ->
+                entry.value.filter {
+                    it.id !=
+                        removed.backgroundId
+                }
             }
-
-            else -> return state
-        }
-        return state.copy(themes = reduced)
+                .toPersistentMap(),
+        )
     }
 }

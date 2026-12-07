@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface ChatListRepository {
-    fun chatList(list: ChatList): Flow<List<ChatListEntry>>
+    fun chatList(
+        list: ChatList,
+        count: Int,
+    ): Flow<List<ChatListEntry>>
 
     suspend fun loadMore(list: ChatList): Either<TelegramError, Boolean>
 
