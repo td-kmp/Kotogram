@@ -4,6 +4,48 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, committed, not pushed):
+- **Reducers:** every reducer is an `AccountReducer`. One that owns a part of the state extends `SliceReducer`
+  (Redux's `combineReducers`, the developer's pick); `BlockLists`, `ChatLists` and `NotificationSettings` read other
+  parts and stay whole. States are data classes of `StoreState`, compared by identity, so the hand-written `copy`s are
+  gone. `AccountStore.view`, `stateView`, `askedView` and `me` replace the chains each repository repeated.
+- **Message history:** TDLib counts `from_message_id` itself in a negative offset (`OrderedMessage.cpp:397-403`), so a
+  window around a message asked for one too few later ones and took itself for the chat's end. The rule now lives in
+  `MessageHistorySource` (`around`, `laterThan`, `earlierThan`), and `FakeTdLib.pageOf` pages as TDLib does. Scheduled
+  messages stay out of a window and out of a topic's last message, as iOS keeps them in namespaces of their own.
+- **Reading as iOS** (the developer's pick): `MessageHistoryRepository.installInteractiveReadMessagesAction`. A window
+  reads nothing; the screen installs the action while it can read and shows the end
+  (`ChatHistoryListNode.updateReadHistoryActions`), and views what is on screen itself.
+- **Accounts:**
+  - an instance TDLib can't open keeps its files; only a wrong key (401) starts the database over, as iOS's
+    `SqliteValueBox` recreates it. A second copy of the desktop app used to delete the running one's account;
+  - at a cold start the current account is published first and alone, the others together
+    (`SharedAccountContext.swift`), so another account no longer flashes as the primary one;
+  - `AccountLoggedOut` keeps TDLib's log out as iOS's `Account.loggedOut`, however fast the instance closes;
+  - the device key is written atomically, and Android replaces it only when it can't come back (no file, no wrapping
+    key, a bad tag); a Keystore that fails for now leaves the accounts closed for this run.
+- **Paged lists:** `ViewedEntries` is what `PagedListLoader` and `PageLoader` share: a lock for each key, any viewer
+  loads a list that isn't loaded, and nothing is written for a key nobody views.
+- **Chat list** (the developer's pick): `ChatListRepository.chatList(list, count)`; the screen starts with 50 chats,
+  as iOS's `.initial(count: 50)`, and asks for 50 more at the end.
+- **Also:** `updateMessageContainsUnreadPollVotes`, `updateMessageEphemeralContent` and `updateFileGenerationStop` are
+  handled; a part download another `downloadFile` took over (TDLib's 200) is asked again; stories removed from an
+  album leave its list; `OpenChat` and `OpenGiftAuction` no longer leak when cancelled.
+- **Checked:** 241 JVM tests of `core:telegram:impl`, 13 of `feature:chats:impl`, spotless, detekt; `core:telegram:impl`
+  compiles for Android, wasm and the iOS simulator, `shared` for the JVM. **Not run:** the app, and the Keystore's
+  path on a device.
+- **Open from the review:**
+  - every history window closes and opens its chat again (iOS keeps a peer polled for the screen's life);
+  - `prefetchFile` and `downloadFilePart` aren't counted when the last waiter of `downloadFile` cancels;
+  - a file generation can't resume after a restart (the source is only in memory);
+  - on the web `status()` shows a file moved into OPFS as not downloaded;
+  - a push at a cold start goes to the accounts ready first, not to its receiver;
+  - `updateServiceNotification`, `updateOwnedGramCount`, `updateChatJoinResult` and `updateStickerSet` are unhandled,
+    and a notification's sound id is dropped;
+  - a sole account that can't be opened still shows the splash; iOS's three failed opens before a wipe aren't ported,
+    as TDLib gives no errno;
+  - 242 `.map { }` over `Ok`, and `Update*` classes used as models in the api.
+
 **2026-12-07: KTG-11, sign-in and close fixes** (`bugfix/KTG-11-sign-in-scope`):
 - **The sign-in and the account are separate roots**, as iOS's `UnauthorizedApplicationContext` and
   `AuthorizedApplicationContext` (`AppDelegate.swift:1571-1590` at `4334a02`). The sign-in's root showed the chat list on
@@ -718,7 +760,7 @@ Checked on 2026-11-10, on a second Mac and committed as `afb3131` ("wip fixes", 
 - Checked on 2026-11-11: `components` compiles for the JVM, Android, wasm and iOS (with both metadata tasks), `shared` for the JVM, Android, wasm and iOS metadata, `catalog-app` and `jvm-app`; the app builds with `xcodebuild`; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. All 60 catalog screenshots were recorded again (the bar is 4 lower in every page); `network-image` still differs from run to run. On the simulator: the picker (above) and the bar beside UIKit's. Not run: Android and the web as apps, the desktop catalog with the new bar, iOS below 26, a device.
 - After that, the same night, the picker's list, `ListItem`'s touch look and `ScrollThumb` changed, and only `components` and `catalog-app` were compiled, for the JVM; `components`' 8 JVM tests, `spotlessCheck` and `detekt` pass. Not compiled: Android, iOS and wasm, `shared` and the apps. Not run again: the iOS picker on the simulator. The Material picker and the scroller's motion were seen only in a JVM render with a faked platform. The catalog's screenshots of the scroller's page are stale: record them again (`:catalog-app:recordRoborazziJvm`).
 
-Next task number after it: **KTG-10**.
+Next task number: **KTG-13**.
 
 **Committed on 2026-11-10 after `afb3131`, not pushed: the design system split, `appkit` and JDK 25** ([design/designsystem.md](design/designsystem.md#modules)):
 - `core:designsystem` is `:theme` (every token, media queries, styles, transitions, previews, `KotogramWindow`), `:components`, `:icons` and `:appkit`, as AnilibriaRefresh's design system. Packages didn't move. `KotogramTheme` no longer installs the platform components: `ProvidePlatformComponents` does, at `App`'s root and the catalog's. `PlatformInfo` is public under `@InternalDesignSystemApi`.
