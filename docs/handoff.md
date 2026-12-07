@@ -4,6 +4,20 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-07: KTG-11, sign-in and close fixes** (`bugfix/KTG-11-sign-in-scope`):
+- **The sign-in and the account are separate roots**, as iOS's `UnauthorizedApplicationContext` and
+  `AuthorizedApplicationContext` (`AppDelegate.swift:1571-1590` at `4334a02`). The sign-in's root showed the chat list on
+  `Ready` inside `sign-in-N`, where `ChatListViewModel` isn't (`NoDefinitionFoundException`); now its root is always
+  `AuthRoute` and the account's always `ChatListRoute`. `AuthViewModel` keeps its last step on `Ready` until the account
+  takes over; `toRoute()` and `Navigator.setRoot` are gone.
+- **Closing the app no longer logs out.** `SharedAccountContext` took `Closing`/`Closed` for a log out, so the shutdown
+  hook's `Close` marked the account `LoggedOut` and the next start sent `LogOut`; the sign-in in progress was dropped the
+  same way. Only `LoggingOut` counts now: TDLib's `Close` never passes it (`AuthManager::on_closing`).
+  `TelegramTestRuntime` gives the DataStores their own scope, so a test can restart in one process.
+- **Open:** a failed `setTdlibParameters` (`TdlibInstances.initialize`) now leaves its record until the next start.
+- **Checked:** the jvm tests of `core:telegram:impl` (233), `core:navigation:impl` and `shared`, spotless, detekt.
+  **Not run:** the app itself (sign in, quit, start again).
+
 **2026-12-07: KTG-10, build-logic**, merged into `main` ([PR #4](https://github.com/td-kmp/Kotogram/pull/4)), as NiA
 and InfinNews, the convention plugin after tdlib-kmp's `tdlib-library` (CLAUDE.md, Build):
 - `build-logic/convention` with `kotogram.kotlin.multiplatform`, `kotogram.kotlin.jvm`, `kotogram.android.application`

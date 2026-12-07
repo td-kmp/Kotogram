@@ -53,27 +53,6 @@ class DefaultNavigatorTest {
         assertEquals([Settings], navigator.backStack)
     }
 
-    @Test
-    fun aRootOfTheSameClassKeepsTheTabs() {
-        navigator.navigate(Chats(folder = 3))
-        navigator.navigate(Settings)
-        navigator.setRoot(Chats())
-
-        navigator.navigate(Chats(folder = 3))
-        assertEquals([Chats(folder = 3)], navigator.backStack)
-        navigator.navigate(Settings)
-        assertEquals([Settings], navigator.backStack)
-    }
-
-    @Test
-    fun anotherRootStartsOver() {
-        navigator.navigate(Settings)
-        navigator.setRoot(Login)
-
-        assertEquals([Login], navigator.backStack)
-        assertEquals(null, navigator.currentTopLevel)
-    }
-
     private data class Chats(
         val folder: Int = 0,
     ) : TopLevelNavKey
@@ -81,8 +60,6 @@ class DefaultNavigatorTest {
     private data object Settings : TopLevelNavKey
 
     private data object Language : NavKey
-
-    private data object Login : NavKey
 
     private data class Chat(
         val id: Long,

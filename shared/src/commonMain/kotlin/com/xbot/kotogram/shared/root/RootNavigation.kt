@@ -8,9 +8,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -35,16 +35,16 @@ import com.xbot.kotogram.core.navigation.rememberSharedViewModelStoreNavEntryDec
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.emptypeer_description
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.UnauthorizedAccount
+import com.xbot.kotogram.core.telegram.extensions.isLoginStep
+import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
-import com.xbot.kotogram.shared.extensions.toRoute
 import com.xbot.kotogram.shared.screen.splash.SplashScreen
-import io.xbot.tdlib.api.AuthorizationState
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
@@ -65,13 +65,7 @@ internal fun RootNavigation(modifier: Modifier = Modifier) {
         val primary = active.primary
         val auth = active.currentAuth
         when {
-            primary != null -> Account(
-                primary.id,
-                primary.koinScope,
-                primary.authorizationState,
-                covered = auth != null,
-            )
-
+            primary != null -> AuthorizedContext(primary, covered = auth != null)
             auth == null -> SplashScreen()
         }
 
@@ -81,40 +75,55 @@ internal fun RootNavigation(modifier: Modifier = Modifier) {
             } else {
                 null
             }
-            Account(auth.id, auth.koinScope, auth.authorizationState, covered = false, onRootBack = onRootBack)
+            UnauthorizedContext(auth, onRootBack)
+        }
+    }
+}
+
+// Adapted from Telegram for iOS's AuthorizedApplicationContext: an account is shown only once it is signed in.
+@Composable
+private fun AuthorizedContext(
+    account: Account,
+    covered: Boolean,
+) {
+    key(account.id) {
+        ProvideAccountScope(account.koinScope) {
+            AccountNavigation(root = ChatListRoute(), covered = covered, onRootBack = null)
+        }
+    }
+}
+
+// Adapted from Telegram for iOS's UnauthorizedApplicationContext: it holds only the sign-in, to its end.
+@Composable
+private fun UnauthorizedContext(
+    auth: UnauthorizedAccount,
+    onRootBack: (() -> Unit)?,
+) {
+    key(auth.id) {
+        val started by produceState(auth.authorizationState.value.isLoginStep, auth) {
+            auth.authorizationState.first { it.isLoginStep }
+            value = true
+        }
+        ProvideAccountScope(auth.koinScope) {
+            if (started) {
+                AccountNavigation(root = AuthRoute, covered = false, onRootBack = onRootBack)
+            } else {
+                SplashScreen()
+            }
         }
     }
 }
 
 @OptIn(KoinExperimentalAPI::class, KoinDelicateAPI::class)
 @Composable
-private fun Account(
-    id: AccountRecordId,
+private fun ProvideAccountScope(
     koinScope: Scope,
-    authorizationState: StateFlow<AuthorizationState?>,
-    covered: Boolean,
-    onRootBack: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
-    key(id) {
-        val roots = remember(authorizationState) { authorizationState.mapNotNull { it.toRoute() } }
-        val root by roots.collectAsStateWithLifecycle(initialValue = authorizationState.value.toRoute())
-
-        UnboundKoinScope(koinScope) {
-            val imageLoader = remember(koinScope) { koinScope.getOrNull<ImageLoader>() }
-            CompositionLocalProvider(LocalImageLoader provides (imageLoader ?: LocalImageLoader.current)) {
-                Surface(Modifier.fillMaxSize()) {
-                    val current = root
-                    if (current != null) {
-                        AccountNavigation(
-                            root = current,
-                            covered = covered,
-                            onRootBack = onRootBack,
-                        )
-                    } else {
-                        SplashScreen()
-                    }
-                }
-            }
+    UnboundKoinScope(koinScope) {
+        val imageLoader = remember(koinScope) { koinScope.getOrNull<ImageLoader>() }
+        CompositionLocalProvider(LocalImageLoader provides (imageLoader ?: LocalImageLoader.current)) {
+            Surface(Modifier.fillMaxSize(), content = content)
         }
     }
 }
@@ -128,9 +137,6 @@ private fun AccountNavigation(
 ) {
     val state = rememberNavigationState(startRoute = root, serializersModule = koinNavSerializersModule())
     val navigator = remember(state) { DefaultNavigator(state) }
-    LaunchedEffect(navigator, root) {
-        navigator.setRoot(root)
-    }
 
     if (onRootBack != null) {
         NavigationBackHandler(
