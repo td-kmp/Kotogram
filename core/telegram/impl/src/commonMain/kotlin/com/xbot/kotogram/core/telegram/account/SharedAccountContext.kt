@@ -6,7 +6,7 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.isEnding
+import com.xbot.kotogram.core.telegram.extensions.isLoggingOut
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -157,7 +157,7 @@ class SharedAccountContext internal constructor(
                     }
                 }
 
-                state.isEnding || state.isLoginStep -> accountManager.transaction { logoutFromAccount(id) }
+                state.isLoggingOut || state.isLoginStep -> accountManager.transaction { logoutFromAccount(id) }
             }
         }
     }
@@ -189,7 +189,7 @@ class SharedAccountContext internal constructor(
             instance.authorizationState.collect { state ->
                 when {
                     state.isSignedIn -> authorize(instance)
-                    state.isEnding -> accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
+                    state.isLoggingOut -> accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
                 }
             }
         }

@@ -1,8 +1,11 @@
 package com.xbot.kotogram.core.telegram.account
 
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.xbot.kotogram.core.telegram.AppCoroutineScope
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
+import com.xbot.kotogram.core.telegram.di.platformAccountRecordsStorage
 import com.xbot.kotogram.core.telegram.di.telegramImplModule
 import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
@@ -15,7 +18,9 @@ import io.xbot.tdlib.api.OptionValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,10 +29,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.Path.Companion.toPath
 import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -94,6 +101,7 @@ internal fun runTelegram(
         withTimeout(20.seconds) {
             val foreground = MutableStateFlow(true)
             val networkTypes = MutableSharedFlow<NetworkType>(replay = 1).apply { tryEmit(networkType) }
+            val storageScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val app = koinApplication {
                 modules(
                     telegramImplModule,
@@ -104,6 +112,21 @@ internal fun runTelegram(
                         single { ApplicationBindings(foreground, webProxyCarrierHost, notificationToken) }
                         single { NetworkTypeManager(get(AppCoroutineScope), networkTypes) }
                         single<StorageCipher> { FakeStorageCipher() }
+                        // Workaround: DataStore holds its file until its scope ends, so a restart in one process needs its own scope.
+                        single {
+                            AccountManager(
+                                DataStoreFactory.create(
+                                    storage = platformAccountRecordsStorage(),
+                                    scope = storageScope,
+                                ),
+                            )
+                        }
+                        single {
+                            val preferences = PreferenceDataStoreFactory.createWithPath(scope = storageScope) {
+                                "$root/app.preferences_pb".toPath()
+                            }
+                            AppStorage(tdlibDirectory = root, preferences = preferences)
+                        }
                         scope(AccountScope) {
                             scoped<TdlibOptions> { TestOptions(options) }
                         }
@@ -119,6 +142,7 @@ internal fun runTelegram(
                 withContext(NonCancellable) {
                     runtime.context.closeAll()
                     app.koin.get<CoroutineScope>(AppCoroutineScope).cancel()
+                    storageScope.coroutineContext.job.cancelAndJoin()
                     app.close()
                 }
             }

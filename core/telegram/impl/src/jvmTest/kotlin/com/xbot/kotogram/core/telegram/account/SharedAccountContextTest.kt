@@ -7,6 +7,7 @@ import io.xbot.tdlib.api.OptionValueBoolean
 import io.xbot.tdlib.api.SetOption
 import io.xbot.tdlib.api.SetTdlibParameters
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -14,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class SharedAccountContextTest {
     private val root = Files.createTempDirectory("kotogram-accounts").toString()
@@ -144,6 +146,34 @@ class SharedAccountContextTest {
 
         runtime(before = { resumed = createAuth().id }) {
             assertEquals(resumed, awaitAuth().id)
+        }
+    }
+
+    @Test
+    fun anAccountOutlivesClosingTheApp() {
+        var account: AccountRecordId? = null
+        runtime {
+            account = signIn(userId = 42).id
+            context.closeAll()
+            val loggedOut = withTimeoutOrNull(1.seconds) {
+                accountManager.records.first { records -> records.records.any(AccountRecord::isLoggedOut) }
+            }
+            assertNull(loggedOut)
+        }
+
+        runtime {
+            assertEquals(account, context.active.first { it.primary != null }.primary?.id)
+            assertTrue(tdLib.requestsOf(clientOf(checkNotNull(account))).none { it is LogOut })
+        }
+    }
+
+    @Test
+    fun aSignInOutlivesClosingTheApp() {
+        var auth: AccountRecordId? = null
+        runtime { auth = awaitAuth().id }
+
+        runtime {
+            assertEquals(auth, awaitAuth().id)
         }
     }
 

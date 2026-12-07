@@ -16,3 +16,6 @@ internal val AuthorizationState?.isSignedIn: Boolean
 internal val AuthorizationState?.isEnding: Boolean
     get() = this is AuthorizationStateLoggingOut || this is AuthorizationStateClosing ||
         this is AuthorizationStateClosed
+
+internal val AuthorizationState?.isLoggingOut: Boolean
+    get() = this is AuthorizationStateLoggingOut
