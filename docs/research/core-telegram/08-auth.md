@@ -187,5 +187,6 @@ and restarting a sign-in, switching to the new account, and keeping the server's
   1.8.71-1.0.0-alpha04. TDLib's schema says "for official Android and iOS applications only; pass null otherwise".
 - **What it costs:** a third-party client can't send the settings at all. So `setAuthenticationPhoneNumber` still goes
   without them: no stored login tokens, which iOS and Telegram X send, and no missed calls.
-- **What would fix it:** the field nullable in the library's generator.
+- **What would fix it:** the field nullable in the library's generator
+  ([td-kmp/tdlib-kmp#14](https://github.com/td-kmp/tdlib-kmp/issues/14), with 74 more fields of the same kind).
 

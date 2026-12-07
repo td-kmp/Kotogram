@@ -4,7 +4,8 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
-**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, committed, not pushed):
+**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, both passes
+committed, not pushed):
 - **Reducers:** every reducer is an `AccountReducer`. One that owns a part of the state extends `SliceReducer`
   (Redux's `combineReducers`, the developer's pick); `BlockLists`, `ChatLists` and `NotificationSettings` read other
   parts and stay whole. States are data classes of `StoreState`, compared by identity, so the hand-written `copy`s are
@@ -31,17 +32,53 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Also:** `updateMessageContainsUnreadPollVotes`, `updateMessageEphemeralContent` and `updateFileGenerationStop` are
   handled; a part download another `downloadFile` took over (TDLib's 200) is asked again; stories removed from an
   album leave its list; `OpenChat` and `OpenGiftAuction` no longer leak when cancelled.
-- **Checked:** 241 JVM tests of `core:telegram:impl`, 13 of `feature:chats:impl`, spotless, detekt; `core:telegram:impl`
-  compiles for Android, wasm and the iOS simulator, `shared` for the JVM. **Not run:** the app, and the Keystore's
-  path on a device.
+- **Second pass** (what the first one skimmed, each part against iOS, Telegram X, Web A or TDLib):
+  - a cipher that fails for now no longer costs the Mini Apps' secure storage: only data its key doesn't open is
+    corrupt, as in DataStore's `AeadSerializer`; a Keystore, Keychain or secret store that fails fails the call and
+    keeps the file. DataStore's OPFS storage calls any failed read corruption, so the web's handler throws such a
+    failure again;
+  - the desktop's secret stores give nothing only for a missing item (`errSecItemNotFound`, `ERROR_NOT_FOUND`, a
+    lookup without a `GError`) and throw otherwise, so a locked store no longer replaces the key; the macOS item is
+    updated in place, and a stored key of the wrong size is made anew;
+  - iOS makes the storage key only when the Keychain has none, and releases the tag and errors it created;
+  - a proxy TDLib refuses leaves the one before on: only disabled proxies are removed, as Telegram X's
+    `cleanupProxies`; before, every proxy went and the connection was direct;
+  - a device key file that can't be read keeps the accounts closed for the run instead of ending the app; account
+    directories that can't be listed or deleted are logged, as on the web;
+  - on the web every awaited promise goes through `awaitJs`: kotlinx-coroutines' `await` turns a rejection into a plain
+    `Exception`, so no `catch (e: JsException)` caught one. The stream worker claims a page it doesn't control, as
+    after a hard reload, and the page gives up after 3 s, as Web A;
+  - a chat whose active stories have order 0 stays out of the story list (`td_api.tl`, `StoryManager.cpp`).
+- **Checked:** 249 JVM tests of `core:telegram:impl` (8 of them the second pass's), 13 of `feature:chats:impl`,
+  spotless, detekt; `core:telegram:impl` compiles for Android, wasm and the iOS simulator, `core:platform` for macOS,
+  Linux and Windows, `shared` for the JVM. **Not run:** the app, the Keystore's and the Keychain's paths on a device,
+  the web in a browser.
 - **Open from the review:**
   - every history window closes and opens its chat again (iOS keeps a peer polled for the screen's life);
   - `prefetchFile` and `downloadFilePart` aren't counted when the last waiter of `downloadFile` cancels;
   - a file generation can't resume after a restart (the source is only in memory);
   - on the web `status()` shows a file moved into OPFS as not downloaded;
   - a push at a cold start goes to the accounts ready first, not to its receiver;
-  - `updateServiceNotification`, `updateOwnedGramCount`, `updateChatJoinResult` and `updateStickerSet` are unhandled,
-    and a notification's sound id is dropped;
+  - 58 of 202 update types are handled nowhere, 27 of them for bots only; among the rest Saved Messages topics, quick
+    replies, a bot's pending messages, `updateServiceNotification`, `updateOwnedGramCount`, `updateChatJoinResult` and
+    `updateStickerSet`. A notification's sound id is dropped;
+  - a 406 is `Silent`, and the server sends `UPDATE_APP_TO_LOGIN` as one, so `AppOutdated` never comes; the text would
+    arrive as `updateServiceNotification`;
+  - six flows over TDLib's updates lose what comes without a collector, `tonConnectSessionsToDisconnect` and
+    `storyPostResults` among them;
+  - four local edits of gift lists differ from iOS's contexts: a resale price, the order after unpinning, unsaving a
+    pinned gift, a bought gift in the seller's list;
+  - nothing handles an exception out of a `launch`, which ends the app on Android and iOS;
+  - that a failed `SecKeyCreateDecryptedData` with the key at hand always means other data isn't checked on a device;
+  - **tdlib-kmp** (issues filed 2026-12-07, to go into one of its releases):
+    [#14](https://github.com/td-kmp/tdlib-kmp/issues/14) fields documented "pass null" in classes are generated
+    non-null. TDLib sends a draft that replies without a quote with `quote: null`, so such a chat's `updateNewChat`
+    doesn't decode and the chat never reaches Kotogram; a plain photo or video, a reply without a quote, send options and
+    the phone number's settings (login tokens) can't be built.
+    [#15](https://github.com/td-kmp/tdlib-kmp/issues/15) `Messages.messages` is a nullable list, not a list of nullable
+    messages, so `getMessages` with a missing id and a partly failed `forwardMessages` don't decode.
+    [#16](https://github.com/td-kmp/tdlib-kmp/issues/16) `@param_description` isn't parsed.
+    [#17](https://github.com/td-kmp/tdlib-kmp/issues/17) an update that doesn't decode is dropped without a trace;
   - a sole account that can't be opened still shows the splash; iOS's three failed opens before a wipe aren't ported,
     as TDLib gives no errno;
   - 242 `.map { }` over `Ok`, and `Update*` classes used as models in the api.
