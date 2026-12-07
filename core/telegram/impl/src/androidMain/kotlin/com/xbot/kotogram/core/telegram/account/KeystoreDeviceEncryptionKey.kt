@@ -10,9 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.security.GeneralSecurityException
 import java.security.KeyStore
-import java.security.ProviderException
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -30,7 +28,7 @@ internal class KeystoreDeviceEncryptionKey(
     }
 
     // Workaround: only a key that can't come back is replaced; a Keystore that fails for now must not cost the accounts.
-    private fun read(): ByteArray? = keystore("read") {
+    private fun read(): ByteArray? = keystore("The device key can't be read") {
         val stored = keyFile().takeIf(File::exists)?.readBytes()
         val wrappingKey = storedWrappingKey()
         if (stored == null || wrappingKey == null || stored.size <= IV_SIZE) null else unwrap(stored, wrappingKey)
@@ -48,7 +46,7 @@ internal class KeystoreDeviceEncryptionKey(
         null
     }
 
-    private fun create(): ByteArray = keystore("written") {
+    private fun create(): ByteArray = keystore("The device key can't be written") {
         val key = secureRandomBytes(KEY_SIZE)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, storedWrappingKey() ?: newWrappingKey())
@@ -56,20 +54,6 @@ internal class KeystoreDeviceEncryptionKey(
         temporary.writeBytes(cipher.iv + cipher.doFinal(key))
         if (!temporary.renameTo(keyFile())) throw IOException("The device key wasn't moved into place")
         key
-    }
-
-    @Suppress("ThrowsCount")
-    private inline fun <T> keystore(
-        action: String,
-        block: () -> T,
-    ): T = try {
-        block()
-    } catch (e: GeneralSecurityException) {
-        throw StorageCipherException("The device key can't be $action", e)
-    } catch (e: ProviderException) {
-        throw StorageCipherException("The device key can't be $action", e)
-    } catch (e: IOException) {
-        throw StorageCipherException("The device key can't be $action", e)
     }
 
     private fun storedWrappingKey(): SecretKey? =

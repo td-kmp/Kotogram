@@ -5,8 +5,9 @@ import androidx.datastore.core.okio.OkioSerializer
 import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
+import okio.IOException
 
-// Adapted from DataStore's AeadSerializer in datastore-tink: the wrapped serializer's bytes are encrypted whole.
+// Adapted from DataStore's AeadSerializer: only data its key doesn't open is corrupt; a key not to be had now fails.
 internal class EncryptedSerializer<T>(
     private val serializer: OkioSerializer<T>,
     private val cipher: StorageCipher,
@@ -15,11 +16,8 @@ internal class EncryptedSerializer<T>(
         get() = serializer.defaultValue
 
     override suspend fun readFrom(source: BufferedSource): T {
-        val plaintext = try {
-            cipher.decrypt(source.readByteArray())
-        } catch (e: StorageCipherException) {
-            throw CorruptionException("A storage can't be decrypted", e)
-        }
+        val ciphertext = source.readByteArray()
+        val plaintext = if (ciphertext.isEmpty()) ciphertext else decrypt(ciphertext)
         return serializer.readFrom(Buffer().write(plaintext))
     }
 
@@ -29,6 +27,17 @@ internal class EncryptedSerializer<T>(
     ) {
         val plaintext = Buffer()
         serializer.writeTo(t, plaintext)
-        sink.write(cipher.encrypt(plaintext.readByteArray()))
+        val ciphertext = try {
+            cipher.encrypt(plaintext.readByteArray())
+        } catch (e: StorageCipherException) {
+            throw IOException(e.message, e)
+        }
+        sink.write(ciphertext)
+    }
+
+    private suspend fun decrypt(ciphertext: ByteArray): ByteArray = try {
+        cipher.decrypt(ciphertext)
+    } catch (e: StorageCipherException) {
+        throw if (e.isDataLost) CorruptionException("A storage can't be decrypted", e) else IOException(e.message, e)
     }
 }
