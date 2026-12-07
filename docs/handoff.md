@@ -4,17 +4,32 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
-**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, both passes
-committed, not pushed):
-- **Reducers:** every reducer is an `AccountReducer`. One that owns a part of the state extends `SliceReducer`
-  (Redux's `combineReducers`, the developer's pick); `BlockLists`, `ChatLists` and `NotificationSettings` read other
-  parts and stay whole. States are data classes of `StoreState`, compared by identity, so the hand-written `copy`s are
-  gone. `AccountStore.view`, `stateView`, `askedView` and `me` replace the chains each repository repeated.
+**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, two passes
+committed, the third (store and lists) not yet; nothing pushed):
+- **Store, strict Redux** (the developer's picks): `AccountStore` folds TDLib's updates and this account's own
+  `AccountAction`s through `Reducer`s written in Redux Toolkit's `createReducer` style (`reducer(slice, with) { on<A>
+  { … } }`, `accountReducer { }`, `onMessageChange`); a repository writes only by `store.dispatch`, and
+  `AccountStore.update` is gone. Only the store reads `TdClient.updates`; the rest read `store.changes` or
+  `actionsOf<T>()`, as RTK's listener middleware. The store lives in the sign-in's scope too, as iOS's
+  `UnauthorizedAccountStateManager`. Pending messages, the connection state and `is_premium` are slices now. States are
+  data classes of `StoreState`, compared by identity; `AccountStore.view`, `stateView`, `askedView` and `me` read it.
+- **Paged lists are contexts** (the developer's pick): a list iOS keeps as a context is a `PagedContext` over Paginator
+  10.4.0's `CursorPaginator` (`CursorPagedContext`, made by `pagedContext`, `offsetContext` or `listContext`), held by
+  the screen and closed with it. It follows the account through events on `store.changes`: `on<A>` (Paginator's
+  `CursorReactiveEvent`s), `onFirstPage` (iOS's `toggleStarGiftsNotifications`), `onRefreshHead` (iOS's
+  `StarsTransactionsContextImpl`) and `ListChange.arranging` (the loaded items set anew, as iOS's contexts do). Ported
+  on the way: `PeerStoryListContext` (a story takes its place by pins, then date; an album asks its stories again when
+  they change), and `ProfileGiftsContext`'s order after pinning and after hiding a pinned gift. `PagedListLoader`,
+  `PageLoader`, `ViewedEntries` and the lists' slices are gone; `PagedList` stays for lists TDLib keeps itself.
+- **History** is a `MessageHistoryContext`, paged both ways from its anchor (`HistoryCursor.Opening`, `Before`,
+  `After`); its first page is what the window loaded before.
+- **One-shot events** (`callSignalingData`, `storyPostResults` and four more) wait in `BufferedEvents` (a channel of
+  64 that drops the oldest) until something collects them; their repositories bind `ManagedOperation`.
 - **Message history:** TDLib counts `from_message_id` itself in a negative offset (`OrderedMessage.cpp:397-403`), so a
   window around a message asked for one too few later ones and took itself for the chat's end. The rule now lives in
   `MessageHistorySource` (`around`, `laterThan`, `earlierThan`), and `FakeTdLib.pageOf` pages as TDLib does. Scheduled
   messages stay out of a window and out of a topic's last message, as iOS keeps them in namespaces of their own.
-- **Reading as iOS** (the developer's pick): `MessageHistoryRepository.installInteractiveReadMessagesAction`. A window
+- **Reading as iOS** (the developer's pick): `MessageHistoryRepository.installInteractiveReadMessagesAction`. A history
   reads nothing; the screen installs the action while it can read and shows the end
   (`ChatHistoryListNode.updateReadHistoryActions`), and views what is on screen itself.
 - **Accounts:**
@@ -25,8 +40,6 @@ committed, not pushed):
   - `AccountLoggedOut` keeps TDLib's log out as iOS's `Account.loggedOut`, however fast the instance closes;
   - the device key is written atomically, and Android replaces it only when it can't come back (no file, no wrapping
     key, a bad tag); a Keystore that fails for now leaves the accounts closed for this run.
-- **Paged lists:** `ViewedEntries` is what `PagedListLoader` and `PageLoader` share: a lock for each key, any viewer
-  loads a list that isn't loaded, and nothing is written for a key nobody views.
 - **Chat list** (the developer's pick): `ChatListRepository.chatList(list, count)`; the screen starts with 50 chats,
   as iOS's `.initial(count: 50)`, and asks for 50 more at the end.
 - **Also:** `updateMessageContainsUnreadPollVotes`, `updateMessageEphemeralContent` and `updateFileGenerationStop` are
@@ -49,9 +62,9 @@ committed, not pushed):
     `Exception`, so no `catch (e: JsException)` caught one. The stream worker claims a page it doesn't control, as
     after a hard reload, and the page gives up after 3 s, as Web A;
   - a chat whose active stories have order 0 stays out of the story list (`td_api.tl`, `StoryManager.cpp`).
-- **Checked:** 249 JVM tests of `core:telegram:impl` (8 of them the second pass's), 13 of `feature:chats:impl`,
-  spotless, detekt; `core:telegram:impl` compiles for Android, wasm and the iOS simulator, `core:platform` for macOS,
-  Linux and Windows, `shared` for the JVM. **Not run:** the app, the Keystore's and the Keychain's paths on a device,
+- **Checked:** 250 JVM tests of `core:telegram:impl`, 13 of `feature:chats:impl`, `shared`'s `KoinGraphTest`,
+  spotless, detekt; `core:telegram:impl` compiles for Android, wasm and the iOS simulator, `shared` for the JVM (the
+  second pass also built `core:platform` for macOS, Linux and Windows). **Not run:** the app, the Keystore's and the Keychain's paths on a device,
   the web in a browser.
 - **Open from the review:**
   - every history window closes and opens its chat again (iOS keeps a peer polled for the screen's life);
@@ -64,10 +77,12 @@ committed, not pushed):
     `updateStickerSet`. A notification's sound id is dropped;
   - a 406 is `Silent`, and the server sends `UPDATE_APP_TO_LOGIN` as one, so `AppOutdated` never comes; the text would
     arrive as `updateServiceNotification`;
-  - six flows over TDLib's updates lose what comes without a collector, `tonConnectSessionsToDisconnect` and
-    `storyPostResults` among them;
-  - four local edits of gift lists differ from iOS's contexts: a resale price, the order after unpinning, unsaving a
-    pinned gift, a bought gift in the seller's list;
+  - two local edits of gift lists differ from iOS's contexts: a resale price and a bought gift in the seller's list;
+  - a context counts what joins or leaves past its loaded part, where iOS's story lists take `max(total, items)`; a
+    story deleted outside an album's loaded part leaves its count as it was;
+  - **Paginator 10.4.0** (a finding, nothing filed): a reactive `Removed` that empties the only page drops the page and
+    `snapshot()` emits nothing, and `refreshAll` to an empty answer never shows `Empty`, so the screen keeps the old
+    items. `CursorPagedContext` starts such a list over (`restart`) instead of passing `Invalidate` on;
   - nothing handles an exception out of a `launch`, which ends the app on Android and iOS;
   - that a failed `SecKeyCreateDecryptedData` with the key at hand always means other data isn't checked on a device;
   - **tdlib-kmp** (issues filed 2026-12-07, to go into one of its releases):
