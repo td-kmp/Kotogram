@@ -9,9 +9,11 @@ import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
 import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import com.xbot.kotogram.feature.auth.impl.model.LoginMethod
 import io.xbot.tdlib.api.AuthorizationState
+import io.xbot.tdlib.api.AuthorizationStateReady
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.OrbitContainerHost
@@ -31,7 +33,8 @@ internal class AuthViewModel(
 
     override val container =
         orbitContainer<AuthScreenState, Nothing>(AuthScreenState(flow = flow)) {
-            combine(loginEntry.method, authRepository.authorizationState, dismissedStep, ::AuthInputs)
+            val stepsUntilReplaced = authRepository.authorizationState.filter { it != AuthorizationStateReady }
+            combine(loginEntry.method, stepsUntilReplaced, dismissedStep, ::AuthInputs)
                 .collect { (method, authorizationState, dismissed) ->
                     val step = authorizationState.toAuthStep()
                     if (dismissed != null && step != dismissed) dismissedStep.value = null

@@ -43,11 +43,4 @@ class DefaultNavigator(
             state.current != 0 && state.returnsToStartTab -> state.current = 0
         }
     }
-
-    override fun setRoot(key: NavKey) {
-        if (state.stacks.first().first()::class == key::class) return
-        state.stacks.clear()
-        state.stacks.add(mutableStateListOf(key))
-        state.current = 0
-    }
 }
