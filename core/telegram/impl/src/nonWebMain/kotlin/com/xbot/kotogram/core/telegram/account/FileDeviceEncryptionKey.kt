@@ -22,11 +22,14 @@ internal class FileDeviceEncryptionKey(
         return SystemFileSystem.source(file).buffered().use { it.readByteArray() }.takeIf { it.size == KEY_SIZE }
     }
 
+    // Adapted from Telegram for iOS, which writes the key atomically: a torn write reads as no key yet.
     private fun create(): ByteArray {
         val key = secureRandomBytes(KEY_SIZE)
         val file = Path(path)
+        val temporary = Path("$path.tmp")
         file.parent?.let(SystemFileSystem::createDirectories)
-        SystemFileSystem.sink(file).buffered().use { it.write(key) }
+        SystemFileSystem.sink(temporary).buffered().use { it.write(key) }
+        SystemFileSystem.atomicMove(temporary, file)
         return key
     }
 

@@ -6,7 +6,6 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.isLoggingOut
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -14,6 +13,7 @@ import com.xbot.kotogram.core.telegram.extensions.withoutToken
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettings
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import io.xbot.tdlib.TdLib
+import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.DeviceToken
 import io.xbot.tdlib.api.RegisterDevice
 import kotlinx.collections.immutable.PersistentMap
@@ -79,6 +79,8 @@ class SharedAccountContext internal constructor(
     private var records = AccountRecords()
     private val followed = mutableMapOf<AccountRecordId, Job>()
     private val accounts = mutableMapOf<AccountRecordId, Account>()
+    private val unopened = mutableSetOf<AccountRecordId>()
+    private var isLoaded = false
     private var auth: UnauthorizedAccount? = null
     private var authFollower: Job? = null
 
@@ -133,6 +135,7 @@ class SharedAccountContext internal constructor(
         (followed.keys - running).forEach { id ->
             followed.remove(id)?.cancel()
             accounts.remove(id)
+            unopened.remove(id)
         }
         (running - followed.keys).forEach { id -> followed[id] = follow(id) }
         updateAuth(records)
@@ -145,6 +148,10 @@ class SharedAccountContext internal constructor(
     private fun follow(id: AccountRecordId): Job = appScope.launch {
         val instance = instances.open(id)
         val self = instance.koinScope.get<SelfUserOptions>()
+        launch {
+            instance.awaitLoggedOut()
+            accountManager.transaction { logoutFromAccount(id) }
+        }
         instance.authorizationState.collect { state ->
             when {
                 state.isSignedIn -> {
@@ -157,16 +164,32 @@ class SharedAccountContext internal constructor(
                     }
                 }
 
-                state.isLoggingOut || state.isLoginStep -> accountManager.transaction { logoutFromAccount(id) }
+                state.isLoginStep -> accountManager.transaction { logoutFromAccount(id) }
+
+                state is AuthorizationStateClosed -> mutex.withLock {
+                    if (id in followed && id !in accounts && unopened.add(id)) publish()
+                }
             }
         }
     }
 
+    // Adapted from TelegramUI's SharedAccountContextImpl: at a cold start the current account first, the rest together.
     private fun publish() {
         val sortOrders = records.records.associate { it.id to it.sortOrder }
         val ordered = accounts.values.sortedBy { sortOrders[it.id] ?: Int.MAX_VALUE }
-        val primary = records.currentId?.let(accounts::get) ?: ordered.firstOrNull()
-        active.value = ActiveAccounts(primary, ordered, auth)
+        if (followed.keys.all { it in accounts || it in unopened }) isLoaded = true
+        val currentId = records.currentId
+        val isCurrentOpening = currentId != null && currentId in followed && currentId !in unopened
+        val primary = currentId?.let(accounts::get) ?: when {
+            isCurrentOpening -> active.value.primary?.takeIf { it.id in accounts }
+            isLoaded -> ordered.firstOrNull()
+            else -> null
+        }
+        active.value = ActiveAccounts(primary, if (isLoaded) ordered else listOfNotNull(primary), auth)
+    }
+
+    private suspend fun TdlibInstance.awaitLoggedOut() {
+        koinScope.get<AccountLoggedOut>().loggedOut.first { it }
     }
 
     private suspend fun updateAuth(records: AccountRecords) {
@@ -186,12 +209,11 @@ class SharedAccountContext internal constructor(
     private suspend fun openAuth(id: AccountRecordId): UnauthorizedAccount {
         val instance = instances.open(id, signIn = true)
         authFollower = appScope.launch {
-            instance.authorizationState.collect { state ->
-                when {
-                    state.isSignedIn -> authorize(instance)
-                    state.isLoggingOut -> accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
-                }
+            launch {
+                instance.awaitLoggedOut()
+                accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
             }
+            instance.authorizationState.collect { state -> if (state.isSignedIn) authorize(instance) }
         }
         return UnauthorizedAccount(instance, checkNotNull(instances.signInScope(id)))
     }

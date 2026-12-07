@@ -7,8 +7,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.AccountRecords
-import com.xbot.kotogram.core.telegram.account.AccountRecordsSerializer
 import com.xbot.kotogram.core.telegram.account.FileAccountDirectories
+import com.xbot.kotogram.core.telegram.account.JsonSerializer
 import io.xbot.tdlib.NativeTdLib
 import io.xbot.tdlib.TdLib
 import okio.Path.Companion.toPath
@@ -21,7 +21,8 @@ internal actual fun Scope.platformAccountDirectories(): AccountDirectories =
 
 internal actual fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords> {
     val root = get<String>(TelegramDataDirectory)
-    return OkioStorage(systemFileSystem, AccountRecordsSerializer) { "$root/records.json".toPath() }
+    val serializer = JsonSerializer(AccountRecords.serializer(), AccountRecords())
+    return OkioStorage(systemFileSystem, serializer) { "$root/records.json".toPath() }
 }
 
 internal actual fun Scope.platformAppPreferences(): DataStore<Preferences> {

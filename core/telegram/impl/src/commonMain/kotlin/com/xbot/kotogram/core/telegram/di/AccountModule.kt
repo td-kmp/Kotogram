@@ -5,6 +5,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.xbot.kotogram.core.telegram.AppCoroutineScope
 import com.xbot.kotogram.core.telegram.account.AccountDataRepository
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
+import com.xbot.kotogram.core.telegram.account.AccountLoggedOut
 import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.account.AccountRepository
@@ -85,6 +86,7 @@ internal val accountModule = module {
         scopedOf(::AccountStore) { bind<ManagedOperation>() }
         scopedOf(::SelfUserOptions) { bind<ManagedOperation>() }
         scopedOf(::FutureLoginTokens) { bind<ManagedOperation>() }
+        scopedOf(::AccountLoggedOut) { bind<ManagedOperation>() }
         scopedOf(::DefaultAccountDataRepository) { bind<AccountDataRepository>() }
     }
 }

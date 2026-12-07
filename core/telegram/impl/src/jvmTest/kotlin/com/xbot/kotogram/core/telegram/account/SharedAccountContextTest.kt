@@ -1,6 +1,8 @@
 package com.xbot.kotogram.core.telegram.account
 
+import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.Destroy
+import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.LogOut
 import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.OptionValueBoolean
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -174,6 +177,70 @@ class SharedAccountContextTest {
 
         runtime {
             assertEquals(auth, awaitAuth().id)
+        }
+    }
+
+    @Test
+    fun atAColdStartTheCurrentAccountComesFirstAndTheOthersTogether() {
+        var first: AccountRecordId? = null
+        var current: AccountRecordId? = null
+        runtime {
+            first = signIn(userId = 1).id
+            current = signIn(userId = 2).id
+        }
+        val firstDatabase = "${directoryOf(checkNotNull(first))}/db"
+        val currentDatabase = "${directoryOf(checkNotNull(current))}/db"
+        tdLib.heldDirectories.addAll(listOf(firstDatabase, currentDatabase))
+
+        runtime {
+            awaitCondition { tdLib.clientOf(firstDatabase) != null && tdLib.clientOf(currentDatabase) != null }
+            tdLib.release(firstDatabase)
+            assertNull(withTimeoutOrNull(1.seconds) { context.active.first { it.primary != null } })
+
+            tdLib.release(currentDatabase)
+
+            val active = context.active.first { it.primary != null }
+            assertEquals(current, active.primary?.id)
+            assertEquals([first, current], active.accounts.map { it.id })
+        }
+    }
+
+    @Test
+    fun anAccountThatCantBeOpenedKeepsItsFiles() {
+        val id = AccountRecordId(7)
+        val database = "${directoryOf(id)}/db"
+        val kept = File(database, "td.binlog").apply {
+            parentFile.mkdirs()
+            writeText("kept")
+        }
+        tdLib.sessions[database] = FakeTdLib.Session(userId = 7, isPremium = false)
+        tdLib.openFailures[database] = ConcurrentLinkedQueue([Error(code = 400, message = "Can't lock file")])
+
+        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
+            awaitCondition { tdLib.clientOf(database)?.let(tdLib::requestsOf).orEmpty().any { it is Close } }
+
+            assertTrue(kept.exists())
+            assertEquals([id], accountManager.records.first().records.map { it.id })
+            assertNull(context.active.value.primary)
+        }
+    }
+
+    @Test
+    fun anAccountKeptUnderAnotherKeyStartsOver() {
+        val id = AccountRecordId(7)
+        val database = "${directoryOf(id)}/db"
+        val lost = File(database, "td.binlog").apply {
+            parentFile.mkdirs()
+            writeText("lost")
+        }
+        tdLib.openFailures[database] =
+            ConcurrentLinkedQueue([Error(code = 401, message = "Wrong database encryption key")])
+
+        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
+            accountManager.records.first { it.records.isEmpty() }
+
+            awaitAuth()
+            assertFalse(lost.exists())
         }
     }
 
