@@ -70,13 +70,8 @@ internal class AccountManagerModifier(
 
     // Adapted from TelegramCore's storeFutureLoginToken.
     fun storeFutureLoginToken(token: String) {
-        setStoredLoginTokens(
-            (
-                listOf(token) + storedLoginTokens.filterNot {
-                    it == token
-                }
-                ).take(MAX_STORED_LOGIN_TOKENS),
-        )
+        val others = storedLoginTokens.filterNot { it == token }
+        setStoredLoginTokens((listOf(token) + others).take(MAX_STORED_LOGIN_TOKENS))
     }
 
     private fun unusedId(): AccountRecordId {

@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AcceptCall
 import io.xbot.tdlib.api.Call
@@ -44,8 +45,7 @@ internal class DefaultCallRepository(
     override val callSignalingData: Flow<CallSignalingData> =
         client.updates.filterIsInstance<UpdateNewCallSignalingData>().map { CallSignalingData(it.callId, it.data) }
 
-    override fun call(callId: Int): Flow<Call?> =
-        store.state.map { it.calls.calls[callId] }.distinctUntilChanged { old, new -> old === new }
+    override fun call(callId: Int): Flow<Call?> = store.view { it.calls.calls[callId] }
 
     override suspend fun createCall(
         userId: Long,

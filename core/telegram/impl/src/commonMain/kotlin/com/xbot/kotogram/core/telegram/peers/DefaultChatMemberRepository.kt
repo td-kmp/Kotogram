@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.adding
+import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.query
 import com.xbot.kotogram.core.telegram.extensions.removing
 import com.xbot.kotogram.core.telegram.extensions.replacing
@@ -83,10 +84,10 @@ internal class DefaultChatMemberRepository(
     ): Either<TelegramError, Boolean> = members.loadMore(SupergroupMembersKey(supergroupId, filter))
 
     override suspend fun joinChat(chatId: Long): Either<TelegramError, ChatJoinResult> =
-        client.request(JoinChat(chatId = chatId)).onRight { me()?.let { refreshMember(chatId, it) } }
+        client.request(JoinChat(chatId = chatId)).onRight { store.me?.let { refreshMember(chatId, it) } }
 
     override suspend fun leaveChat(chatId: Long): Either<TelegramError, Unit> =
-        client.request(LeaveChat(chatId = chatId)).map { me()?.let { refreshMember(chatId, it) } }
+        client.request(LeaveChat(chatId = chatId)).map { store.me?.let { refreshMember(chatId, it) } }
 
     override suspend fun addChatMember(
         chatId: Long,
@@ -147,7 +148,7 @@ internal class DefaultChatMemberRepository(
     ): Either<TelegramError, Unit> =
         client.request(TransferChatOwnership(chatId = chatId, userId = userId, password = password)).map {
             refreshMember(chatId, MessageSenderUser(userId = userId))
-            me()?.let { refreshMember(chatId, it) }
+            store.me?.let { refreshMember(chatId, it) }
         }
 
     override suspend fun getChatOwnerAfterLeaving(chatId: Long): Either<TelegramError, User> =
@@ -168,9 +169,6 @@ internal class DefaultChatMemberRepository(
 
     override suspend fun getChatAdministrators(chatId: Long): Either<TelegramError, ChatAdministrators> =
         client.request(GetChatAdministrators(chatId = chatId))
-
-    private fun me(): MessageSender? =
-        store.state.value.options.myUserId.takeIf { it != 0L }?.let { MessageSenderUser(userId = it) }
 
     private suspend fun refreshMember(
         chatId: Long,

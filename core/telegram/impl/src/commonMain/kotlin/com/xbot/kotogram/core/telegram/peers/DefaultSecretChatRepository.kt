@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.peers
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PeersState
 import io.xbot.tdlib.api.Chat
@@ -22,9 +23,7 @@ internal class DefaultSecretChatRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : SecretChatRepository {
-    override fun secretChat(secretChatId: Int): Flow<SecretChat?> = store.state
-        .map { it.peers.secretChats[secretChatId] }
-        .distinctUntilChanged { old, new -> old === new }
+    override fun secretChat(secretChatId: Int): Flow<SecretChat?> = store.view { it.peers.secretChats[secretChatId] }
 
     // Adapted from TelegramCore's mostRecentSecretChat: the user's open secret chat highest in a chat list.
     override fun mostRecentSecretChat(userId: Long): Flow<SecretChat?> = store.state

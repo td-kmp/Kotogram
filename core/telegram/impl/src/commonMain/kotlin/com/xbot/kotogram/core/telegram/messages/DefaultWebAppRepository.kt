@@ -6,6 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.appending
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PageLoader
@@ -68,9 +69,11 @@ internal class DefaultWebAppRepository(
         appending = FoundUsers::appending,
     ) { _, offset -> client.request(GetGrossingWebAppBots(offset = offset, limit = PAGE)) }
 
-    override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> = view { it.webApps.attachmentMenuBots }
+    override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =
+        store.stateView(instance.scope) { it.webApps.attachmentMenuBots }
 
-    override val trustedMiniAppBotIds: StateFlow<List<Long>> = view { it.webApps.trustedMiniAppBotIds }
+    override val trustedMiniAppBotIds: StateFlow<List<Long>> =
+        store.stateView(instance.scope) { it.webApps.trustedMiniAppBotIds }
 
     override val webAppMessagesSent: Flow<Long> =
         client.updates.filterIsInstance<UpdateWebAppMessageSent>().map { it.webAppLaunchId }
@@ -209,11 +212,6 @@ internal class DefaultWebAppRepository(
     ): Either<TelegramError, Unit> = client.request(
         ToggleBotIsAddedToAttachmentMenu(botUserId = botUserId, isAdded = isAdded, allowWriteAccess = allowWriteAccess),
     ).map { }
-
-    private fun <T> view(read: (AccountState) -> T): StateFlow<T> = store.state
-        .map(read)
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value))
 
     private companion object {
         const val PAGE = 50

@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.prepending
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -60,7 +61,7 @@ internal class DefaultStarsRepository(
 
     override fun ownedStarCount(): Flow<StarAmount?> = flow {
         // Adapted from TDLib's StarManager.reload_owned_star_count: one transaction asked, the balance comes as an update.
-        val me = me()
+        val me = store.me
         if (store.state.value.payments.ownedStarCount == null && me != null) {
             client.request(GetStarTransactions(ownerId = me, limit = 1))
         }
@@ -73,7 +74,7 @@ internal class DefaultStarsRepository(
         direction: TransactionDirection?,
     ): Flow<StarTransactions?> = channelFlow {
         val key = StarTransactionsKey(ownerId, subscriptionId, direction)
-        if (ownerId == me()) {
+        if (ownerId == store.me) {
             launch {
                 store.state.map { it.payments.ownedStarCount }.distinctUntilChanged().drop(1).collect {
                     transactions.refreshFirstPage(key, StarTransactions::prepending)
@@ -110,9 +111,6 @@ internal class DefaultStarsRepository(
 
     override suspend fun reuseStarSubscription(subscriptionId: String): Either<TelegramError, Unit> =
         client.request(ReuseStarSubscription(subscriptionId = subscriptionId)).map { }
-
-    private fun me(): MessageSender? =
-        store.state.value.options.myUserId.takeIf { it != 0L }?.let { MessageSenderUser(userId = it) }
 
     private companion object {
         const val PAGE = 50

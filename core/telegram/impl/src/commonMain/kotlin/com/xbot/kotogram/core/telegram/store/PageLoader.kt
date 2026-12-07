@@ -5,86 +5,49 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
 import kotlinx.collections.immutable.PersistentMap
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramCore's ProfileGiftsContext: TDLib's pages with a next offset, kept whole as TDLib gives them.
 internal class PageLoader<K : Any, P : Any>(
-    private val store: AccountStore,
-    private val pages: (AccountState) -> PersistentMap<K, P>,
-    private val withPages: (AccountState, PersistentMap<K, P>) -> AccountState,
+    store: AccountStore,
+    pages: (AccountState) -> PersistentMap<K, P>,
+    withPages: (AccountState, PersistentMap<K, P>) -> AccountState,
     private val nextOffset: (P) -> String,
     private val appending: (P, P) -> P,
     private val page: suspend (key: K, offset: String) -> Either<TelegramError, P>,
 ) {
-    private val loading = Mutex()
-    private val viewers = MutableStateFlow(persistentMapOf<K, Int>())
+    private val entries = ViewedEntries(store, pages, withPages)
 
-    fun view(key: K): Flow<P?> = channelFlow {
-        val isFirstViewer = viewers.updateAndGet { it.putting(key, (it[key] ?: 0) + 1) }[key] == 1
-        try {
-            if (isFirstViewer) launch { refresh(key) }
-            store.state.map { pages(it)[key] }.distinctUntilChanged { old, new -> old === new }.collect { send(it) }
-        } finally {
-            val isLastViewer = viewers.updateAndGet { all ->
-                val left = (all[key] ?: 1) - 1
-                if (left == 0) all.removing(key) else all.putting(key, left)
-            }[key] == null
-            if (isLastViewer) drop(key)
-        }
-    }
+    fun view(key: K): Flow<P?> =
+        entries.view(key) { isFirstViewer -> if (isFirstViewer || entries[key] == null) loadFirstPage(key) }
 
-    suspend fun loadMore(key: K): Either<TelegramError, Boolean> = loading.withLock {
-        val loaded = pages(store.state.value)[key]
+    suspend fun loadMore(key: K): Either<TelegramError, Boolean> = entries.loading(key) {
+        val loaded = entries[key]
         val offset = loaded?.let(nextOffset).orEmpty()
-        if (loaded != null && offset.isEmpty()) return@withLock false.right()
+        if (loaded != null && offset.isEmpty()) return@loading false.right()
         page(key, offset).map { next ->
-            store.update { state -> put(state, key, pages(state)[key]?.let { appending(it, next) } ?: next) }
+            entries.put(key) { current -> current?.let { appending(it, next) } ?: next }
             nextOffset(next).isNotEmpty()
         }
     }
 
-    fun edit(transform: (K, P) -> P) = store.update { state ->
-        var all = pages(state)
-        for ((key, value) in pages(state)) all = all.putting(key, transform(key, value))
-        withPages(state, all)
-    }
+    fun edit(transform: (K, P) -> P) = entries.edit(transform)
 
     suspend fun refreshFirstPage(
         key: K,
         merging: (P, P) -> P,
-    ) = loading.withLock {
-        page(key, "").onRight { first ->
-            store.update { state -> put(state, key, pages(state)[key]?.let { merging(it, first) } ?: first) }
-        }.onLeft { Logger.e { "A list wasn't loaded: $it" } }
-    }
+    ) = entries.loading(key) { loadFirstPage(key, merging) }
 
     suspend fun refresh(predicate: (K) -> Boolean) {
-        for (key in pages(store.state.value).keys.filter(predicate)) refresh(key)
+        for (key in entries.keys.filter(predicate)) entries.loading(key) { loadFirstPage(key) }
     }
 
-    private suspend fun refresh(key: K) = loading.withLock {
-        page(key, "").onRight { first -> store.update { put(it, key, first) } }
-            .onLeft { Logger.e { "A list wasn't loaded: $it" } }
-    }
-
-    private fun put(
-        state: AccountState,
+    private suspend fun loadFirstPage(
         key: K,
-        value: P,
-    ): AccountState = withPages(state, pages(state).putting(key, value))
-
-    // Adapted from TelegramCore's contexts, which go with the last screen holding them: a list nobody views is dropped.
-    private fun drop(key: K) = store.update { state ->
-        if (key in viewers.value) state else withPages(state, pages(state).removing(key))
+        merging: (P, P) -> P = { _, first -> first },
+    ) {
+        page(key, "")
+            .onRight { first -> entries.put(key) { current -> current?.let { merging(it, first) } ?: first } }
+            .onLeft { Logger.e { "A list wasn't loaded: $it" } }
     }
 }

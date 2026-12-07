@@ -3,7 +3,9 @@ package com.xbot.kotogram.core.telegram.wallet
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PageLoader
 import com.xbot.kotogram.core.telegram.store.TonTransactionsKey
@@ -90,15 +92,11 @@ internal class DefaultWalletRepository(
     ) { _, offset -> client.request(GetTonWalletNfts(offset = offset, limit = PAGE)) }
 
     // Workaround: TDLib sends the wallet's state and gasless transfers only after they were loaded once.
-    override fun tonWalletState(): Flow<TonWalletState?> = flow {
-        if (store.state.value.wallet.tonWalletState == null) client.request(LoadTonWalletState)
-        emitAll(store.state.map { it.wallet.tonWalletState }.distinctUntilChanged { old, new -> old === new })
-    }
+    override fun tonWalletState(): Flow<TonWalletState?> =
+        store.askedView({ it.wallet.tonWalletState }) { client.request(LoadTonWalletState) }
 
-    override fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?> = flow {
-        if (store.state.value.wallet.gaslessTransfersInfo == null) client.request(LoadTonWalletGaslessTransfersInfo)
-        emitAll(store.state.map { it.wallet.gaslessTransfersInfo }.distinctUntilChanged { old, new -> old === new })
-    }
+    override fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?> =
+        store.askedView({ it.wallet.gaslessTransfersInfo }) { client.request(LoadTonWalletGaslessTransfersInfo) }
 
     override fun tonWalletTransactions(direction: TransactionDirection?): Flow<TonWalletTransactions?> =
         walletTransactions.view(TonTransactionsKey(direction))

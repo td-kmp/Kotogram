@@ -37,8 +37,8 @@ internal class DefaultDownloadsRepository(
     override suspend fun toggleDownloadIsPaused(
         fileId: Int,
         isPaused: Boolean,
-    ): Either<TelegramError, Unit> = client.request(ToggleDownloadIsPaused(fileId = fileId, isPaused = isPaused)).map {
-    }
+    ): Either<TelegramError, Unit> =
+        client.request(ToggleDownloadIsPaused(fileId = fileId, isPaused = isPaused)).map { }
 
     override suspend fun toggleAllDownloadsArePaused(arePaused: Boolean): Either<TelegramError, Unit> =
         client.request(ToggleAllDownloadsArePaused(arePaused = arePaused)).map { }

@@ -19,10 +19,7 @@ internal class FileAccountDirectories(
         val root = Path(root)
         if (!SystemFileSystem.exists(root)) return emptySet()
         return SystemFileSystem.list(root).mapNotNullTo(HashSet()) { path ->
-            if (path.name.startsWith(
-                    PREFIX,
-                )
-            ) path.name.removePrefix(PREFIX).toLongOrNull()?.let(::AccountRecordId) else null
+            path.name.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toLongOrNull()?.let(::AccountRecordId)
         }
     }
 

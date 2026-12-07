@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ConfirmSession
 import io.xbot.tdlib.api.GetActiveSessions
@@ -39,13 +40,13 @@ internal class DefaultActiveSessionsRepository(
 
     override fun activeSessions(): Flow<Sessions?> = channelFlow {
         launch {
-            store.state.map { it.privacy.unconfirmedSession }.distinctUntilChanged { old, new -> old === new }.collect {
+            store.view { it.privacy.unconfirmedSession }.collect {
                 client.request(GetActiveSessions).onRight { sessions ->
                     store.update { state -> state.copy(privacy = state.privacy.copy(sessions = sessions)) }
                 }
             }
         }
-        store.state.map { it.privacy.sessions }.distinctUntilChanged { old, new -> old === new }.collect { send(it) }
+        store.view { it.privacy.sessions }.collect { send(it) }
     }
 
     override suspend fun terminateSession(sessionId: Long): Either<TelegramError, Unit> =

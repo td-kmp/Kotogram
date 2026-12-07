@@ -5,8 +5,11 @@ import arrow.core.recover
 import arrow.core.right
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.removing
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ListPage
@@ -102,9 +105,8 @@ internal class DefaultStoryListRepository(
     }
 
     override fun activeStories(storyList: StoryList): Flow<PagedList<ChatActiveStories>> = channelFlow {
-        if (storyList !in
-            store.state.value.storyLists.activeListCanLoadMore
-        ) launch { loadMoreActiveStories(storyList) }
+        val isLoadedOnce = storyList in store.state.value.storyLists.activeListCanLoadMore
+        if (!isLoadedOnce) launch { loadMoreActiveStories(storyList) }
         store.state
             .distinctUntilChanged { old, new ->
                 old.activeStories === new.activeStories && old.storyLists === new.storyLists
@@ -130,22 +132,18 @@ internal class DefaultStoryListRepository(
     ): Either<TelegramError, Unit> =
         client.request(SetChatActiveStoriesList(chatId = chatId, storyList = storyList)).map { }
 
-    override fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?> = flow {
-        if (chatId !in store.state.value.activeStories) {
-            // Workaround: TDLib may answer without an update; an empty answer stays out, as the store drops it.
-            client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
-                if (stories.stories.isNotEmpty()) {
-                    store.update { state ->
-                        if (chatId in state.activeStories) {
-                            state
-                        } else {
-                            state.copy(activeStories = state.activeStories.putting(chatId, stories))
-                        }
-                    }
+    // Workaround: TDLib may answer without an update; an empty answer stays out, as the store drops it.
+    override fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?> = store.askedView({
+        it.activeStories[chatId]
+    }) {
+        client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
+            if (stories.stories.isNotEmpty()) {
+                store.update { state ->
+                    val known = state.activeStories
+                    if (chatId in known) state else state.copy(activeStories = known.putting(chatId, stories))
                 }
             }
         }
-        emitAll(store.state.map { it.activeStories[chatId] }.distinctUntilChanged { old, new -> old === new })
     }
 
     override fun chatPostedToChatPageStories(chatId: Long): Flow<ChatPageStories> = combine(
@@ -236,7 +234,13 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         RemoveStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { changed -> replaceAlbum(chatId, changed) }
+    ).onRight { changed ->
+        replaceAlbum(chatId, changed)
+        // Adapted from TelegramCore's StoryListContext, where a story taken out of a folder leaves the folder's list.
+        album.edit { key, list ->
+            if (key == StoryAlbumKey(chatId, storyAlbumId)) list.removing { it.id in storyIds } else list
+        }
+    }
 
     override suspend fun reorderStoryAlbumStories(
         chatId: Long,

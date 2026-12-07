@@ -6,6 +6,7 @@ import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.hasFile
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.BotMediaPreviewsKey
 import com.xbot.kotogram.core.telegram.store.BotsState
@@ -57,10 +58,8 @@ internal class DefaultBotInfoRepository(
     instance: TdlibInstance,
     private val client: TdClient,
 ) : BotInfoRepository {
-    override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> = store.state
-        .map { it.bots.allowedUsernamePremiumSuffixes }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.bots.allowedUsernamePremiumSuffixes)
+    override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> =
+        store.stateView(instance.scope) { it.bots.allowedUsernamePremiumSuffixes }
 
     override fun ownedBots(): Flow<List<Long>?> = store.refreshedView({ it.bots.ownedBotIds }) { loadOwnedBots() }
 

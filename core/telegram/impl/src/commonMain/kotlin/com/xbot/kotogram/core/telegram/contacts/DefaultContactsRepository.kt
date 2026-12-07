@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AddContact
 import io.xbot.tdlib.api.ChangeImportedContacts
@@ -35,10 +36,8 @@ internal class DefaultContactsRepository(
         .map { users -> users.values.filter { it.isContact } }
         .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.peers.users.values.filter { it.isContact })
 
-    override val closeBirthdayUsers: StateFlow<List<CloseBirthdayUser>> = store.state
-        .map { it.closeBirthdayUsers }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.closeBirthdayUsers)
+    override val closeBirthdayUsers: StateFlow<List<CloseBirthdayUser>> =
+        store.stateView(instance.scope) { it.closeBirthdayUsers }
 
     override suspend fun searchContacts(
         query: String,

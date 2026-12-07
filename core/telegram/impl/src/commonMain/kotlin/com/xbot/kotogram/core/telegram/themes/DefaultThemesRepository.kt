@@ -7,6 +7,7 @@ import com.xbot.kotogram.core.telegram.extensions.appending
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.settingTheme
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PageLoader
@@ -54,9 +55,11 @@ internal class DefaultThemesRepository(
         appending = GiftChatThemes::appending,
     ) { _, offset -> client.request(GetGiftChatThemes(offset = offset, limit = PAGE)) }
 
-    override val emojiChatThemes: StateFlow<List<EmojiChatTheme>> = view { it.themes.emojiChatThemes }
+    override val emojiChatThemes: StateFlow<List<EmojiChatTheme>> =
+        store.stateView(instance.scope) { it.themes.emojiChatThemes }
 
-    override val defaultBackgrounds: StateFlow<DefaultBackgrounds> = view { it.themes.defaultBackgrounds }
+    override val defaultBackgrounds: StateFlow<DefaultBackgrounds> =
+        store.stateView(instance.scope) { it.themes.defaultBackgrounds }
 
     override fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?> =
         store.refreshedView({ it.themes.installedBackgrounds[forDarkTheme] }) { loadInstalledBackgrounds(forDarkTheme) }
@@ -140,11 +143,6 @@ internal class DefaultThemesRepository(
             }
         }
     }
-
-    private fun <T> view(read: (AccountState) -> T): StateFlow<T> = store.state
-        .map(read)
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value))
 
     private fun edit(transform: (ThemesState) -> ThemesState) = store.update { it.copy(themes = transform(it.themes)) }
 

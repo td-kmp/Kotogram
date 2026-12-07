@@ -5,6 +5,8 @@ import arrow.core.raise.either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AddFavoriteSticker
@@ -73,10 +75,7 @@ internal class DefaultStickersRepository(
         client.request(GetSavedAnimations).map { it.animations }
     }
 
-    override val diceEmojis: StateFlow<List<String>> = store.state
-        .map { it.stickers.diceEmojis }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.stickers.diceEmojis)
+    override val diceEmojis: StateFlow<List<String>> = store.stateView(instance.scope) { it.stickers.diceEmojis }
 
     override val animationSearchParameters: StateFlow<AnimationSearchParameters?> = store.state
         .map { it.stickers.animationSearchParameters }
@@ -90,9 +89,8 @@ internal class DefaultStickersRepository(
         .mapLatest { client.request(GetInstalledStickerSets(stickerType)).getOrNull()?.sets }
         .filterNotNull()
 
-    override fun trendingStickerSets(stickerType: StickerType): Flow<TrendingStickerSets?> = store.state
-        .map { it.stickers.trendingStickerSets[stickerType] }
-        .distinctUntilChanged { old, new -> old === new }
+    override fun trendingStickerSets(stickerType: StickerType): Flow<TrendingStickerSets?> =
+        store.view { it.stickers.trendingStickerSets[stickerType] }
 
     override suspend fun getStickerSet(setId: Long): Either<TelegramError, StickerSet> =
         client.request(GetStickerSet(setId = setId))

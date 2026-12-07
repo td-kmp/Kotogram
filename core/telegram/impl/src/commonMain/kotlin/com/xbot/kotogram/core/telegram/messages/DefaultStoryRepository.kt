@@ -3,8 +3,10 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.toTelegramError
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ActivateStoryStealthMode
 import io.xbot.tdlib.api.AvailableReactions
@@ -85,22 +87,21 @@ internal class DefaultStoryRepository(
     override fun story(
         storyPosterChatId: Long,
         storyId: Int,
-    ): Flow<Story?> = flow {
+    ): Flow<Story?> {
         val key = StoryFullId(posterChatId = storyPosterChatId, storyId = storyId)
         // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
-        if (key !in store.state.value.stories.stories) {
+        return store.askedView({ it.stories.stories[key] }) {
             client.request(GetStory(storyPosterChatId = storyPosterChatId, storyId = storyId)).onRight { story ->
                 store.update { state ->
-                    val stories = state.stories
-                    if (key in stories.stories) {
+                    val known = state.stories
+                    if (key in known.stories) {
                         state
                     } else {
-                        state.copy(stories = stories.copy(stories = stories.stories.putting(key, story)))
+                        state.copy(stories = known.copy(stories = known.stories.putting(key, story)))
                     }
                 }
             }
         }
-        emitAll(store.state.map { it.stories.stories[key] }.distinctUntilChanged { old, new -> old === new })
     }
 
     override suspend fun canPostStory(chatId: Long): Either<TelegramError, CanPostStoryResult> =

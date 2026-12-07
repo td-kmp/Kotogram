@@ -4,6 +4,8 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.CloseGiftAuction
 import io.xbot.tdlib.api.FormattedText
@@ -31,10 +33,8 @@ internal class DefaultStarGiftAuctionRepository(
     instance: TdlibInstance,
     private val client: TdClient,
 ) : StarGiftAuctionRepository {
-    override val activeGiftAuctions: StateFlow<List<GiftAuctionState>> = store.state
-        .map { it.payments.activeGiftAuctions }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.payments.activeGiftAuctions)
+    override val activeGiftAuctions: StateFlow<List<GiftAuctionState>> =
+        store.stateView(instance.scope) { it.payments.activeGiftAuctions }
 
     override fun giftAuctionState(auctionId: String): Flow<GiftAuctionState?> = channelFlow {
         val loaded = client.request(GetGiftAuctionState(auctionId = auctionId)).getOrNull()
@@ -47,12 +47,9 @@ internal class DefaultStarGiftAuctionRepository(
             val states = state.payments.giftAuctionStates.putting(giftId, loaded)
             state.copy(payments = state.payments.copy(giftAuctionStates = states))
         }
-        client.request(OpenGiftAuction(giftId = giftId))
         try {
-            store.state
-                .map { it.payments.giftAuctionStates[giftId] }
-                .distinctUntilChanged { old, new -> old === new }
-                .collect { send(it) }
+            client.request(OpenGiftAuction(giftId = giftId))
+            store.view { it.payments.giftAuctionStates[giftId] }.collect { send(it) }
         } finally {
             withContext(NonCancellable) { client.request(CloseGiftAuction(giftId = giftId)) }
         }

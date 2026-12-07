@@ -15,10 +15,8 @@ internal class StringIndexTokenizer(
         transliteration: StringIndexTokenTransliteration,
     ): List<String> {
         val lowercased = string.lowercase()
-        val transformed = if (lowercased.all {
-                it.code < ASCII
-            }
-        ) lowercased else transformed(lowercased, transliteration)
+        val isAscii = lowercased.all { it.code < ASCII }
+        val transformed = if (isAscii) lowercased else transformed(lowercased, transliteration)
         return tokenizer.words(transformed).distinct()
     }
 

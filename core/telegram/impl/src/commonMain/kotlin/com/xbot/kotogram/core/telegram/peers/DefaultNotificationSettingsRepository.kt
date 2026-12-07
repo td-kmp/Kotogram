@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.AddSavedNotificationSound
 import io.xbot.tdlib.api.ChatNotificationSettings
@@ -37,27 +38,18 @@ internal class DefaultNotificationSettingsRepository(
     private val client: TdClient,
 ) : NotificationSettingsRepository {
     override val scopeNotificationSettings: StateFlow<Map<NotificationSettingsScope, ScopeNotificationSettings>> =
-        store.state
-            .map { it.scopeNotificationSettings }
-            .distinctUntilChanged { old, new -> old === new }
-            .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.scopeNotificationSettings)
+        store.stateView(instance.scope) { it.scopeNotificationSettings }
 
-    override val reactionNotificationSettings: StateFlow<ReactionNotificationSettings?> = store.state
-        .map { it.reactionNotificationSettings }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.reactionNotificationSettings)
+    override val reactionNotificationSettings: StateFlow<ReactionNotificationSettings?> =
+        store.stateView(instance.scope) { it.reactionNotificationSettings }
 
-    override val savedNotificationSoundIds: StateFlow<List<Long>> = store.state
-        .map { it.savedNotificationSoundIds }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.savedNotificationSoundIds)
+    override val savedNotificationSoundIds: StateFlow<List<Long>> =
+        store.stateView(instance.scope) { it.savedNotificationSoundIds }
 
     override suspend fun setChatNotificationSettings(
         chatId: Long,
         notificationSettings: ChatNotificationSettings,
-    ): Either<TelegramError, Unit> =
-        client.request(SetChatNotificationSettings(chatId = chatId, notificationSettings = notificationSettings)).map {
-        }
+    ): Either<TelegramError, Unit> = client.request(SetChatNotificationSettings(chatId, notificationSettings)).map { }
 
     override suspend fun setForumTopicNotificationSettings(
         chatId: Long,

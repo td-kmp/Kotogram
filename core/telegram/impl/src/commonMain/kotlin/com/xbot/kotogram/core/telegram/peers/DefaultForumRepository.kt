@@ -44,9 +44,9 @@ internal class DefaultForumRepository(
         chatId: Long,
         forumTopicId: Int,
         isClosed: Boolean,
-    ): Either<TelegramError, Unit> = client.request(
-        ToggleForumTopicIsClosed(chatId = chatId, forumTopicId = forumTopicId, isClosed = isClosed),
-    ).map {
+    ): Either<TelegramError, Unit> {
+        val request = ToggleForumTopicIsClosed(chatId = chatId, forumTopicId = forumTopicId, isClosed = isClosed)
+        return client.request(request).map { }
     }
 
     override suspend fun setGeneralForumTopicHidden(
@@ -59,9 +59,9 @@ internal class DefaultForumRepository(
         chatId: Long,
         forumTopicId: Int,
         isPinned: Boolean,
-    ): Either<TelegramError, Unit> = client.request(
-        ToggleForumTopicIsPinned(chatId = chatId, forumTopicId = forumTopicId, isPinned = isPinned),
-    ).map {
+    ): Either<TelegramError, Unit> {
+        val request = ToggleForumTopicIsPinned(chatId = chatId, forumTopicId = forumTopicId, isPinned = isPinned)
+        return client.request(request).map { }
     }
 
     override suspend fun setPinnedForumTopics(

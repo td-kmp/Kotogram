@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.EditMessageLiveLocation
 import io.xbot.tdlib.api.LiveLocation
@@ -21,10 +22,8 @@ internal class DefaultLiveLocationRepository(
     instance: TdlibInstance,
     private val client: TdClient,
 ) : LiveLocationRepository {
-    override val activeLiveLocationMessages: StateFlow<List<Message>> = store.state
-        .map { it.activeLiveLocationMessages }
-        .distinctUntilChanged { old, new -> old === new }
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.activeLiveLocationMessages)
+    override val activeLiveLocationMessages: StateFlow<List<Message>> =
+        store.stateView(instance.scope) { it.activeLiveLocationMessages }
 
     override suspend fun editMessageLiveLocation(
         chatId: Long,

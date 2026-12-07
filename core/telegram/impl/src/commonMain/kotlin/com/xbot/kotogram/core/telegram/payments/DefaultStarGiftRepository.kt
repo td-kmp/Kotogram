@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.pinning
 import com.xbot.kotogram.core.telegram.extensions.removing
 import com.xbot.kotogram.core.telegram.extensions.replacing
@@ -251,7 +252,7 @@ internal class DefaultStarGiftRepository(
             if (result is CraftGiftResultSuccess) {
                 removeGifts(receivedGiftIds)
                 crafting.edit { _, page -> page.removing(receivedGiftIds) }
-                me()?.let { owner -> received.refresh { it.ownerId == owner } }
+                store.me?.let { owner -> received.refresh { it.ownerId == owner } }
             }
         }
 
@@ -344,9 +345,6 @@ internal class DefaultStarGiftRepository(
 
     private fun removeGifts(receivedGiftIds: Collection<String>) =
         received.edit { _, page -> page.removing(receivedGiftIds) }
-
-    private fun me(): MessageSender? =
-        store.state.value.options.myUserId.takeIf { it != 0L }?.let { MessageSenderUser(userId = it) }
 
     private companion object {
         const val PAGE = 50
