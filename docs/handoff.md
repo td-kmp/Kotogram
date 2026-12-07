@@ -4,8 +4,8 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
-**2026-12-07: KTG-12, `core:telegram` after its review** (`refactoring/KTG-12-core-telegram-review`, two passes
-committed, the third (store and lists) not yet; nothing pushed):
+**2026-12-07: KTG-12, `core:telegram` after its review**, three passes, merged into `main`
+([PR #6](https://github.com/td-kmp/Kotogram/pull/6)):
 - **Store, strict Redux** (the developer's picks): `AccountStore` folds TDLib's updates and this account's own
   `AccountAction`s through `Reducer`s written in Redux Toolkit's `createReducer` style (`reducer(slice, with) { on<A>
   { … } }`, `accountReducer { }`, `onMessageChange`); a repository writes only by `store.dispatch`, and
