@@ -5,6 +5,9 @@ import io.xbot.tdlib.api.ChatTypeBasicGroup
 import io.xbot.tdlib.api.ChatTypePrivate
 import io.xbot.tdlib.api.ChatTypeSecret
 import io.xbot.tdlib.api.ChatTypeSupergroup
+import io.xbot.tdlib.api.MessageSender
+import io.xbot.tdlib.api.MessageSenderChat
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.NotificationSettingsScope
 import io.xbot.tdlib.api.NotificationSettingsScopeChannelChats
 import io.xbot.tdlib.api.NotificationSettingsScopeGroupChats
@@ -20,4 +23,10 @@ internal fun Chat.notificationSettingsScope(): NotificationSettingsScope = when 
     } else {
         NotificationSettingsScopeGroupChats
     }
+}
+
+internal fun Chat.sender(): MessageSender? = when (val type = type) {
+    is ChatTypeSecret -> null
+    is ChatTypePrivate -> MessageSenderUser(userId = type.userId)
+    else -> MessageSenderChat(chatId = id)
 }

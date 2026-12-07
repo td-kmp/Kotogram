@@ -6,15 +6,6 @@ import io.xbot.tdlib.api.UpdateContactCloseBirthdays
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
-internal object ContactsReducer : SliceReducer<PersistentList<CloseBirthdayUser>>(
-    AccountState::closeBirthdayUsers,
-    { state, users -> state.copy(closeBirthdayUsers = users) },
-) {
-    override fun reduce(
-        slice: PersistentList<CloseBirthdayUser>,
-        update: Update,
-    ): PersistentList<CloseBirthdayUser> = when (update) {
-        is UpdateContactCloseBirthdays -> update.closeBirthdayUsers.toPersistentList()
-        else -> slice
-    }
+internal val ContactsReducer = reducer(AccountState::closeBirthdayUsers, { copy(closeBirthdayUsers = it) }) {
+    on<UpdateContactCloseBirthdays> { it.closeBirthdayUsers.toPersistentList() }
 }

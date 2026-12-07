@@ -1,95 +1,89 @@
 package com.xbot.kotogram.core.telegram.messages
 
-import arrow.core.Either
-import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.appending
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Patched
+import com.xbot.kotogram.core.telegram.PagedContext
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.sender
+import com.xbot.kotogram.core.telegram.extensions.uniqueId
+import com.xbot.kotogram.core.telegram.paging.PagedContextEvents
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatStoryInteractionsKey
-import com.xbot.kotogram.core.telegram.store.PageLoader
-import com.xbot.kotogram.core.telegram.store.StoryInteractionsKey
+import com.xbot.kotogram.core.telegram.store.BlockListChanged
+import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.GetChatStoryInteractions
 import io.xbot.tdlib.api.GetStoryInteractions
+import io.xbot.tdlib.api.MessageSender
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.ReactionType
+import io.xbot.tdlib.api.StoryInteraction
 import io.xbot.tdlib.api.StoryInteractions
+import io.xbot.tdlib.api.UpdateChatBlockList
+import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's EngineStoryViewListContext: viewers, reactions and reposts, page by page.
 internal class DefaultStoryInteractionRepository(
-    store: AccountStore,
+    private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
 ) : StoryInteractionRepository {
-    private val own = PageLoader(
-        store = store,
-        pages = { it.storyInteractions.own },
-        withPages = { state, pages -> state.copy(storyInteractions = state.storyInteractions.copy(own = pages)) },
-        nextOffset = StoryInteractions::nextOffset,
-        appending = StoryInteractions::appending,
-    ) { key, offset ->
-        val request = GetStoryInteractions(
-            storyId = key.storyId,
-            query = key.query,
-            onlyContacts = key.onlyContacts,
-            preferForwards = key.preferForwards,
-            preferWithReaction = key.preferWithReaction,
-            offset = offset,
-            limit = PAGE,
-        )
-        client.request(request)
-    }
-
-    private val chats = PageLoader(
-        store = store,
-        pages = { it.storyInteractions.chats },
-        withPages = { state, pages -> state.copy(storyInteractions = state.storyInteractions.copy(chats = pages)) },
-        nextOffset = StoryInteractions::nextOffset,
-        appending = StoryInteractions::appending,
-    ) { key, offset ->
-        val request = GetChatStoryInteractions(
-            storyPosterChatId = key.storyPosterChatId,
-            storyId = key.storyId,
-            reactionType = key.reactionType,
-            preferForwards = key.preferForwards,
-            offset = offset,
-            limit = PAGE,
-        )
-        client.request(request)
-    }
-
-    override fun storyInteractions(
+    override fun storyInteractionsContext(
         storyId: Int,
         query: String,
         onlyContacts: Boolean,
         preferForwards: Boolean,
         preferWithReaction: Boolean,
-    ): Flow<StoryInteractions?> =
-        own.view(StoryInteractionsKey(storyId, query, onlyContacts, preferForwards, preferWithReaction))
+    ): PagedContext<StoryInteraction, StoryInteractions> = store.offsetContext(
+        scope = instance.scope,
+        load = { offset ->
+            client.request(
+                GetStoryInteractions(storyId, query, onlyContacts, preferForwards, preferWithReaction, offset, PAGE),
+            )
+        },
+        items = StoryInteractions::interactions,
+        nextOffset = StoryInteractions::nextOffset,
+        identity = { it.uniqueId },
+        totalCount = StoryInteractions::totalCount,
+        events = { followingBlockLists() },
+    )
 
-    override suspend fun loadMoreStoryInteractions(
-        storyId: Int,
-        query: String,
-        onlyContacts: Boolean,
-        preferForwards: Boolean,
-        preferWithReaction: Boolean,
-    ): Either<TelegramError, Boolean> =
-        own.loadMore(StoryInteractionsKey(storyId, query, onlyContacts, preferForwards, preferWithReaction))
-
-    override fun chatStoryInteractions(
+    override fun chatStoryInteractionsContext(
         storyPosterChatId: Long,
         storyId: Int,
         reactionType: ReactionType?,
         preferForwards: Boolean,
-    ): Flow<StoryInteractions?> =
-        chats.view(ChatStoryInteractionsKey(storyPosterChatId, storyId, reactionType, preferForwards))
+    ): PagedContext<StoryInteraction, StoryInteractions> = store.offsetContext(
+        scope = instance.scope,
+        load = { offset ->
+            client.request(
+                GetChatStoryInteractions(storyPosterChatId, storyId, reactionType, preferForwards, offset, PAGE),
+            )
+        },
+        items = StoryInteractions::interactions,
+        nextOffset = StoryInteractions::nextOffset,
+        identity = { it.uniqueId },
+        totalCount = StoryInteractions::totalCount,
+        events = { followingBlockLists() },
+    )
 
-    override suspend fun loadMoreChatStoryInteractions(
-        storyPosterChatId: Long,
-        storyId: Int,
-        reactionType: ReactionType?,
-        preferForwards: Boolean,
-    ): Either<TelegramError, Boolean> =
-        chats.loadMore(ChatStoryInteractionsKey(storyPosterChatId, storyId, reactionType, preferForwards))
+    // Adapted from TelegramCore's isBlockedFromStories on peers: a viewer shows the block list the sender has now.
+    private fun PagedContextEvents<StoryInteraction, StoryInteractions, Any>.followingBlockLists() {
+        on<UpdateChatBlockList> { update ->
+            before.peers.chats[update.chatId]?.sender()?.let { blocking(it, update.blockList) }
+        }
+        on<UpdateUserFullInfo> { update ->
+            if (update.userId in
+                before.peers.chats
+            ) null else blocking(MessageSenderUser(update.userId), update.userFullInfo.blockList)
+        }
+        on<BlockListChanged> { blocking(it.sender, it.blockList) }
+    }
+
+    private fun blocking(
+        sender: MessageSender,
+        blockList: BlockList?,
+    ) = Patched<StoryInteraction, Any>(sender) { it.copy(blockList = blockList) }
 
     private companion object {
         const val PAGE = 50

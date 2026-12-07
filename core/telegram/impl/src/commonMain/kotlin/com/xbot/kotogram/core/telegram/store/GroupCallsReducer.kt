@@ -16,66 +16,79 @@ import io.xbot.tdlib.api.UpdateNewGroupCallMessage
 import kotlinx.collections.immutable.persistentMapOf
 
 // Adapted from TelegramCore's GroupCallParticipantsContext: the call, its participants and messages follow TDLib.
-internal object GroupCallsReducer : SliceReducer<GroupCallsState>(
-    AccountState::groupCalls,
-    { state, groupCalls -> state.copy(groupCalls = groupCalls) },
-) {
-    override fun reduce(
-        slice: GroupCallsState,
-        update: Update,
-    ): GroupCallsState = when (update) {
-        is UpdateGroupCall -> slice.copy(calls = slice.calls.putting(update.groupCall.id, update.groupCall))
+internal val GroupCallsReducer = reducer(AccountState::groupCalls, { copy(groupCalls = it) }) {
+    // Workaround: TDLib answers getGroupCall and getLiveStoryTopDonors without an update, so an answer is kept unless one came.
+    on<GroupCallsAction.CallLoaded> {
+        if (it.groupCallId in
+            calls
+        ) this else copy(calls = calls.putting(it.groupCallId, it.call))
+    }
 
-        is UpdateGroupCallParticipant -> slice.withParticipant(update.groupCallId, update.participant)
+    on<GroupCallsAction.TopDonorsLoaded> {
+        if (it.groupCallId in topDonors) this else copy(topDonors = topDonors.putting(it.groupCallId, it.donors))
+    }
 
-        is UpdateGroupCallParticipants -> slice.copy(
-            participantUserIds = slice.participantUserIds.putting(update.groupCallId, update.participantUserIds),
+    on<UpdateGroupCall> { copy(calls = calls.putting(it.groupCall.id, it.groupCall)) }
+
+    on<UpdateGroupCallParticipant> { withParticipant(it.groupCallId, it.participant) }
+
+    on<UpdateGroupCallParticipants> { update ->
+        copy(
+            participantUserIds = participantUserIds.putting(update.groupCallId, update.participantUserIds),
         )
+    }
 
-        is UpdateGroupCallVerificationState -> slice.copy(
-            verificationStates = slice.verificationStates.putting(
+    on<UpdateGroupCallVerificationState> { update ->
+        copy(
+            verificationStates = verificationStates.putting(
                 update.groupCallId,
                 GroupCallVerificationState(update.generation, update.emojis),
             ),
         )
+    }
 
-        is UpdateNewGroupCallMessage -> slice.withMessages(update.groupCallId) { messages ->
+    on<UpdateNewGroupCallMessage> { update ->
+        withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.message.messageId } + update.message
         }
+    }
 
-        is UpdateGroupCallMessagesDeleted -> slice.withMessages(update.groupCallId) { messages ->
+    on<UpdateGroupCallMessagesDeleted> { update ->
+        withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId !in update.messageIds }
         }
+    }
 
-        is UpdateGroupCallMessageSendFailed -> slice.withMessages(update.groupCallId) { messages ->
+    on<UpdateGroupCallMessageSendFailed> { update ->
+        withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.messageId }
         }
+    }
 
-        is UpdateGroupCallMessageLevels -> slice.copy(messageLevels = update.levels)
+    on<UpdateGroupCallMessageLevels> { copy(messageLevels = it.levels) }
 
-        is UpdateLiveStoryTopDonors -> slice.copy(
-            topDonors = slice.topDonors.putting(update.groupCallId, update.donors),
+    on<UpdateLiveStoryTopDonors> { update ->
+        copy(
+            topDonors = topDonors.putting(update.groupCallId, update.donors),
         )
-
-        else -> slice
     }
-
-    // Copied from TDLib's groupCallParticipant.order: an empty order takes the participant out of the list.
-    private fun GroupCallsState.withParticipant(
-        groupCallId: Int,
-        participant: GroupCallParticipant,
-    ): GroupCallsState {
-        val all = participants[groupCallId] ?: persistentMapOf()
-        val changed = if (participant.order.isEmpty()) {
-            all.removing(participant.participantId)
-        } else {
-            all.putting(participant.participantId, participant)
-        }
-        return copy(participants = participants.putting(groupCallId, changed))
-    }
-
-    private fun GroupCallsState.withMessages(
-        groupCallId: Int,
-        transform: (List<GroupCallMessage>) -> List<GroupCallMessage>,
-    ): GroupCallsState = copy(messages = messages.putting(groupCallId, transform(messages[groupCallId].orEmpty())))
 }
+
+// Copied from TDLib's groupCallParticipant.order: an empty order takes the participant out of the list.
+private fun GroupCallsState.withParticipant(
+    groupCallId: Int,
+    participant: GroupCallParticipant,
+): GroupCallsState {
+    val all = participants[groupCallId] ?: persistentMapOf()
+    val changed = if (participant.order.isEmpty()) {
+        all.removing(participant.participantId)
+    } else {
+        all.putting(participant.participantId, participant)
+    }
+    return copy(participants = participants.putting(groupCallId, changed))
+}
+
+private fun GroupCallsState.withMessages(
+    groupCallId: Int,
+    transform: (List<GroupCallMessage>) -> List<GroupCallMessage>,
+): GroupCallsState = copy(messages = messages.putting(groupCallId, transform(messages[groupCallId].orEmpty())))

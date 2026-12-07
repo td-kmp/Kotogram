@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.GetGroupsInCommon
@@ -39,11 +40,11 @@ class DefaultChatSearchRepositoryTest {
             Chats(totalCount = 3, chatIds = [12])
         val search = account.koinScope.get<ChatSearchRepository>()
 
-        watching(search.groupsInCommon(7)) { groups ->
-            groups.filterNotNull().first { it.isLoaded }
-            search.loadMoreGroupsInCommon(7)
+        val groups = search.groupsInCommonContext(7)
+        groups.state.first { it.items == [10L, 11L] }
+        groups.loadMore()
 
-            assertEquals(listOf(10L, 11L, 12L), groups.filterNotNull().first { !it.canLoadMore }.items)
-        }
+        groups.state.first { it.items == [10L, 11L, 12L] }
+        groups.close()
     }
 }

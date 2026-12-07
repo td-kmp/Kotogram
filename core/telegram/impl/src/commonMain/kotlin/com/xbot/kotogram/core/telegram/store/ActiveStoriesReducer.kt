@@ -1,20 +1,16 @@
 package com.xbot.kotogram.core.telegram.store
 
-import io.xbot.tdlib.api.ChatActiveStories
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatActiveStories
-import kotlinx.collections.immutable.PersistentMap
 
-internal object ActiveStoriesReducer : SliceReducer<PersistentMap<Long, ChatActiveStories>>(
-    AccountState::activeStories,
-    { state, stories -> state.copy(activeStories = stories) },
-) {
-    override fun reduce(
-        slice: PersistentMap<Long, ChatActiveStories>,
-        update: Update,
-    ): PersistentMap<Long, ChatActiveStories> {
-        if (update !is UpdateChatActiveStories) return slice
-        val stories = update.activeStories
-        return if (stories.stories.isEmpty()) slice.removing(stories.chatId) else slice.putting(stories.chatId, stories)
+internal val ActiveStoriesReducer = reducer(AccountState::activeStories, { copy(activeStories = it) }) {
+    on<UpdateChatActiveStories> {
+        val stories = it.activeStories
+        if (stories.stories.isEmpty()) removing(stories.chatId) else putting(stories.chatId, stories)
+    }
+
+    // Workaround: TDLib may answer getChatActiveStories without an update; an empty answer stays out, as an update's does.
+    on<ActiveStoriesLoaded> {
+        val stories = it.stories
+        if (stories.stories.isEmpty() || stories.chatId in this) this else putting(stories.chatId, stories)
     }
 }

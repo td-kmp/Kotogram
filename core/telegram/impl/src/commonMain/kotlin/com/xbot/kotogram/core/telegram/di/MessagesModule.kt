@@ -69,7 +69,7 @@ internal val messagesModule = module {
         scopedOf(::ManagedForumTopics) { bind<ManagedOperation>() }
         scopedOf(::OpenedChats)
         scopedOf(::DefaultMessageHistoryRepository) { bind<MessageHistoryRepository>() }
-        scopedOf(::PendingMessages) { bind<ManagedOperation>() }
+        scopedOf(::PendingMessages)
         scopedOf(::DefaultMessagesRepository) { bind<MessagesRepository>() }
         scopedOf(::DefaultLiveLocationRepository) { bind<LiveLocationRepository>() }
         scopedOf(::DefaultPollRepository) { bind<PollRepository>() }
@@ -82,12 +82,18 @@ internal val messagesModule = module {
         scopedOf(::DefaultInlineBotRepository) { bind<InlineBotRepository>() }
         scopedOf(::DefaultSponsoredMessageRepository) { bind<SponsoredMessageRepository>() }
         scopedOf(::DefaultWebPageRepository) { bind<WebPageRepository>() }
-        scopedOf(::DefaultStoryRepository) { bind<StoryRepository>() }
+        scopedOf(::DefaultStoryRepository) {
+            bind<StoryRepository>()
+            bind<ManagedOperation>()
+        }
         scopedOf(::DefaultStoryListRepository) { bind<StoryListRepository>() }
         scopedOf(::DefaultStoryInteractionRepository) { bind<StoryInteractionRepository>() }
         scopedOf(::AccountBotStorages)
         scopedOf(::DefaultBotStorageRepository) { bind<BotStorageRepository>() }
-        scopedOf(::DefaultWebAppRepository) { bind<WebAppRepository>() }
+        scopedOf(::DefaultWebAppRepository) {
+            bind<WebAppRepository>()
+            bind<ManagedOperation>()
+        }
         scopedOf(::DefaultAiComposeRepository) { bind<AiComposeRepository>() }
         scopedOf(::DefaultHistoryImportRepository) { bind<HistoryImportRepository>() }
     }

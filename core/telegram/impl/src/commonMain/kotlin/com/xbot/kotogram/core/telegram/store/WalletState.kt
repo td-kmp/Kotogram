@@ -12,8 +12,5 @@ import kotlinx.collections.immutable.persistentMapOf
 internal data class WalletState(
     val tonWalletState: TonWalletState? = null,
     val gaslessTransfersInfo: TonWalletGaslessTransfersInfo? = null,
-    val walletTransactions: PersistentMap<TonTransactionsKey, TonWalletTransactions> = persistentMapOf(),
-    val tonTransactions: PersistentMap<TonTransactionsKey, TonTransactions> = persistentMapOf(),
-    val nfts: PersistentMap<Unit, TonNfts> = persistentMapOf(),
     val tonConnectSessions: List<TonConnectSession>? = null,
 ) : StoreState()

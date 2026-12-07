@@ -11,6 +11,7 @@ import com.xbot.kotogram.core.telegram.extensions.forumTopicEntries
 import com.xbot.kotogram.core.telegram.extensions.hasSameRowsAs
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.ForumTopicsAction
 import com.xbot.kotogram.core.telegram.store.ForumTopicsOffset
 import io.xbot.tdlib.api.AddChatToList
 import io.xbot.tdlib.api.ChatList
@@ -80,7 +81,7 @@ internal class DefaultChatListRepository(
             limit = if (offset == ForumTopicsOffset.First) FIRST_TOPICS_PAGE else TOPICS_PAGE,
         )
         client.request(request).map { page ->
-            store.applyForumTopics(chatId, offset, page)
+            store.dispatch(ForumTopicsAction.PageLoaded(chatId, offset, page))
             page.topics.isNotEmpty()
         }
     }

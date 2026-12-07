@@ -1,17 +1,18 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.settingTheme
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PageLoader
-import com.xbot.kotogram.core.telegram.store.ThemesState
+import com.xbot.kotogram.core.telegram.store.ChatThemeSet
+import com.xbot.kotogram.core.telegram.store.ThemesAction
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundType
 import io.xbot.tdlib.api.DeleteChatBackground
@@ -20,6 +21,7 @@ import io.xbot.tdlib.api.EmojiChatTheme
 import io.xbot.tdlib.api.GetBackgroundUrl
 import io.xbot.tdlib.api.GetGiftChatThemes
 import io.xbot.tdlib.api.GetInstalledBackgrounds
+import io.xbot.tdlib.api.GiftChatTheme
 import io.xbot.tdlib.api.GiftChatThemes
 import io.xbot.tdlib.api.HttpUrl
 import io.xbot.tdlib.api.InputBackground
@@ -32,7 +34,6 @@ import io.xbot.tdlib.api.SetChatBackground
 import io.xbot.tdlib.api.SetChatTheme
 import io.xbot.tdlib.api.SetDefaultBackground
 import io.xbot.tdlib.client.TdClient
-import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,14 +48,6 @@ internal class DefaultThemesRepository(
     private val instance: TdlibInstance,
     private val client: TdClient,
 ) : ThemesRepository {
-    private val giftThemes = PageLoader(
-        store = store,
-        pages = { it.themes.giftChatThemes },
-        withPages = { state, pages -> state.copy(themes = state.themes.copy(giftChatThemes = pages)) },
-        nextOffset = GiftChatThemes::nextOffset,
-        appending = GiftChatThemes::appending,
-    ) { _, offset -> client.request(GetGiftChatThemes(offset = offset, limit = PAGE)) }
-
     override val emojiChatThemes: StateFlow<List<EmojiChatTheme>> =
         store.stateView(instance.scope) { it.themes.emojiChatThemes }
 
@@ -64,16 +57,32 @@ internal class DefaultThemesRepository(
     override fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?> =
         store.refreshedView({ it.themes.installedBackgrounds[forDarkTheme] }) { loadInstalledBackgrounds(forDarkTheme) }
 
-    override fun giftChatThemes(): Flow<GiftChatThemes?> = giftThemes.view(Unit)
-
-    override suspend fun loadMoreGiftChatThemes(): Either<TelegramError, Boolean> = giftThemes.loadMore(Unit)
+    override fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(GetGiftChatThemes(offset = it, limit = PAGE)) },
+        items = GiftChatThemes::themes,
+        nextOffset = GiftChatThemes::nextOffset,
+        identity = { it.gift.id },
+    ) {
+        // Adapted from TelegramCore's _internal_setChatTheme: a gift's theme belongs to one chat at a time.
+        on<ChatThemeSet> { set ->
+            val changed = items.mapNotNull { theme ->
+                val usedThemeChatId = when {
+                    theme.gift.name == set.giftName -> set.chatId
+                    theme.gift.usedThemeChatId == set.chatId -> 0
+                    else -> return@mapNotNull null
+                }
+                CursorReactiveEvent.Updated(theme.copy(gift = theme.gift.copy(usedThemeChatId = usedThemeChatId)))
+            }
+            if (changed.isEmpty()) null else CursorReactiveEvent.Batch(changed)
+        }
+    }
 
     override suspend fun setChatTheme(
         chatId: Long,
         theme: InputChatTheme?,
     ): Either<TelegramError, Unit> = client.request(SetChatTheme(chatId = chatId, theme = theme)).map {
-        val giftName = (theme as? InputChatThemeGift)?.name
-        giftThemes.edit { _, themes -> themes.settingTheme(chatId, giftName) }
+        store.dispatch(ChatThemeSet(chatId, (theme as? InputChatThemeGift)?.name))
     }
 
     override suspend fun setChatBackground(
@@ -112,12 +121,7 @@ internal class DefaultThemesRepository(
 
     override suspend fun removeInstalledBackground(backgroundId: Long): Either<TelegramError, Unit> =
         client.request(RemoveInstalledBackground(backgroundId = backgroundId)).map {
-            edit { themes ->
-                val installed = themes.installedBackgrounds.mapValues { entry ->
-                    entry.value.filter { it.id != backgroundId }
-                }
-                themes.copy(installedBackgrounds = installed.toPersistentMap())
-            }
+            store.dispatch(ThemesAction.InstalledBackgroundRemoved(backgroundId))
         }
 
     override suspend fun resetInstalledBackgrounds(): Either<TelegramError, Unit> =
@@ -138,13 +142,9 @@ internal class DefaultThemesRepository(
 
     private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) {
         client.request(GetInstalledBackgrounds(forDarkTheme = forDarkTheme)).onRight { installed ->
-            edit {
-                it.copy(installedBackgrounds = it.installedBackgrounds.putting(forDarkTheme, installed.backgrounds))
-            }
+            store.dispatch(ThemesAction.InstalledBackgroundsLoaded(forDarkTheme, installed.backgrounds))
         }
     }
-
-    private fun edit(transform: (ThemesState) -> ThemesState) = store.update { it.copy(themes = transform(it.themes)) }
 
     private companion object {
         const val PAGE = 50

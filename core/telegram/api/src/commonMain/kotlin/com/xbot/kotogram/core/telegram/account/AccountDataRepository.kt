@@ -1,11 +1,13 @@
 package com.xbot.kotogram.core.telegram.account
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.Birthdate
 import io.xbot.tdlib.api.ChatPhoto
+import io.xbot.tdlib.api.ChatPhotos
 import io.xbot.tdlib.api.EmojiStatus
 import io.xbot.tdlib.api.InputChatPhoto
 import io.xbot.tdlib.api.PhoneNumberAuthenticationSettings
@@ -23,9 +25,7 @@ interface AccountDataRepository {
 
     val termsOfService: StateFlow<TermsOfServiceUpdate?>
 
-    fun userProfilePhotos(userId: Long): Flow<PagedList<ChatPhoto>>
-
-    suspend fun loadMoreUserProfilePhotos(userId: Long): Either<TelegramError, Boolean>
+    fun userProfilePhotosContext(userId: Long): PagedContext<ChatPhoto, ChatPhotos>
 
     fun defaultEmojiStatuses(): Flow<List<Long>>
 

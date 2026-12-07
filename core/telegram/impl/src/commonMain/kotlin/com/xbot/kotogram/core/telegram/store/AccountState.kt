@@ -2,6 +2,8 @@ package com.xbot.kotogram.core.telegram.store
 
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.CloseBirthdayUser
+import io.xbot.tdlib.api.ConnectionState
+import io.xbot.tdlib.api.ConnectionStateConnecting
 import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.NotificationSettingsScope
 import io.xbot.tdlib.api.ReactionNotificationSettings
@@ -30,7 +32,6 @@ internal data class AccountState(
     val reactions: ReactionsState = ReactionsState(),
     val speechRecognitionTrial: UpdateSpeechRecognitionTrial? = null,
     val onlineMemberCounts: PersistentMap<Long, Int> = persistentMapOf(),
-    val peerLists: PeerListsState = PeerListsState(),
     val chatSearch: ChatSearchState = ChatSearchState(),
     val sponsoredMessages: PersistentMap<Long, SponsoredMessages> = persistentMapOf(),
     val payments: PaymentsState = PaymentsState(),
@@ -39,7 +40,6 @@ internal data class AccountState(
     val themes: ThemesState = ThemesState(),
     val stories: StoriesState = StoriesState(),
     val storyLists: StoryListsState = StoryListsState(),
-    val storyInteractions: StoryInteractionsState = StoryInteractionsState(),
     val webApps: WebAppsState = WebAppsState(),
     val bots: BotsState = BotsState(),
     val aiCompose: AiComposeState = AiComposeState(),
@@ -48,4 +48,6 @@ internal data class AccountState(
     val notices: NoticesState = NoticesState(),
     val wallet: WalletState = WalletState(),
     val options: AccountOptions = AccountOptions(),
+    val pendingMessages: PendingMessagesState = PendingMessagesState(),
+    val connectionState: ConnectionState = ConnectionStateConnecting,
 ) : StoreState()

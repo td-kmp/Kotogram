@@ -38,10 +38,7 @@ internal val networkModule = module {
         )
     } bind ProxyRepository::class
     scope(AccountScope) {
-        scopedOf(::DefaultNetworkRepository) {
-            bind<NetworkRepository>()
-            bind<ManagedOperation>()
-        }
+        scopedOf(::DefaultNetworkRepository) { bind<NetworkRepository>() }
         scopedOf(::ManagedNetworkType) { bind<ManagedOperation>() }
         scopedOf(::ManagedAccountTasks) { bind<ManagedOperation>() }
         scopedOf(::ManagedProxySettings) { bind<ManagedOperation>() }

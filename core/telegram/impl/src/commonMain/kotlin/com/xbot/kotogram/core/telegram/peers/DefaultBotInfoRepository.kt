@@ -3,13 +3,12 @@ package com.xbot.kotogram.core.telegram.peers
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.hasFile
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.BotMediaPreviewsKey
-import com.xbot.kotogram.core.telegram.store.BotsState
+import com.xbot.kotogram.core.telegram.store.BotsAction
 import io.xbot.tdlib.api.AddBotMediaPreview
 import io.xbot.tdlib.api.AddBotSecondaryUsername
 import io.xbot.tdlib.api.BotMediaPreview
@@ -196,7 +195,7 @@ internal class DefaultBotInfoRepository(
         content: InputStoryContent,
     ): Either<TelegramError, BotMediaPreview> = client.request(
         AddBotMediaPreview(botUserId = botUserId, languageCode = languageCode, content = content),
-    ).onRight { added -> editPreviews(botUserId, languageCode) { [added] + it } }
+    ).onRight { store.dispatch(BotsAction.PreviewAdded(BotMediaPreviewsKey(botUserId, languageCode), it)) }
 
     override suspend fun editBotMediaPreview(
         botUserId: Long,
@@ -205,9 +204,7 @@ internal class DefaultBotInfoRepository(
         content: InputStoryContent,
     ): Either<TelegramError, BotMediaPreview> = client.request(
         EditBotMediaPreview(botUserId = botUserId, languageCode = languageCode, fileId = fileId, content = content),
-    ).onRight { edited ->
-        editPreviews(botUserId, languageCode) { previews -> previews.map { if (it.hasFile(fileId)) edited else it } }
-    }
+    ).onRight { store.dispatch(BotsAction.PreviewEdited(BotMediaPreviewsKey(botUserId, languageCode), fileId, it)) }
 
     override suspend fun reorderBotMediaPreviews(
         botUserId: Long,
@@ -215,11 +212,7 @@ internal class DefaultBotInfoRepository(
         fileIds: List<Int>,
     ): Either<TelegramError, Unit> = client.request(
         ReorderBotMediaPreviews(botUserId = botUserId, languageCode = languageCode, fileIds = fileIds),
-    ).map {
-        editPreviews(botUserId, languageCode) { previews ->
-            previews.sortedBy { preview -> fileIds.indexOfFirst(preview::hasFile).takeIf { it >= 0 } ?: Int.MAX_VALUE }
-        }
-    }
+    ).map { store.dispatch(BotsAction.PreviewsReordered(BotMediaPreviewsKey(botUserId, languageCode), fileIds)) }
 
     override suspend fun deleteBotMediaPreviews(
         botUserId: Long,
@@ -227,45 +220,20 @@ internal class DefaultBotInfoRepository(
         fileIds: List<Int>,
     ): Either<TelegramError, Unit> = client.request(
         DeleteBotMediaPreviews(botUserId = botUserId, languageCode = languageCode, fileIds = fileIds),
-    ).map { editPreviews(botUserId, languageCode) { previews -> previews.filterNot { fileIds.any(it::hasFile) } } }
+    ).map { store.dispatch(BotsAction.PreviewsDeleted(BotMediaPreviewsKey(botUserId, languageCode), fileIds)) }
 
     private suspend fun loadOwnedBots() {
-        client.request(GetOwnedBots).onRight { owned -> edit { it.copy(ownedBotIds = owned.userIds) } }
+        client.request(GetOwnedBots).onRight { store.dispatch(BotsAction.OwnedLoaded(it.userIds)) }
     }
 
     private suspend fun loadMediaPreviews(botUserId: Long) {
         client.request(GetBotMediaPreviews(botUserId = botUserId)).onRight { found ->
-            edit { it.copy(mediaPreviews = it.mediaPreviews.putting(botUserId, found.previews)) }
+            store.dispatch(BotsAction.MediaPreviewsLoaded(botUserId, found.previews))
         }
     }
 
     private suspend fun loadMediaPreviewInfo(key: BotMediaPreviewsKey) {
         client.request(GetBotMediaPreviewInfo(botUserId = key.botUserId, languageCode = key.languageCode))
-            .onRight { found -> edit { it.copy(mediaPreviewInfos = it.mediaPreviewInfos.putting(key, found)) } }
+            .onRight { store.dispatch(BotsAction.MediaPreviewInfoLoaded(key, it)) }
     }
-
-    // Adapted from TDLib's addBotMediaPreview: a new preview goes to the beginning, and the default list has no language.
-    private fun editPreviews(
-        botUserId: Long,
-        languageCode: String,
-        transform: (List<BotMediaPreview>) -> List<BotMediaPreview>,
-    ) = edit { bots ->
-        val key = BotMediaPreviewsKey(botUserId, languageCode)
-        val info = bots.mediaPreviewInfos[key]
-        val previews = bots.mediaPreviews[botUserId]
-        bots.copy(
-            mediaPreviewInfos = if (info == null) {
-                bots.mediaPreviewInfos
-            } else {
-                bots.mediaPreviewInfos.putting(key, info.copy(previews = transform(info.previews)))
-            },
-            mediaPreviews = if (previews == null || languageCode.isNotEmpty()) {
-                bots.mediaPreviews
-            } else {
-                bots.mediaPreviews.putting(botUserId, transform(previews))
-            },
-        )
-    }
-
-    private fun edit(transform: (BotsState) -> BotsState) = store.update { it.copy(bots = transform(it.bots)) }
 }

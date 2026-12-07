@@ -10,44 +10,48 @@ import io.xbot.tdlib.api.UpdateUser
 import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.api.UpdateUserStatus
 
-internal object PeersReducer : SliceReducer<PeersState>(
-    AccountState::peers,
-    { state, peers -> state.copy(peers = peers) },
-) {
-    override fun reduce(
-        slice: PeersState,
-        update: Update,
-    ): PeersState = when (update) {
-        is UpdateUser -> slice.copy(users = slice.users.putting(update.user.id, update.user))
+internal val PeersReducer = reducer(AccountState::peers, { copy(peers = it) }) {
+    on<UpdateUser> { copy(users = users.putting(it.user.id, it.user)) }
 
-        is UpdateUserStatus -> slice.users[update.userId]?.let { user ->
-            slice.copy(users = slice.users.putting(user.id, user.copy(status = update.status)))
-        } ?: slice
+    on<UpdateUserStatus> { update ->
+        users[update.userId]?.let { user ->
+            copy(users = users.putting(user.id, user.copy(status = update.status)))
+        } ?: this
+    }
 
-        is UpdateBasicGroup -> slice.copy(
-            basicGroups = slice.basicGroups.putting(update.basicGroup.id, update.basicGroup),
+    on<UpdateBasicGroup> { update ->
+        copy(
+            basicGroups = basicGroups.putting(update.basicGroup.id, update.basicGroup),
         )
+    }
 
-        is UpdateSupergroup -> slice.copy(
-            supergroups = slice.supergroups.putting(update.supergroup.id, update.supergroup),
+    on<UpdateSupergroup> { update ->
+        copy(
+            supergroups = supergroups.putting(update.supergroup.id, update.supergroup),
         )
+    }
 
-        is UpdateSecretChat -> slice.copy(
-            secretChats = slice.secretChats.putting(update.secretChat.id, update.secretChat),
+    on<UpdateSecretChat> { update ->
+        copy(
+            secretChats = secretChats.putting(update.secretChat.id, update.secretChat),
         )
+    }
 
-        is UpdateUserFullInfo -> slice.copy(
-            userFullInfos = slice.userFullInfos.putting(update.userId, update.userFullInfo),
+    on<UpdateUserFullInfo> { update ->
+        copy(
+            userFullInfos = userFullInfos.putting(update.userId, update.userFullInfo),
         )
+    }
 
-        is UpdateBasicGroupFullInfo -> slice.copy(
-            basicGroupFullInfos = slice.basicGroupFullInfos.putting(update.basicGroupId, update.basicGroupFullInfo),
+    on<UpdateBasicGroupFullInfo> { update ->
+        copy(
+            basicGroupFullInfos = basicGroupFullInfos.putting(update.basicGroupId, update.basicGroupFullInfo),
         )
+    }
 
-        is UpdateSupergroupFullInfo -> slice.copy(
-            supergroupFullInfos = slice.supergroupFullInfos.putting(update.supergroupId, update.supergroupFullInfo),
+    on<UpdateSupergroupFullInfo> { update ->
+        copy(
+            supergroupFullInfos = supergroupFullInfos.putting(update.supergroupId, update.supergroupFullInfo),
         )
-
-        else -> slice
     }
 }

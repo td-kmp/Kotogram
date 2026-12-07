@@ -5,9 +5,11 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ProcessWebProxyCarrierMessage
 import io.xbot.tdlib.api.ReportWebProxyCarrierError
 import io.xbot.tdlib.api.TdFunction
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateWebProxyCarrierClosed
 import io.xbot.tdlib.api.UpdateWebProxyCarrierData
 import io.xbot.tdlib.api.UpdateWebProxyCarrierOpened
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 
 // Adapted from Telegram for iOS's WebProxyTransport: TDLib frames the streams and asks the app only for the page.
 internal class ManagedWebProxyCarriers(
+    private val store: AccountStore,
     private val bindings: ApplicationBindings,
     private val wakeupManager: DefaultSharedWakeupManager,
 ) : ManagedOperation {
@@ -29,7 +32,7 @@ internal class ManagedWebProxyCarriers(
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val pages = HashMap<Int, WebProxyCarrierPage>()
             try {
-                instance.client.updates.collect { update ->
+                store.actionsOf<Update>().collect { update ->
                     when (update) {
                         is UpdateWebProxyCarrierOpened -> {
                             pages.remove(update.carrier.id)?.close()

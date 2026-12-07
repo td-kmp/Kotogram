@@ -1,21 +1,22 @@
 package com.xbot.kotogram.core.telegram.account
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
-import com.xbot.kotogram.core.telegram.extensions.removing
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountDataState
+import com.xbot.kotogram.core.telegram.store.AccountDataAction
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ListPage
-import com.xbot.kotogram.core.telegram.store.PagedListLoader
+import com.xbot.kotogram.core.telegram.store.ProfilePhotosAction
 import io.xbot.tdlib.api.AcceptTermsOfService
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.Birthdate
 import io.xbot.tdlib.api.ChatPhoto
+import io.xbot.tdlib.api.ChatPhotos
 import io.xbot.tdlib.api.CheckPhoneNumberCode
 import io.xbot.tdlib.api.ClearRecentEmojiStatuses
 import io.xbot.tdlib.api.DeleteProfilePhoto
@@ -58,16 +59,6 @@ internal class DefaultAccountDataRepository(
     private val instance: TdlibInstance,
     private val client: TdClient,
 ) : AccountDataRepository {
-    private val photos = PagedListLoader(
-        store = store,
-        lists = { it.peerLists.userProfilePhotos },
-        withLists = { state, lists -> state.copy(peerLists = state.peerLists.copy(userProfilePhotos = lists)) },
-        id = ChatPhoto::id,
-    ) { userId, loaded ->
-        client.request(GetUserProfilePhotos(userId = userId, offset = loaded.size, limit = PAGE))
-            .map { ListPage(it.photos, it.totalCount) }
-    }
-
     override val accentColors: StateFlow<AccentColors?> =
         view({ it.accountData.accentColors }) { AccentColors(it.colors, it.availableAccentColorIds) }
 
@@ -77,16 +68,22 @@ internal class DefaultAccountDataRepository(
     override val termsOfService: StateFlow<TermsOfServiceUpdate?> =
         view({ it.accountData.termsOfService }) { TermsOfServiceUpdate(it.termsOfServiceId, it.termsOfService) }
 
-    override fun userProfilePhotos(userId: Long): Flow<PagedList<ChatPhoto>> = photos.view(userId)
-
-    override suspend fun loadMoreUserProfilePhotos(userId: Long): Either<TelegramError, Boolean> =
-        photos.loadMore(userId)
+    override fun userProfilePhotosContext(userId: Long): PagedContext<ChatPhoto, ChatPhotos> = store.listContext(
+        scope = instance.scope,
+        load = { client.request(GetUserProfilePhotos(userId = userId, offset = it.count, limit = PAGE)) },
+        items = ChatPhotos::photos,
+        identity = ChatPhoto::id,
+        totalCount = ChatPhotos::totalCount,
+    ) {
+        on<ProfilePhotosAction.Changed> { if (it.userId == userId) CursorReactiveEvent.Invalidate else null }
+        on<ProfilePhotosAction.Deleted> { CursorReactiveEvent.Removed(it.profilePhotoId) }
+    }
 
     override fun defaultEmojiStatuses(): Flow<List<Long>> = store.refreshedView({
         it.accountData.defaultEmojiStatusIds
     }) {
         client.request(GetDefaultEmojiStatuses).onRight { found ->
-            editData { it.copy(defaultEmojiStatusIds = found.customEmojiIds) }
+            store.dispatch(AccountDataAction.DefaultEmojiStatusesLoaded(found.customEmojiIds))
         }
     }
 
@@ -94,14 +91,14 @@ internal class DefaultAccountDataRepository(
         it.accountData.themedEmojiStatusIds
     }) {
         client.request(GetThemedEmojiStatuses).onRight { found ->
-            editData { it.copy(themedEmojiStatusIds = found.customEmojiIds) }
+            store.dispatch(AccountDataAction.ThemedEmojiStatusesLoaded(found.customEmojiIds))
         }
     }
 
     override fun recentEmojiStatuses(): Flow<List<EmojiStatus>> =
         store.refreshedView({ it.accountData.recentEmojiStatuses }) {
             client.request(GetRecentEmojiStatuses).onRight { found ->
-                editData { it.copy(recentEmojiStatuses = found.emojiStatuses) }
+                store.dispatch(AccountDataAction.RecentEmojiStatusesLoaded(found.emojiStatuses))
             }
         }
 
@@ -122,27 +119,21 @@ internal class DefaultAccountDataRepository(
         photo: InputChatPhoto,
         isPublic: Boolean,
     ): Either<TelegramError, Unit> = client.request(SetProfilePhoto(photo = photo, isPublic = isPublic)).map {
-        val me = store.state.value.options.myUserId
-        photos.refresh { it == me }
+        store.dispatch(ProfilePhotosAction.Changed(store.state.value.options.myUserId))
     }
 
     override suspend fun deleteProfilePhoto(profilePhotoId: Long): Either<TelegramError, Unit> =
         client.request(DeleteProfilePhoto(profilePhotoId = profilePhotoId)).map {
-            photos.edit { _, list -> list.removing { it.id == profilePhotoId } }
+            store.dispatch(ProfilePhotosAction.Deleted(profilePhotoId))
         }
 
     override suspend fun setEmojiStatus(emojiStatus: EmojiStatus?): Either<TelegramError, Unit> =
         client.request(SetEmojiStatus(emojiStatus = emojiStatus)).map {
-            if (emojiStatus != null) {
-                editData { data ->
-                    val others = data.recentEmojiStatuses.filter { it.type != emojiStatus.type }
-                    data.copy(recentEmojiStatuses = listOf(emojiStatus) + others)
-                }
-            }
+            if (emojiStatus != null) store.dispatch(AccountDataAction.EmojiStatusSet(emojiStatus))
         }
 
     override suspend fun clearRecentEmojiStatuses(): Either<TelegramError, Unit> =
-        client.request(ClearRecentEmojiStatuses).map { editData { it.copy(recentEmojiStatuses = []) } }
+        client.request(ClearRecentEmojiStatuses).map { store.dispatch(AccountDataAction.RecentEmojiStatusesCleared) }
 
     override suspend fun setAccentColor(
         accentColorId: Int,
@@ -193,11 +184,7 @@ internal class DefaultAccountDataRepository(
 
     override suspend fun acceptTermsOfService(termsOfServiceId: String): Either<TelegramError, Unit> =
         client.request(AcceptTermsOfService(termsOfServiceId = termsOfServiceId)).map {
-            editData { data ->
-                if (data.termsOfService?.termsOfServiceId ==
-                    termsOfServiceId
-                ) data.copy(termsOfService = null) else data
-            }
+            store.dispatch(AccountDataAction.TermsOfServiceAccepted(termsOfServiceId))
         }
 
     private fun <T : Any, R> view(
@@ -208,9 +195,6 @@ internal class DefaultAccountDataRepository(
         .distinctUntilChanged { old, new -> old === new }
         .map { it?.let(transform) }
         .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value)?.let(transform))
-
-    private fun editData(transform: (AccountDataState) -> AccountDataState) =
-        store.update { it.copy(accountData = transform(it.accountData)) }
 
     private companion object {
         const val PAGE = 50

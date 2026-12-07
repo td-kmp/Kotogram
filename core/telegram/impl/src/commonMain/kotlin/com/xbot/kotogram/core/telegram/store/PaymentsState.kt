@@ -18,15 +18,8 @@ import kotlinx.collections.immutable.persistentMapOf
 
 internal data class PaymentsState(
     val ownedStarCount: StarAmount? = null,
-    val starTransactions: PersistentMap<StarTransactionsKey, StarTransactions> = persistentMapOf(),
-    val starSubscriptions: PersistentMap<Boolean, StarSubscriptions> = persistentMapOf(),
     val availableGifts: List<AvailableGift> = [],
-    val receivedGifts: PersistentMap<ReceivedGiftsKey, ReceivedGifts> = persistentMapOf(),
     val giftCollections: PersistentMap<MessageSender, List<GiftCollection>> = persistentMapOf(),
-    val giftsForResale: PersistentMap<GiftsForResaleKey, GiftsForResale> = persistentMapOf(),
-    val giftsForCrafting: PersistentMap<Long, GiftsForCrafting> = persistentMapOf(),
     val giftAuctionStates: PersistentMap<Long, GiftAuctionState> = persistentMapOf(),
     val activeGiftAuctions: List<GiftAuctionState> = [],
-    val foundAffiliatePrograms: PersistentMap<FoundAffiliateProgramsKey, FoundAffiliatePrograms> = persistentMapOf(),
-    val connectedAffiliatePrograms: PersistentMap<AffiliateType, ConnectedAffiliatePrograms> = persistentMapOf(),
 ) : StoreState()

@@ -8,6 +8,7 @@ import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.MessageSummaryKey
+import com.xbot.kotogram.core.telegram.store.MessageSummaryLoaded
 import io.xbot.tdlib.api.AddTextCompositionStyle
 import io.xbot.tdlib.api.ComposeRichMessageWithAi
 import io.xbot.tdlib.api.ComposeTextWithAi
@@ -71,9 +72,7 @@ internal class DefaultAiComposeRepository(
         ),
     ).onRight { summary ->
         val key = MessageSummaryKey(chatId, messageId, translateToLanguageCode, tone)
-        store.update {
-            it.copy(aiCompose = it.aiCompose.copy(summaries = it.aiCompose.summaries.putting(key, summary)))
-        }
+        store.dispatch(MessageSummaryLoaded(key, summary))
     }
 
     override suspend fun createTextCompositionStyle(

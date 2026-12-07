@@ -4,16 +4,8 @@ import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAttachmentMenuBots
 import io.xbot.tdlib.api.UpdateTrustedMiniAppBots
 
-internal object WebAppsReducer : SliceReducer<WebAppsState>(
-    AccountState::webApps,
-    { state, webApps -> state.copy(webApps = webApps) },
-) {
-    override fun reduce(
-        slice: WebAppsState,
-        update: Update,
-    ): WebAppsState = when (update) {
-        is UpdateAttachmentMenuBots -> slice.copy(attachmentMenuBots = update.bots)
-        is UpdateTrustedMiniAppBots -> slice.copy(trustedMiniAppBotIds = update.botUserIds)
-        else -> slice
-    }
+internal val WebAppsReducer = reducer(AccountState::webApps, { copy(webApps = it) }) {
+    on<UpdateAttachmentMenuBots> { copy(attachmentMenuBots = it.bots) }
+
+    on<UpdateTrustedMiniAppBots> { copy(trustedMiniAppBotIds = it.botUserIds) }
 }

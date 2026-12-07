@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PrivacyState
+import com.xbot.kotogram.core.telegram.store.PrivacyAction
 import io.xbot.tdlib.api.AccountTtl
 import io.xbot.tdlib.api.ArchiveChatListSettings
 import io.xbot.tdlib.api.GetAccountTtl
@@ -39,7 +39,7 @@ internal class DefaultPrivacyRepository(
     override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<UserPrivacySettingRules?> =
         store.refreshedView({ it.privacy.rules[setting] }) {
             client.request(GetUserPrivacySettingRules(setting = setting)).onRight { rules ->
-                edit { it.copy(rules = it.rules.putting(setting, rules)) }
+                store.dispatch(PrivacyAction.RulesChanged(setting, rules))
             }
         }
 
@@ -47,45 +47,57 @@ internal class DefaultPrivacyRepository(
         setting: UserPrivacySetting,
         rules: UserPrivacySettingRules,
     ): Either<TelegramError, Unit> = client.request(SetUserPrivacySettingRules(setting = setting, rules = rules)).map {
-        edit { it.copy(rules = it.rules.putting(setting, rules)) }
+        store.dispatch(PrivacyAction.RulesChanged(setting, rules))
     }
 
     override fun readDatePrivacySettings(): Flow<ReadDatePrivacySettings?> = store.refreshedView({
         it.privacy.readDate
     }) {
-        client.request(GetReadDatePrivacySettings).onRight { settings -> edit { it.copy(readDate = settings) } }
+        client.request(GetReadDatePrivacySettings).onRight { settings ->
+            store.dispatch(PrivacyAction.ReadDateChanged(settings))
+        }
     }
 
     override suspend fun setReadDatePrivacySettings(settings: ReadDatePrivacySettings): Either<TelegramError, Unit> =
-        client.request(SetReadDatePrivacySettings(settings = settings)).map { edit { it.copy(readDate = settings) } }
+        client.request(SetReadDatePrivacySettings(settings = settings)).map {
+            store.dispatch(PrivacyAction.ReadDateChanged(settings))
+        }
 
     override fun newChatPrivacySettings(): Flow<NewChatPrivacySettings?> = store.refreshedView({ it.privacy.newChat }) {
-        client.request(GetNewChatPrivacySettings).onRight { settings -> edit { it.copy(newChat = settings) } }
+        client.request(GetNewChatPrivacySettings).onRight { settings ->
+            store.dispatch(PrivacyAction.NewChatChanged(settings))
+        }
     }
 
     override suspend fun setNewChatPrivacySettings(settings: NewChatPrivacySettings): Either<TelegramError, Unit> =
-        client.request(SetNewChatPrivacySettings(settings = settings)).map { edit { it.copy(newChat = settings) } }
+        client.request(SetNewChatPrivacySettings(settings = settings)).map {
+            store.dispatch(PrivacyAction.NewChatChanged(settings))
+        }
 
     override fun archiveChatListSettings(): Flow<ArchiveChatListSettings?> = store.refreshedView({
         it.privacy.archive
     }) {
-        client.request(GetArchiveChatListSettings).onRight { settings -> edit { it.copy(archive = settings) } }
+        client.request(GetArchiveChatListSettings).onRight { settings ->
+            store.dispatch(PrivacyAction.ArchiveChanged(settings))
+        }
     }
 
     override suspend fun setArchiveChatListSettings(settings: ArchiveChatListSettings): Either<TelegramError, Unit> =
-        client.request(SetArchiveChatListSettings(settings = settings)).map { edit { it.copy(archive = settings) } }
+        client.request(SetArchiveChatListSettings(settings = settings)).map {
+            store.dispatch(PrivacyAction.ArchiveChanged(settings))
+        }
 
     override fun accountTtl(): Flow<AccountTtl?> = store.refreshedView({ it.privacy.accountTtl }) {
-        client.request(GetAccountTtl).onRight { ttl -> edit { it.copy(accountTtl = ttl) } }
+        client.request(GetAccountTtl).onRight { ttl -> store.dispatch(PrivacyAction.AccountTtlChanged(ttl)) }
     }
 
     override suspend fun setAccountTtl(ttl: AccountTtl): Either<TelegramError, Unit> =
-        client.request(SetAccountTtl(ttl = ttl)).map { edit { it.copy(accountTtl = ttl) } }
+        client.request(SetAccountTtl(ttl = ttl)).map { store.dispatch(PrivacyAction.AccountTtlChanged(ttl)) }
 
     override fun defaultMessageAutoDeleteTime(): Flow<MessageAutoDeleteTime?> =
         store.refreshedView({ it.privacy.defaultMessageAutoDeleteTime }) {
             client.request(GetDefaultMessageAutoDeleteTime).onRight { time ->
-                edit { it.copy(defaultMessageAutoDeleteTime = time) }
+                store.dispatch(PrivacyAction.AutoDeleteTimeChanged(time))
             }
         }
 
@@ -93,16 +105,17 @@ internal class DefaultPrivacyRepository(
         messageAutoDeleteTime: MessageAutoDeleteTime,
     ): Either<TelegramError, Unit> =
         client.request(SetDefaultMessageAutoDeleteTime(messageAutoDeleteTime = messageAutoDeleteTime)).map {
-            edit { it.copy(defaultMessageAutoDeleteTime = messageAutoDeleteTime) }
+            store.dispatch(PrivacyAction.AutoDeleteTimeChanged(messageAutoDeleteTime))
         }
 
     override fun closeFriends(): Flow<List<Long>?> = store.refreshedView({ it.privacy.closeFriendIds }) {
-        client.request(GetCloseFriends).onRight { friends -> edit { it.copy(closeFriendIds = friends.userIds) } }
+        client.request(GetCloseFriends).onRight { friends ->
+            store.dispatch(PrivacyAction.CloseFriendsChanged(friends.userIds))
+        }
     }
 
     override suspend fun setCloseFriends(userIds: List<Long>): Either<TelegramError, Unit> =
-        client.request(SetCloseFriends(userIds = userIds)).map { edit { it.copy(closeFriendIds = userIds) } }
-
-    private fun edit(transform: (PrivacyState) -> PrivacyState) =
-        store.update { it.copy(privacy = transform(it.privacy)) }
+        client.request(SetCloseFriends(userIds = userIds)).map {
+            store.dispatch(PrivacyAction.CloseFriendsChanged(userIds))
+        }
 }

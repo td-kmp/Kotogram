@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.peers.NotificationSettingsRepository
 import com.xbot.kotogram.core.telegram.privacy.BlockedPeersRepository
@@ -29,17 +30,14 @@ class DefaultStoryInteractionRepositoryTest {
         tdLib.results[interactions(offset = "2")] = StoryInteractions(totalCount = 3, interactions = [view(3), view(4)])
         val repository = account.koinScope.get<StoryInteractionRepository>()
 
-        watching(repository.storyInteractions(STORY, "", onlyContacts = false, false, false)) { viewers ->
-            viewers.first { it?.interactions?.size == 2 }
-            assertEquals(false, repository.loadMoreStoryInteractions(STORY, "", false, false, false).getOrNull())
-            viewers.first { list -> list?.interactions?.map { it.actorId } == listOf(sender(2), sender(3), sender(4)) }
-            account.koinScope.get<BlockedPeersRepository>().setMessageSenderBlockList(sender(3), BlockListStories)
+        val viewers = repository.storyInteractionsContext(STORY, "", onlyContacts = false, false, false)
+        viewers.state.first { it.items.size == 2 }
+        viewers.loadMore()
+        viewers.state.first { state -> state.items.map { it.actorId } == [sender(2), sender(3), sender(4)] }
+        account.koinScope.get<BlockedPeersRepository>().setMessageSenderBlockList(sender(3), BlockListStories)
 
-            viewers.first { list ->
-                list?.interactions?.single { it.actorId == sender(3) }?.blockList ==
-                    BlockListStories
-            }
-        }
+        viewers.state.first { state -> state.items.single { it.actorId == sender(3) }.blockList == BlockListStories }
+        viewers.close()
     }
 
     @Test

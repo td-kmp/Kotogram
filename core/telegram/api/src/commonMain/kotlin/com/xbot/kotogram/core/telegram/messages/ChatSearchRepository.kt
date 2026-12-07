@@ -1,9 +1,11 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.Chat
+import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.SearchChatTypeFilter
 import io.xbot.tdlib.api.TopChatCategory
 import kotlinx.coroutines.flow.Flow
@@ -20,9 +22,7 @@ interface ChatSearchRepository {
 
     fun botSimilarBots(botUserId: Long): Flow<PagedList<Long>>
 
-    fun groupsInCommon(userId: Long): Flow<PagedList<Long>>
-
-    suspend fun loadMoreGroupsInCommon(userId: Long): Either<TelegramError, Boolean>
+    fun groupsInCommonContext(userId: Long): PagedContext<Long, Chats>
 
     suspend fun searchChats(query: String): Either<TelegramError, List<Long>>
 

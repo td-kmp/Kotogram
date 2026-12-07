@@ -1,41 +1,72 @@
 package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Batch
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Invalidate
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Patched
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.appending
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PageLoader
+import com.xbot.kotogram.core.telegram.store.CallMessagesDeleted
+import com.xbot.kotogram.core.telegram.store.MessageKey
+import io.xbot.tdlib.api.CallDiscardReasonDeclined
+import io.xbot.tdlib.api.CallDiscardReasonMissed
 import io.xbot.tdlib.api.DeleteAllCallMessages
 import io.xbot.tdlib.api.FoundMessages
+import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageCall
+import io.xbot.tdlib.api.MessageGroupCall
 import io.xbot.tdlib.api.SearchCallMessages
+import io.xbot.tdlib.api.UpdateDeleteMessages
+import io.xbot.tdlib.api.UpdateMessageContent
+import io.xbot.tdlib.api.UpdateNewMessage
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's CallList: the call history as live pages, all calls or the missed ones.
 internal class DefaultCallListRepository(
-    store: AccountStore,
+    private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
 ) : CallListRepository {
-    private val history = PageLoader(
-        store = store,
-        pages = { it.calls.callMessages },
-        withPages = { state, pages -> state.copy(calls = state.calls.copy(callMessages = pages)) },
+    override fun callMessagesContext(onlyMissed: Boolean): PagedContext<Message, FoundMessages> = store.offsetContext(
+        scope = instance.scope,
+        load = { client.request(SearchCallMessages(offset = it, limit = PAGE, onlyMissed = onlyMissed)) },
+        items = FoundMessages::messages,
         nextOffset = FoundMessages::nextOffset,
-        appending = FoundMessages::appending,
-    ) { onlyMissed, offset ->
-        client.request(SearchCallMessages(offset = offset, limit = PAGE, onlyMissed = onlyMissed))
+        identity = { MessageKey(it.chatId, it.id) },
+        totalCount = FoundMessages::totalCount,
+    ) {
+        on<UpdateNewMessage> { update ->
+            val message = update.message
+            if (message.isCall() && (!onlyMissed || message.isMissedCall())) Inserted(message, Head) else null
+        }
+        on<UpdateMessageContent> { update ->
+            Patched(MessageKey(update.chatId, update.messageId)) { it.copy(content = update.newContent) }
+        }
+        on<UpdateDeleteMessages> { update ->
+            val removed = update.messageIds.map { MessageKey(update.chatId, it) }.filter { it in this }
+            if (update.isPermanent && removed.isNotEmpty()) Batch(removed.map(::Removed)) else null
+        }
+        on<CallMessagesDeleted> { Invalidate }
     }
 
-    override fun callMessages(onlyMissed: Boolean): Flow<FoundMessages?> = history.view(onlyMissed)
-
-    override suspend fun loadMoreCallMessages(onlyMissed: Boolean): Either<TelegramError, Boolean> =
-        history.loadMore(onlyMissed)
-
     override suspend fun deleteAllCallMessages(revoke: Boolean): Either<TelegramError, Unit> =
-        client.request(DeleteAllCallMessages(revoke = revoke)).map {
-            history.edit { _, found -> found.copy(messages = [], totalCount = 0, nextOffset = "") }
-        }
+        client.request(DeleteAllCallMessages(revoke = revoke)).map { store.dispatch(CallMessagesDeleted) }
+
+    private fun Message.isCall(): Boolean = content is MessageCall || content is MessageGroupCall
+
+    // Copied from TDLib's get_message_content_index_mask: a missed call is incoming and missed or declined.
+    private fun Message.isMissedCall(): Boolean = !isOutgoing && when (val content = content) {
+        is MessageCall -> content.discardReason.let { it is CallDiscardReasonMissed || it is CallDiscardReasonDeclined }
+        is MessageGroupCall -> content.wasMissed
+        else -> false
+    }
 
     private companion object {
         const val PAGE = 50

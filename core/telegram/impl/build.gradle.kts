@@ -35,6 +35,7 @@ kotlin {
         implementation(libs.kermit)
         implementation(libs.kotlinx.serialization.json)
         implementation(libs.kotlinx.collections.immutable)
+        implementation(libs.paginator.cursor)
     }
 
     sourceSets {

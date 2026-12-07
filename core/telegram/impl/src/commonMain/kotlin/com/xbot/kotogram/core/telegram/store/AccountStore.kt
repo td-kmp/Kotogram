@@ -1,61 +1,75 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.xbot.kotogram.core.telegram.store
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import io.xbot.tdlib.api.ForumTopic
-import io.xbot.tdlib.api.ForumTopics
-import io.xbot.tdlib.api.Update
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.update
+import kotlin.reflect.KClass
 
-// Adapted from TelegramCore's AccountStateManager: the account's updates folded in order into one state.
+// Adapted from Redux's store and TelegramCore's AccountStateManager: every change of the account is an action.
 internal class AccountStore : ManagedOperation {
     val state: StateFlow<AccountState>
         field = MutableStateFlow(AccountState())
 
+    val changes: SharedFlow<StoreChange>
+        field = MutableSharedFlow(extraBufferCapacity = Int.MAX_VALUE)
+
     override fun start(instance: TdlibInstance) {
-        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            instance.client.updates.collect(::reduce)
-        }
+        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) { instance.client.updates.collect(::apply) }
     }
 
-    fun applyForumTopics(
-        chatId: Long,
-        offset: ForumTopicsOffset,
-        page: ForumTopics,
-    ) = state.update { ForumTopicsReducer.withPage(it, chatId, offset, page) }
+    fun dispatch(action: AccountAction) = apply(action)
 
-    fun applyForumTopic(
-        chatId: Long,
-        topic: ForumTopic,
-    ) = state.update { ForumTopicsReducer.withTopic(it, chatId, topic) }
+    inline fun <reified A : Any> actionsOf(): Flow<A> = changes.map { it.action }.filterIsInstance<A>()
 
-    fun removeForumTopic(
-        chatId: Long,
-        forumTopicId: Int,
-    ) = state.update { ForumTopicsReducer.withoutTopic(it, chatId, forumTopicId) }
-
-    fun update(transform: (AccountState) -> AccountState) = state.update(transform)
-
-    private fun reduce(update: Update) {
-        runCatching { state.update { reduce(it, update) } }
-            .onFailure { Logger.e(it) { "${update::class.simpleName} wasn't applied" } }
+    private fun apply(action: Any) {
+        var before = state.value
+        var after = before
+        runCatching {
+            state.update { current ->
+                reduce(current, action).also {
+                    before = current
+                    after = it
+                }
+            }
+        }
+            .onFailure { Logger.e(it) { "${action::class.simpleName} wasn't applied" } }
+        changes.tryEmit(StoreChange(action, before, after))
     }
 
     companion object {
         fun reduce(
             state: AccountState,
-            update: Update,
-        ): AccountState = REDUCERS.fold(state) { reduced, reducer -> reducer.reduce(reduced, update) }
+            action: Any,
+        ): AccountState = routesOf(action).fold(state) { reduced, route -> route(reduced, action) }
 
-        // Workaround: BlockListsReducer and ChatListsReducer read old values before Peers and Chats replace them.
-        private val REDUCERS: List<AccountReducer> = [
-            BlockListsReducer,
+        private val routes = AtomicReference(persistentMapOf<KClass<*>, List<(AccountState, Any) -> AccountState>>())
+
+        // Adapted from redux-kotlin's routed reducers: an action reaches only the cases of its type, found once a type.
+        private fun routesOf(action: Any): List<(AccountState, Any) -> AccountState> =
+            routes.load()[action::class] ?: REDUCERS
+                .flatMap { reducer -> reducer.routes.filterKeys { it.isInstance(action) }.values }
+                .also { found -> routes.update { it.putting(action::class, found) } }
+
+        private val REDUCERS: List<Reducer<*>> = [
             PeersReducer,
+            ChatSearchReducer,
+            SponsoredMessagesReducer,
             ChatListsReducer,
             ChatsReducer,
             ForumTopicsReducer,
@@ -83,6 +97,8 @@ internal class AccountStore : ManagedOperation {
             NoticesReducer,
             WalletReducer,
             OptionsReducer,
+            PendingMessagesReducer,
+            ConnectionStateReducer,
         ]
     }
 }

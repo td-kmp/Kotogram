@@ -32,3 +32,19 @@ internal fun Update.changedMessageKey(): MessageKey? = when (this) {
     is UpdateMessageSuggestedPostInfo -> MessageKey(chatId, messageId)
     else -> null
 }
+
+internal val MESSAGE_CHANGES = [
+    UpdateMessageSendSucceeded::class,
+    UpdateMessageSendFailed::class,
+    UpdateMessageContent::class,
+    UpdateMessageEphemeralContent::class,
+    UpdateMessageEdited::class,
+    UpdateMessageInteractionInfo::class,
+    UpdateMessageIsPinned::class,
+    UpdateMessageContentOpened::class,
+    UpdateMessageMentionRead::class,
+    UpdateMessageUnreadReactions::class,
+    UpdateMessageContainsUnreadPollVotes::class,
+    UpdateMessageFactCheck::class,
+    UpdateMessageSuggestedPostInfo::class,
+]

@@ -1,6 +1,9 @@
 package com.xbot.kotogram.core.telegram.payments
 
+import com.jamal_aliev.paginator.core.page.PaginatorUiState
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.isLoaded
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.GetReceivedGifts
 import io.xbot.tdlib.api.MessageSenderChat
@@ -24,16 +27,17 @@ class DefaultStarGiftRepositoryTest {
             ReceivedGifts(totalCount = 3, gifts = [receivedGift("c")])
         val gifts = account.koinScope.get<StarGiftRepository>()
 
-        watching(gifts.receivedGifts(OWNER, ReceivedGiftsFilter())) { list ->
-            list.first { it?.gifts?.size == 2 }
-            gifts.loadMoreReceivedGifts(OWNER, ReceivedGiftsFilter())
-            list.first { ids(it) == listOf("a", "b", "c") && it?.nextOffset == "" }
-            gifts.setPinnedGifts(OWNER, ["c"])
-            list.first { ids(it) == listOf("c", "a", "b") && it?.gifts?.first()?.isPinned == true }
-            gifts.sellGift("a")
+        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter())
+        list.state.first { it.items.size == 2 }
+        list.loadMore()
+        list.state.first { ids(it) == ["a", "b", "c"] }
+        gifts.setPinnedGifts(OWNER, ["c"])
+        list.state.first { ids(it) == ["c", "a", "b"] && it.items.first().isPinned }
+        gifts.sellGift("a")
 
-            assertEquals(2, list.first { ids(it) == listOf("c", "b") }?.totalCount)
-        }
+        list.state.first { ids(it) == ["c", "b"] }
+        assertEquals(2, list.totalCount.value)
+        list.close()
     }
 
     @Test
@@ -43,15 +47,16 @@ class DefaultStarGiftRepositoryTest {
             ReceivedGifts(totalCount = 1, gifts = [receivedGift("a")])
         val gifts = account.koinScope.get<StarGiftRepository>()
 
-        watching(gifts.receivedGifts(OWNER, ReceivedGiftsFilter(excludeUnsaved = true))) { list ->
-            list.first { it?.gifts?.size == 1 }
-            gifts.toggleGiftIsSaved("a", isSaved = false)
+        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter(excludeUnsaved = true))
+        list.state.first { it.items.size == 1 }
+        tdLib.results[GetReceivedGifts(ownerId = OWNER, excludeUnsaved = true, limit = 50)] = ReceivedGifts()
+        gifts.toggleGiftIsSaved("a", isSaved = false)
 
-            list.first { it?.gifts?.isEmpty() == true }
-        }
+        list.state.first { it.isLoaded && it.items.isEmpty() }
+        list.close()
     }
 
-    private fun ids(gifts: ReceivedGifts?): List<String>? = gifts?.gifts?.map(ReceivedGift::receivedGiftId)
+    private fun ids(state: PaginatorUiState<ReceivedGift>): List<String> = state.items.map(ReceivedGift::receivedGiftId)
 
     private companion object {
         val OWNER = MessageSenderChat(chatId = -100)

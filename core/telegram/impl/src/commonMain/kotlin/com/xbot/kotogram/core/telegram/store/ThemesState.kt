@@ -11,5 +11,4 @@ internal data class ThemesState(
     val emojiChatThemes: List<EmojiChatTheme> = [],
     val defaultBackgrounds: DefaultBackgrounds = DefaultBackgrounds(),
     val installedBackgrounds: PersistentMap<Boolean, List<Background>> = persistentMapOf(),
-    val giftChatThemes: PersistentMap<Unit, GiftChatThemes> = persistentMapOf(),
 ) : StoreState()

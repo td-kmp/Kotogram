@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CustomRequestResult
@@ -27,9 +28,7 @@ interface WebAppRepository {
 
     val webAppMessagesSent: Flow<Long>
 
-    fun grossingWebAppBots(): Flow<FoundUsers?>
-
-    suspend fun loadMoreGrossingWebAppBots(): Either<TelegramError, Boolean>
+    fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers>
 
     suspend fun getWebAppUrl(
         botUserId: Long,

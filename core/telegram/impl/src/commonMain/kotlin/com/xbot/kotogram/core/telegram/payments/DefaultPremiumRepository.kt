@@ -2,9 +2,13 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.NoticesAction
+import com.xbot.kotogram.core.telegram.store.bufferedEvents
 import io.xbot.tdlib.api.ApplyPremiumGiftCode
 import io.xbot.tdlib.api.AssignStoreTransaction
 import io.xbot.tdlib.api.CanPurchaseFromStore
@@ -45,13 +49,17 @@ import kotlinx.coroutines.flow.map
 internal class DefaultPremiumRepository(
     private val store: AccountStore,
     private val client: TdClient,
-) : PremiumRepository {
-    override val speedLimitNotifications: Flow<SpeedLimitNotification> =
-        client.updates.filterIsInstance<UpdateSpeedLimitNotification>().map { SpeedLimitNotification(it.isUpload) }
+) : PremiumRepository,
+    ManagedOperation {
+    private val events = bufferedEvents<UpdateSpeedLimitNotification, SpeedLimitNotification> {
+        SpeedLimitNotification(it.isUpload)
+    }
+
+    override val speedLimitNotifications: Flow<SpeedLimitNotification> = events.events
 
     override fun premiumState(): Flow<PremiumState?> = store.refreshedView({ it.notices.premiumState }) {
         client.request(GetPremiumState).onRight { premium ->
-            store.update { it.copy(notices = it.notices.copy(premiumState = premium)) }
+            store.dispatch(NoticesAction.PremiumStateLoaded(premium))
         }
     }
 
@@ -114,4 +122,6 @@ internal class DefaultPremiumRepository(
         purpose: StorePaymentPurpose,
     ): Either<TelegramError, Unit> =
         client.request(AssignStoreTransaction(transaction = transaction, purpose = purpose)).map { }
+
+    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 }

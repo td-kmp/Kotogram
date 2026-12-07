@@ -1,19 +1,20 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.adding
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.query
-import com.xbot.kotogram.core.telegram.extensions.removing
-import com.xbot.kotogram.core.telegram.extensions.replacing
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.takes
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ListPage
-import com.xbot.kotogram.core.telegram.store.PagedListLoader
-import com.xbot.kotogram.core.telegram.store.SupergroupMembersKey
+import com.xbot.kotogram.core.telegram.store.ChatMemberChanged
 import io.xbot.tdlib.api.AddChatMember
 import io.xbot.tdlib.api.AddChatMembers
 import io.xbot.tdlib.api.BanChatMember
@@ -51,37 +52,37 @@ import kotlinx.coroutines.flow.map
 @Suppress("TooManyFunctions")
 internal class DefaultChatMemberRepository(
     private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
     private val tokenizer: StringIndexTokenizer,
 ) : ChatMemberRepository {
-    private val members = PagedListLoader(
-        store = store,
-        lists = { it.peerLists.supergroupMembers },
-        withLists = { state, lists -> state.copy(peerLists = state.peerLists.copy(supergroupMembers = lists)) },
-        id = ChatMember::memberId,
-    ) { key, loaded ->
-        val request = GetSupergroupMembers(
-            supergroupId = key.supergroupId,
-            filter = key.filter,
-            offset = loaded.size,
-            limit = PAGE,
-        )
-        client.request(request).map { ListPage(it.members, it.totalCount) }
-    }
-
     override fun onlineMemberCount(chatId: Long): Flow<Int> = store.state
         .map { it.onlineMemberCounts[chatId] ?: 0 }
         .distinctUntilChanged()
 
-    override fun supergroupMembers(
+    override fun supergroupMembersContext(
         supergroupId: Long,
         filter: SupergroupMembersFilter?,
-    ): Flow<PagedList<ChatMember>> = members.view(SupergroupMembersKey(supergroupId, filter))
-
-    override suspend fun loadMoreSupergroupMembers(
-        supergroupId: Long,
-        filter: SupergroupMembersFilter?,
-    ): Either<TelegramError, Boolean> = members.loadMore(SupergroupMembersKey(supergroupId, filter))
+    ): PagedContext<ChatMember, ChatMembers> = store.listContext(
+        scope = instance.scope,
+        load = { client.request(GetSupergroupMembers(supergroupId, filter, offset = it.count, limit = PAGE)) },
+        items = ChatMembers::members,
+        identity = ChatMember::memberId,
+        totalCount = ChatMembers::totalCount,
+    ) {
+        // Adapted from Telegram iOS's ChannelMemberCategoryListContext.replayUpdates: a query is matched by name tokens.
+        on<ChatMemberChanged> { changed ->
+            val member = changed.member
+            val isTaken = filter.takes(member, changed.user) &&
+                filter.query().let { it.isEmpty() || tokenizer.matchesByTokens(changed.indexTokens, it) }
+            when {
+                changed.supergroupId != supergroupId -> null
+                member.memberId in this -> if (isTaken) Updated(member) else Removed(member.memberId)
+                isTaken -> Inserted(member, Head)
+                else -> null
+            }
+        }
+    }
 
     override suspend fun joinChat(chatId: Long): Either<TelegramError, ChatJoinResult> =
         client.request(JoinChat(chatId = chatId)).onRight { store.me?.let { refreshMember(chatId, it) } }
@@ -189,25 +190,7 @@ internal class DefaultChatMemberRepository(
                     )
                 }.orEmpty()
             }
-            members.edit { key, list ->
-                if (key.supergroupId == type.supergroupId) list.taking(member, key.filter, user, indexTokens) else list
-            }
-        }
-    }
-
-    // Adapted from Telegram iOS's ChannelMemberCategoryListContext.replayUpdates: a query is matched by name tokens.
-    private fun PagedList<ChatMember>.taking(
-        member: ChatMember,
-        filter: SupergroupMembersFilter?,
-        user: User?,
-        indexTokens: List<String>,
-    ): PagedList<ChatMember> {
-        val query = filter.query()
-        val isTaken = filter.takes(member, user) && (query.isEmpty() || tokenizer.matchesByTokens(indexTokens, query))
-        return when {
-            !isTaken -> removing { it.memberId == member.memberId }
-            items.any { it.memberId == member.memberId } -> replacing(member, ChatMember::memberId)
-            else -> adding(member, ChatMember::memberId)
+            store.dispatch(ChatMemberChanged(type.supergroupId, member, user, indexTokens))
         }
     }
 

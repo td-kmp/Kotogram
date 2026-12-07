@@ -1,42 +1,56 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
+import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.sender
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.BlockListsReducer
-import com.xbot.kotogram.core.telegram.store.ListPage
-import com.xbot.kotogram.core.telegram.store.PagedListLoader
+import com.xbot.kotogram.core.telegram.store.BlockListChanged
 import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.BlockMessageSenderFromReplies
 import io.xbot.tdlib.api.GetBlockedMessageSenders
 import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.MessageSenderUser
+import io.xbot.tdlib.api.MessageSenders
 import io.xbot.tdlib.api.SetMessageSenderBlockList
+import io.xbot.tdlib.api.UpdateChatBlockList
+import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's BlockedPeersContext and Telegram X's SettingsBlockedController.
 internal class DefaultBlockedPeersRepository(
     private val store: AccountStore,
+    private val instance: TdlibInstance,
     private val client: TdClient,
 ) : BlockedPeersRepository {
-    private val blocked = PagedListLoader(
-        store = store,
-        lists = { it.peerLists.blockedMessageSenders },
-        withLists = { state, lists -> state.copy(peerLists = state.peerLists.copy(blockedMessageSenders = lists)) },
-        id = { it },
-    ) { blockList, loaded ->
-        client.request(GetBlockedMessageSenders(blockList = blockList, offset = loaded.size, limit = PAGE))
-            .map { ListPage(it.senders, it.totalCount) }
-    }
-
-    override fun blockedMessageSenders(blockList: BlockList): Flow<PagedList<MessageSender>> = blocked.view(blockList)
-
-    override suspend fun loadMoreBlockedMessageSenders(blockList: BlockList): Either<TelegramError, Boolean> =
-        blocked.loadMore(blockList)
+    override fun blockedMessageSendersContext(blockList: BlockList): PagedContext<MessageSender, MessageSenders> =
+        store.listContext(
+            scope = instance.scope,
+            load = { client.request(GetBlockedMessageSenders(blockList, offset = it.count, limit = PAGE)) },
+            items = MessageSenders::senders,
+            identity = { it },
+            totalCount = MessageSenders::totalCount,
+        ) {
+            on<UpdateChatBlockList> { update ->
+                val chat = before.peers.chats[update.chatId]
+                chat?.sender()?.moving(blockList, was = chat.blockList, now = update.blockList)
+            }
+            on<UpdateUserFullInfo> { update ->
+                val known = before.peers.userFullInfos[update.userId]?.takeIf { update.userId !in before.peers.chats }
+                known?.let {
+                    MessageSenderUser(update.userId).moving(blockList, it.blockList, update.userFullInfo.blockList)
+                }
+            }
+            on<BlockListChanged> { if (it.blockList == blockList) Inserted(it.sender, Head) else Removed(it.sender) }
+        }
 
     override suspend fun setMessageSenderBlockList(
         senderId: MessageSender,
@@ -49,7 +63,7 @@ internal class DefaultBlockedPeersRepository(
                 is MessageSenderUser -> senderId.userId in peers.chats || senderId.userId in peers.userFullInfos
                 is MessageSenderChat -> senderId.chatId in peers.chats
             }
-            if (!isReported) store.update { BlockListsReducer.withSender(it, senderId, blockList) }
+            if (!isReported) store.dispatch(BlockListChanged(senderId, blockList))
         }
 
     override suspend fun blockMessageSenderFromReplies(
@@ -65,6 +79,17 @@ internal class DefaultBlockedPeersRepository(
             reportSpam = reportSpam,
         ),
     ).map { }
+
+    private fun MessageSender.moving(
+        blockList: BlockList,
+        was: BlockList?,
+        now: BlockList?,
+    ): CursorReactiveEvent<MessageSender, MessageSender>? = when {
+        was == now -> null
+        now == blockList -> Inserted(this, Head)
+        was == blockList -> Removed(this)
+        else -> null
+    }
 
     private companion object {
         const val PAGE = 50

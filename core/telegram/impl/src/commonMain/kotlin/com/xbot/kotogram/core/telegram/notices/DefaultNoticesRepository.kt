@@ -8,6 +8,7 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.NoticesAction
 import io.xbot.tdlib.api.AgeVerificationParameters
 import io.xbot.tdlib.api.GetApplicationConfig
 import io.xbot.tdlib.api.HideSuggestedAction
@@ -37,7 +38,7 @@ internal class DefaultNoticesRepository(
 
     override fun applicationConfig(): Flow<JsonValue?> = store.refreshedView({ it.notices.applicationConfig }) {
         client.request(GetApplicationConfig).onRight { config ->
-            store.update { it.copy(notices = it.notices.copy(applicationConfig = config)) }
+            store.dispatch(NoticesAction.ApplicationConfigLoaded(config))
         }
     }
 

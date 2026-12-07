@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.auth
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FinishFileGeneration
 import io.xbot.tdlib.api.InputFile
@@ -17,7 +18,9 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 // Adapted from TDLib's file generation: a photo in memory becomes a file TDLib asks for once it uploads it.
-internal class GeneratedPhotos : ManagedOperation {
+internal class GeneratedPhotos(
+    private val store: AccountStore,
+) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, ByteArray>())
 
     @OptIn(ExperimentalUuidApi::class)
@@ -33,7 +36,7 @@ internal class GeneratedPhotos : ManagedOperation {
 
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            instance.client.updatesOf<UpdateFileGenerationStart>().collect { update ->
+            store.actionsOf<UpdateFileGenerationStart>().collect { update ->
                 if (update.conversion.startsWith(CONVERSION_PREFIX)) generate(instance, update)
             }
         }

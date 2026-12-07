@@ -2,10 +2,12 @@ package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.bufferedEvents
 import io.xbot.tdlib.api.AcceptCall
 import io.xbot.tdlib.api.Call
 import io.xbot.tdlib.api.CallProblem
@@ -35,15 +37,18 @@ internal class DefaultCallRepository(
     private val store: AccountStore,
     instance: TdlibInstance,
     private val client: TdClient,
-) : CallRepository {
+) : CallRepository,
+    ManagedOperation {
+    private val events =
+        bufferedEvents<UpdateNewCallSignalingData, CallSignalingData> { CallSignalingData(it.callId, it.data) }
+
     override val activeCalls: StateFlow<List<Call>> = store.state
         .map { it.calls.calls }
         .distinctUntilChanged { old, new -> old === new }
         .map { calls -> calls.values.filter { it.state !is CallStateDiscarded && it.state !is CallStateError } }
         .stateIn(instance.scope, SharingStarted.Eagerly, [])
 
-    override val callSignalingData: Flow<CallSignalingData> =
-        client.updates.filterIsInstance<UpdateNewCallSignalingData>().map { CallSignalingData(it.callId, it.data) }
+    override val callSignalingData: Flow<CallSignalingData> = events.events
 
     override fun call(callId: Int): Flow<Call?> = store.view { it.calls.calls[callId] }
 
@@ -101,4 +106,6 @@ internal class DefaultCallRepository(
         callId: InputCall,
         logFile: InputFile,
     ): Either<TelegramError, Unit> = client.request(SendCallLog(callId = callId, logFile = logFile)).map { }
+
+    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 }

@@ -1,17 +1,18 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
-import com.xbot.kotogram.core.telegram.PagedList
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatInviteLink
 import io.xbot.tdlib.api.ChatInviteLinkCounts
 import io.xbot.tdlib.api.ChatInviteLinkInfo
 import io.xbot.tdlib.api.ChatInviteLinkMember
+import io.xbot.tdlib.api.ChatInviteLinkMembers
 import io.xbot.tdlib.api.ChatInviteLinks
 import io.xbot.tdlib.api.ChatJoinRequest
+import io.xbot.tdlib.api.ChatJoinRequests
 import io.xbot.tdlib.api.ChatJoinResult
 import io.xbot.tdlib.api.StarSubscriptionPricing
-import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface InviteLinkRepository {
@@ -27,41 +28,23 @@ interface InviteLinkRepository {
         name: String,
     ): Either<TelegramError, ChatInviteLink>
 
-    fun chatInviteLinks(
+    fun chatInviteLinksContext(
         chatId: Long,
         creatorUserId: Long,
         isRevoked: Boolean,
-    ): Flow<PagedList<ChatInviteLink>>
+    ): PagedContext<ChatInviteLink, ChatInviteLinks>
 
-    suspend fun loadMoreChatInviteLinks(
-        chatId: Long,
-        creatorUserId: Long,
-        isRevoked: Boolean,
-    ): Either<TelegramError, Boolean>
-
-    fun chatInviteLinkMembers(
+    fun chatInviteLinkMembersContext(
         chatId: Long,
         inviteLink: String,
         onlyWithExpiredSubscription: Boolean,
-    ): Flow<PagedList<ChatInviteLinkMember>>
+    ): PagedContext<ChatInviteLinkMember, ChatInviteLinkMembers>
 
-    suspend fun loadMoreChatInviteLinkMembers(
-        chatId: Long,
-        inviteLink: String,
-        onlyWithExpiredSubscription: Boolean,
-    ): Either<TelegramError, Boolean>
-
-    fun chatJoinRequests(
+    fun chatJoinRequestsContext(
         chatId: Long,
         inviteLink: String,
         query: String,
-    ): Flow<PagedList<ChatJoinRequest>>
-
-    suspend fun loadMoreChatJoinRequests(
-        chatId: Long,
-        inviteLink: String,
-        query: String,
-    ): Either<TelegramError, Boolean>
+    ): PagedContext<ChatJoinRequest, ChatJoinRequests>
 
     suspend fun replacePrimaryChatInviteLink(chatId: Long): Either<TelegramError, ChatInviteLink>
 

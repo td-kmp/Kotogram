@@ -1,12 +1,14 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AvailableGift
 import io.xbot.tdlib.api.CanSendGiftResult
 import io.xbot.tdlib.api.CraftGiftResult
 import io.xbot.tdlib.api.EmojiStatuses
 import io.xbot.tdlib.api.FormattedText
+import io.xbot.tdlib.api.GiftForResale
 import io.xbot.tdlib.api.GiftForResaleOrder
 import io.xbot.tdlib.api.GiftResalePrice
 import io.xbot.tdlib.api.GiftResaleResult
@@ -29,22 +31,15 @@ import kotlinx.coroutines.flow.Flow
 interface StarGiftRepository {
     fun availableGifts(): Flow<List<AvailableGift>>
 
-    fun receivedGifts(
+    fun receivedGiftsContext(
         ownerId: MessageSender,
         filter: ReceivedGiftsFilter,
-    ): Flow<ReceivedGifts?>
+    ): PagedContext<ReceivedGift, ReceivedGifts>
 
-    suspend fun loadMoreReceivedGifts(
-        ownerId: MessageSender,
-        filter: ReceivedGiftsFilter,
-    ): Either<TelegramError, Boolean>
-
-    fun giftsForCrafting(regularGiftId: Long): Flow<GiftsForCrafting?>
-
-    suspend fun loadMoreGiftsForCrafting(regularGiftId: Long): Either<TelegramError, Boolean>
+    fun giftsForCraftingContext(regularGiftId: Long): PagedContext<ReceivedGift, GiftsForCrafting>
 
     @Suppress("LongParameterList")
-    fun giftsForResale(
+    fun giftsForResaleContext(
         giftId: Long,
         order: GiftForResaleOrder,
         forCrafting: Boolean,
@@ -52,18 +47,7 @@ interface StarGiftRepository {
         forGrams: Boolean,
         forFragment: Boolean,
         attributes: List<UpgradedGiftAttributeId>,
-    ): Flow<GiftsForResale?>
-
-    @Suppress("LongParameterList")
-    suspend fun loadMoreGiftsForResale(
-        giftId: Long,
-        order: GiftForResaleOrder,
-        forCrafting: Boolean,
-        forStars: Boolean,
-        forGrams: Boolean,
-        forFragment: Boolean,
-        attributes: List<UpgradedGiftAttributeId>,
-    ): Either<TelegramError, Boolean>
+    ): PagedContext<GiftForResale, GiftsForResale>
 
     suspend fun canSendGift(giftId: Long): Either<TelegramError, CanSendGiftResult>
 

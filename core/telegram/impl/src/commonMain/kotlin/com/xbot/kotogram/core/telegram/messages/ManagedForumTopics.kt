@@ -7,6 +7,7 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.staleForumTopics
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ForumTopicKey
+import com.xbot.kotogram.core.telegram.store.ForumTopicsAction
 import io.xbot.tdlib.api.GetForumTopic
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -36,10 +37,10 @@ internal class ManagedForumTopics(
         instance.client.request(GetForumTopic(chatId = key.chatId, forumTopicId = key.forumTopicId)).fold(
             ifLeft = { error ->
                 if (error is TelegramError.NotFound || (error as? TelegramError.Request)?.code == BAD_REQUEST) {
-                    store.removeForumTopic(key.chatId, key.forumTopicId)
+                    store.dispatch(ForumTopicsAction.TopicRemoved(key.chatId, key.forumTopicId))
                 }
             },
-            ifRight = { store.applyForumTopic(key.chatId, it) },
+            ifRight = { store.dispatch(ForumTopicsAction.TopicLoaded(key.chatId, it)) },
         )
     }
 

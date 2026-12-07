@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
+import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CanBotSendMessages
@@ -47,11 +48,11 @@ class DefaultWebAppRepositoryTest {
         tdLib.results[CanBotSendMessages(botUserId = BOT)] = Error(404, "Not Found")
         val webApps = account.koinScope.get<WebAppRepository>()
 
-        watching(webApps.grossingWebAppBots()) { grossing ->
-            grossing.first { it?.userIds == listOf(BOT, 6L) }
-            assertEquals(false, webApps.loadMoreGrossingWebAppBots().getOrNull())
-            grossing.first { it?.userIds == listOf(BOT, 6L, 7L) }
-        }
+        val grossing = webApps.grossingWebAppBotsContext()
+        grossing.state.first { it.items == [BOT, 6L] }
+        grossing.loadMore()
+        grossing.state.first { it.items == [BOT, 6L, 7L] }
+        grossing.close()
         assertEquals(false, webApps.canBotSendMessages(BOT).getOrNull())
     }
 
