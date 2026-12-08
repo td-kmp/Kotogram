@@ -540,7 +540,7 @@ Ten passes over the draft. Each checks it against one question, against the code
 
 ## 13. Progress
 
-**Step 1 (DI to Metro), in progress on `refactoring/KTG-13-architecture`.** The spike is commit `f33822f`.
+**Step 1 (DI to Metro): done, `47ba269`.** The spike is commit `f33822f`.
 
 The whole of DI moves at once, in phases that compile alone: impl → its tests → media and features → shared and the apps. One commit lands at the end, once everything is green.
 
@@ -571,11 +571,13 @@ A bridge in both directions would have cost more than the move itself: app singl
   - `StorageBindings`: registry, preferences, cipher;
   - `TdLibBindings`.
 - **M7. Android components the system creates** (workers, a receiver, a job service) read the graph through `AppGraphOwner`, which the `Application` implements.
-- [ ] tests:
+- [x] tests:
   - a Metro test graph in impl's jvmTest replaces `TelegramTestRuntime`'s Koin;
   - `koinScope.get<X>()` becomes accessors on a test-only contributed interface;
   - `KoinGraphTest` becomes `AppGraphTest`.
-- [ ] every target, lint, the desktop app.
+- [x] every target, lint, the desktop app. Committed as `47ba269`.
+
+**Step 2 (order): done.** The update collector is inline (G2 test green), privacy rules are no longer restated after a set (the fake now sends TDLib's update first), and the account scope logs failures and rethrows when `ApplicationBindings.isDebuggable`. The block list count moves to step 4: the Paginator context can't tell an unloaded member from a stranger, and it goes in that step anyway. Steps 3 and 4 run together, lists first, because the contexts follow `store.changes`.
 
 ## Sources
 

@@ -79,6 +79,7 @@ import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.Seconds
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SetTdlibParameters
+import io.xbot.tdlib.api.SetUserPrivacySettingRules
 import io.xbot.tdlib.api.StickerSets
 import io.xbot.tdlib.api.Stickers
 import io.xbot.tdlib.api.TdFunction
@@ -89,6 +90,7 @@ import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.UpdateConnectionState
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateOption
+import io.xbot.tdlib.api.UpdateUserPrivacySettingRules
 import io.xbot.tdlib.api.Users
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -213,6 +215,10 @@ internal class FakeTdLib : TdLib {
         val openFailure = (function as? SetTdlibParameters)?.let { parameters ->
             databases[clientId] = parameters.databaseDirectory
             openFailures[parameters.databaseDirectory]?.poll()
+        }
+        // Adapted from TDLib's PrivacyManager: the server's rules come as an update before the answer.
+        if (function is SetUserPrivacySettingRules) {
+            update(clientId, UpdateUserPrivacySettingRules(setting = function.setting, rules = function.rules))
         }
         if (function is DownloadFile && waitsForDownload(function)) {
             synchronized(pendingDownloads) {

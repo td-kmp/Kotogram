@@ -2,6 +2,8 @@
 
 package com.xbot.kotogram.core.telegram.di
 
+import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountLoggedOut
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.account.FutureLoginTokens
@@ -22,6 +24,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -52,11 +55,17 @@ interface AccountGraph :
     fun provideCoroutineScope(
         @ForScope(AppScope::class) appScope: CoroutineScope,
         id: AccountRecordId,
-    ): CoroutineScope = CoroutineScope(
-        appScope.coroutineContext + SupervisorJob(
-            appScope.coroutineContext[Job],
-        ) + CoroutineName("account-${id.value}"),
-    )
+        bindings: ApplicationBindings,
+    ): CoroutineScope {
+        val failures = CoroutineExceptionHandler { _, error ->
+            Logger.e(error) { "Account ${id.value} failed" }
+            if (bindings.isDebuggable) throw error
+        }
+        return CoroutineScope(
+            appScope.coroutineContext + SupervisorJob(appScope.coroutineContext[Job]) +
+                CoroutineName("account-${id.value}") + failures,
+        )
+    }
 
     @OnGraphClose
     fun cancelCoroutines(@ForScope(AccountScope::class) coroutineScope: CoroutineScope) = coroutineScope.cancel()

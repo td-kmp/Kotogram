@@ -54,7 +54,6 @@ internal class DefaultPrivacyRepository(
         setting: UserPrivacySetting,
         rules: UserPrivacySettingRules,
     ): Either<TelegramError, Unit> = client.request(SetUserPrivacySettingRules(setting = setting, rules = rules)).map {
-        store.dispatch(PrivacyAction.RulesChanged(setting, rules))
     }
 
     override fun readDatePrivacySettings(): Flow<ReadDatePrivacySettings?> = store.refreshedView({

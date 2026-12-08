@@ -15,6 +15,7 @@ import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,8 @@ class AccountStore(
         field = MutableSharedFlow(extraBufferCapacity = Int.MAX_VALUE)
 
     override fun start() {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect(::apply) }
+        // Workaround: tdlib-kmp#18. Applied inside the receive loop's tryEmit, before any later answer completes.
+        scope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { client.updates.collect(::apply) }
     }
 
     internal fun dispatch(action: AccountAction) = apply(action)

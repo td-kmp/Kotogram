@@ -1,6 +1,7 @@
 package com.xbot.kotogram
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.xbot.kotogram.core.telegram.ApplicationBindings
@@ -25,6 +26,7 @@ class KotogramApplication :
                     it.isAtLeast(Lifecycle.State.RESUMED)
                 },
                 webProxyCarrierHost = AndroidWebProxyCarrierHost(this),
+                isDebuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
             ),
         )
     }
