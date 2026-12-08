@@ -335,10 +335,26 @@ It follows Telegram X's `MessagesLoader`. The details are designed when the chat
 
 The chat list is already a slice. Its order becomes an incremental position index instead of a sort on every read: one chat moves, as in Telegram X's `TdlibChatList`. Today a sort on read costs 409 µs (3,000 chats) to 1,571 µs (10,000) per position change.
 
-The index must also meet R1, because the reducer runs on the receive loop. Candidates, decided by the existing probe in step 3:
+The index must also meet R1, because the reducer runs on the receive loop. The draft's candidates:
 - **(a) A sorted array, copied with one entry moved.** No sort, no boxing, about n references per change.
 - **(b) A persistent balanced tree.** O(log n) per change, but our own code: kotlinx.collections.immutable has no sorted collections.
 - **(c) A sort on read over primitive arrays.** It keeps the reducer trivial.
+
+**Measured in step 4** (JVM 25 on this Mac, random orders; the probe isn't kept):
+
+| | a change, then a read: 3,000 / 10,000 chats | loading 3,000 / 10,000 chats one by one, one read at the end |
+|---|---|---|
+| today: a map, a boxed sort on read | 460–510 µs, 175 KB / 2.1 ms, 596 KB | 1–15 ms, 3.4 MB / 3.5–15 ms, 12 MB |
+| (a) sorted arrays, one entry moved per change | 5–7 µs, 47 KB / 13–16 µs, 136 KB | 7–37 ms, 72 MB / 98–106 ms, 774 MB |
+| (c) a map, a primitive sort on read | 320–335 µs, 48 KB / 1.1–1.3 ms, 157 KB | not measured |
+| **(e) a map, and a read moves one chat in the last read's arrays** | 5–6 µs, 48 KB / 13–14 µs, 136 KB | 1–2.6 ms, 3.4 MB / 2.7–7.4 ms, 12 MB |
+
+**Chosen: (e), my own variant.** (a) pays for every chat while a list loads: 774 MB of garbage for 10,000 chats.
+- The reducer stays a map `put`, as today.
+- A read after one change moves that chat in the arrays the last read built (`SortedChats.moving`). After several changes it sorts once.
+- A load with a read every 50 chats costs 12–15 ms and 5–7 MB for 3,000 chats, against today's 17–22 ms and 8 MB.
+
+`ChatListOrderTest` checks the order against a plain sort, with reads at random between changes.
 
 ## 7. UI layer
 
@@ -606,12 +622,12 @@ A bridge in both directions would have cost more than the move itself: app singl
 
 **Step 3, first part (reducers): done, `aa7c519`.** Each area's reducer is `AccountState.reduceX(action)` with a `when`, and the store folds the 32 in their old order. Redux Toolkit's builder and the route table are gone.
 
-**Step 4 (lists): done, apart from the chat list's order.** 26 contexts in 16 repositories and the history moved off Paginator. §6.1 and §6.2 describe what was built.
+**Step 4 (lists): done.** 26 contexts in 16 repositories and the history moved off Paginator. §6.1 and §6.2 describe what was built.
 - Paginator and `paging/`'s Paginator classes are gone. `paging/` now holds `DefaultPagedContext` over a `ListSlot`.
 - Eleven actions that only lists read are gone, replaced by transforms: `BlockListChanged`, `ProfilePhotosAction`, `CallMessagesDeleted`, `AffiliateProgramsAction`, `GiftsAction`, `StarSubscriptionEdited`, `ChatMemberChanged`, `InviteLinksAction`, `TonWalletTransferSent`, `ChatThemeSet`, `StoryListsAction.Pinned`.
 - The old `PagedList` (similar chats, active stories) became `LoadedList`, so the API has one list type.
 - Tests: `LoadedListExtTest` (counts on removals), `DefaultPagedContextTest` (a drop racing a new viewer, sixteen loads at once asking once), and the 14 repository tests through a test view (`ViewedContext`).
-- **Left for this step:** the chat list's order, chosen by measurement (§6.3).
+- The chat list's order is (e) in §6.3, chosen by measurement: as fast as an index for one change, as cheap as today on a load.
 
 ## Sources
 
