@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.disconnectingAllWebsites
@@ -27,7 +28,9 @@ internal class DefaultWebSessionsRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : WebSessionsRepository {
-    override fun connectedWebsites(): Flow<ConnectedWebsites?> = store.refreshedView({ it.privacy.websites }) {
+    override fun connectedWebsites(): Flow<Loadable<ConnectedWebsites>> = store.cached({
+        it.privacy.websites
+    }, asksAgain = true) {
         client.request(GetConnectedWebsites).onRight {
             store.update { state -> state.copy(privacy = state.privacy.withWebsites(it)) }
         }

@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -74,17 +75,19 @@ internal class DefaultBotInfoRepository(
     override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> =
         store.stateView(scope) { it.bots.allowedUsernamePremiumSuffixes }
 
-    override fun ownedBots(): Flow<List<Long>?> = store.refreshedView({ it.bots.ownedBotIds }) { loadOwnedBots() }
+    override fun ownedBots(): Flow<Loadable<List<Long>>> = store.cached({
+        it.bots.ownedBotIds
+    }, asksAgain = true) { loadOwnedBots() }
 
-    override fun botMediaPreviews(botUserId: Long): Flow<List<BotMediaPreview>?> =
-        store.refreshedView({ it.bots.mediaPreviews[botUserId] }) { loadMediaPreviews(botUserId) }
+    override fun botMediaPreviews(botUserId: Long): Flow<Loadable<List<BotMediaPreview>>> =
+        store.cached({ it.bots.mediaPreviews[botUserId] }, asksAgain = true) { loadMediaPreviews(botUserId) }
 
     override fun botMediaPreviewInfo(
         botUserId: Long,
         languageCode: String,
-    ): Flow<BotMediaPreviewInfo?> {
+    ): Flow<Loadable<BotMediaPreviewInfo>> {
         val key = BotMediaPreviewsKey(botUserId, languageCode)
-        return store.refreshedView({ it.bots.mediaPreviewInfos[key] }) { loadMediaPreviewInfo(key) }
+        return store.cached({ it.bots.mediaPreviewInfos[key] }, asksAgain = true) { loadMediaPreviewInfo(key) }
     }
 
     override suspend fun createBot(
@@ -252,20 +255,16 @@ internal class DefaultBotInfoRepository(
         }
     }
 
-    private suspend fun loadOwnedBots() {
-        client.request(GetOwnedBots).onRight {
-            store.update { state -> state.copy(bots = state.bots.withOwnedBots(it.userIds)) }
-        }
+    private suspend fun loadOwnedBots() = client.request(GetOwnedBots).onRight {
+        store.update { state -> state.copy(bots = state.bots.withOwnedBots(it.userIds)) }
     }
 
-    private suspend fun loadMediaPreviews(botUserId: Long) {
+    private suspend fun loadMediaPreviews(botUserId: Long) =
         client.request(GetBotMediaPreviews(botUserId = botUserId)).onRight { found ->
             store.update { state -> state.copy(bots = state.bots.withMediaPreviews(botUserId, found.previews)) }
         }
-    }
 
-    private suspend fun loadMediaPreviewInfo(key: BotMediaPreviewsKey) {
+    private suspend fun loadMediaPreviewInfo(key: BotMediaPreviewsKey) =
         client.request(GetBotMediaPreviewInfo(botUserId = key.botUserId, languageCode = key.languageCode))
             .onRight { store.update { state -> state.copy(bots = state.bots.withMediaPreviewInfo(key, it)) } }
-    }
 }

@@ -49,10 +49,11 @@ internal fun PrivacyState.disconnectingWebsite(websiteId: Long): PrivacyState = 
 
 internal fun PrivacyState.disconnectingAllWebsites(): PrivacyState = copy(websites = websites?.copy(websites = []))
 
-internal fun PrivacyState.withPrivacyRules(
+// Workaround: tdlib-kmp#18. An answer can land after a newer update, so it only fills what TDLib hasn't pushed.
+internal fun PrivacyState.fillingPrivacyRules(
     setting: UserPrivacySetting,
     rules: UserPrivacySettingRules,
-): PrivacyState = copy(rules = this.rules.putting(setting, rules))
+): PrivacyState = if (setting in this.rules) this else copy(rules = this.rules.putting(setting, rules))
 
 internal fun PrivacyState.withReadDateSettings(settings: ReadDatePrivacySettings): PrivacyState =
     copy(readDate = settings)

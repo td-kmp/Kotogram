@@ -77,7 +77,7 @@ internal class ChatSearchViewModel(
 
     private fun found(text: String): Flow<Found> = flow {
         if (text.isEmpty()) {
-            emitAll(searchRepository.recentlyFoundChats().map { Found(it, isRecent = true) })
+            emitAll(searchRepository.recentlyFoundChats().map { Found(it.value.orEmpty(), isRecent = true) })
         } else {
             val known = searchRepository.searchChats(text).getOrElse { [] }
             emit(Found(known, isRecent = false))

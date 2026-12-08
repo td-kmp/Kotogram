@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.extensions
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.paging.DefaultPagedContext
@@ -13,12 +14,12 @@ import io.xbot.tdlib.api.MessageSenderUser
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,20 +36,21 @@ internal fun <T> AccountStore.stateView(
 ): StateFlow<T> = view(read).stateIn(scope, SharingStarted.Eagerly, read(state.value))
 
 // Workaround: TDLib answers some requests without an update, so what the store lacks is asked for before it is viewed.
-internal fun <T : Any> AccountStore.askedView(
+internal fun <T : Any> AccountStore.cached(
     read: (AccountState) -> T?,
-    ask: suspend () -> Unit,
-): Flow<T?> = flow {
-    if (read(state.value) == null) ask()
-    emitAll(view(read))
-}
-
-internal fun <T> AccountStore.refreshedView(
-    read: (AccountState) -> T,
-    refresh: suspend () -> Unit,
-): Flow<T> = channelFlow {
-    launch { refresh() }
-    state.map(read).distinctUntilChanged().collect { send(it) }
+    asksAgain: Boolean = false,
+    ask: suspend () -> Either<TelegramError, *>,
+): Flow<Loadable<T>> = channelFlow {
+    val failure = MutableStateFlow<Pair<TelegramError, T?>?>(null)
+    val before = read(state.value)
+    if (asksAgain || before == null) launch { ask().onLeft { failure.value = it to read(state.value) } }
+    combine(view(read), failure) { value, failed ->
+        when {
+            failed != null && failed.second === value -> Loadable.Failed(failed.first, value)
+            value != null -> Loadable.Loaded(value)
+            else -> Loadable.Loading
+        }
+    }.collect(::send)
 }
 
 // Adapted from TDLib's next_offset: the offset of the next page, and an empty one ends the list.

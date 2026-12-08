@@ -46,7 +46,7 @@ class DefaultAccountDataRepositoryTest {
         tdLib.results[GetRecentEmojiStatuses] = EmojiStatuses(emojiStatuses = [status(1), status(2)])
         val data = account.test.accountDataRepository
 
-        watching(data.recentEmojiStatuses()) { recent ->
+        watching(data.recentEmojiStatuses().values()) { recent ->
             recent.first { it?.size == 2 }
             data.setEmojiStatus(status(2))
             recent.first { it == listOf(status(2), status(1)) }

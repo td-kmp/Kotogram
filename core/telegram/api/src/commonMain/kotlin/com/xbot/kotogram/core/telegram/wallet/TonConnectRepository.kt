@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.TonConnectChallenge
 import io.xbot.tdlib.api.TonConnectRequests
@@ -13,7 +14,7 @@ interface TonConnectRepository {
 
     fun acknowledgeTonConnectSessionsToDisconnect(sessionIds: Collection<Long>)
 
-    fun tonConnectSessions(): Flow<List<TonConnectSession>?>
+    fun tonConnectSessions(): Flow<Loadable<List<TonConnectSession>>>
 
     suspend fun disconnectTonConnectSession(
         sessionId: Long,

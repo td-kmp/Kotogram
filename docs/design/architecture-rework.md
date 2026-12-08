@@ -639,7 +639,10 @@ A bridge in both directions would have cost more than the move itself: app singl
 - Eleven followers moved to `updatesOf`, or to `client.updates` where they need TDLib's order across classes.
 - `AccountLoggedOut` and `SuggestedLanguagePack` became `options.loggedOut` and `options.suggestedLanguagePackId` (R2).
 - The chat search slice has no update case left, so its reducer is gone.
-- **Left for step 3:** `cached` and `Loadable`, the slice classification with G3 fills, the `files` slice, and the cost of the `when` dispatch on the JVM and wasm.
+- **`cached` and `Loadable`: done.** `askedView` and `refreshedView` are one `cached(read, asksAgain) { ask }`. 38 repository functions now return `Flow<Loadable<T>>`: `Loading`, `Loaded`, or `Failed(error, value?)` with what was there before.
+  - The UI reads `.value`. Notifications wait for the first answer: `first { it !is Loadable.Loading }`.
+  - `FakeTdLib` answers `getChat` and `getUser` for unknown peers with TDLib's errors, not `Ok`.
+- **Left for step 3:** the slice classification with G3 fills, the `files` slice, and the cost of the `when` dispatch on the JVM and wasm.
 
 ## Sources
 

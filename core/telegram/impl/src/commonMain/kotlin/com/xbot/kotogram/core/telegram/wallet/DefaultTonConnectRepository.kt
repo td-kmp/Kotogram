@@ -1,15 +1,16 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.acknowledgingTonConnectDisconnects
 import com.xbot.kotogram.core.telegram.store.disconnectingTonConnectSession
-import com.xbot.kotogram.core.telegram.store.withTonConnectSessions
+import com.xbot.kotogram.core.telegram.store.fillingTonConnectSessions
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -53,10 +54,10 @@ internal class DefaultTonConnectRepository(
     override fun acknowledgeTonConnectSessionsToDisconnect(sessionIds: Collection<Long>) =
         store.update { it.copy(wallet = it.wallet.acknowledgingTonConnectDisconnects(sessionIds)) }
 
-    override fun tonConnectSessions(): Flow<List<TonConnectSession>?> =
-        store.refreshedView({ it.wallet.tonConnectSessions }) {
+    override fun tonConnectSessions(): Flow<Loadable<List<TonConnectSession>>> =
+        store.cached({ it.wallet.tonConnectSessions }) {
             client.request(GetTonConnectSessions).onRight { found ->
-                store.update { state -> state.copy(wallet = state.wallet.withTonConnectSessions(found.sessions)) }
+                store.update { state -> state.copy(wallet = state.wallet.fillingTonConnectSessions(found.sessions)) }
             }
         }
 

@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.toTelegramError
 import com.xbot.kotogram.core.telegram.extensions.view
@@ -93,10 +94,10 @@ internal class DefaultStoryRepository(
     override fun story(
         storyPosterChatId: Long,
         storyId: Int,
-    ): Flow<Story?> {
+    ): Flow<Loadable<Story>> {
         val key = StoryFullId(posterChatId = storyPosterChatId, storyId = storyId)
         // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
-        return store.askedView({ it.stories.stories[key] }) {
+        return store.cached({ it.stories.stories[key] }) {
             client.request(GetStory(storyPosterChatId = storyPosterChatId, storyId = storyId)).onRight { story ->
                 store.update { state -> state.copy(stories = state.stories.fillingStory(story)) }
             }

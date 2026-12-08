@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetStory
@@ -35,7 +36,7 @@ class DefaultStoryRepositoryTest {
         tdLib.results[GetStory(storyPosterChatId = CHAT, storyId = 1)] = story(1)
         val stories = account.test.storyRepository
 
-        watching(stories.story(CHAT, 1)) { story ->
+        watching(stories.story(CHAT, 1).values()) { story ->
             story.first { it?.isEdited == false }
             tdLib.sendUpdate(client, UpdateStory(story(1).copy(isEdited = true)))
             story.first { it?.isEdited == true }

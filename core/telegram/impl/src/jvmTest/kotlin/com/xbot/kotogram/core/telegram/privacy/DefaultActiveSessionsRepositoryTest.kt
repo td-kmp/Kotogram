@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.privacy
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.ConnectedWebsite
 import io.xbot.tdlib.api.ConnectedWebsites
 import io.xbot.tdlib.api.GetActiveSessions
@@ -53,7 +54,7 @@ class DefaultActiveSessionsRepositoryTest {
             ConnectedWebsites(websites = [ConnectedWebsite(id = 5), ConnectedWebsite(id = 6)])
         val websites = account.test.webSessionsRepository
 
-        watching(websites.connectedWebsites()) { list ->
+        watching(websites.connectedWebsites().values()) { list ->
             list.first { it?.websites?.size == 2 }
             websites.disconnectWebsite(5)
 

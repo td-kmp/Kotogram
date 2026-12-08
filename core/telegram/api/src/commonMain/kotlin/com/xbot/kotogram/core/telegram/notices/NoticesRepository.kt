@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.notices
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AgeVerificationParameters
 import io.xbot.tdlib.api.JsonValue
@@ -15,7 +16,7 @@ interface NoticesRepository {
 
     val ageVerificationParameters: StateFlow<AgeVerificationParameters?>
 
-    fun applicationConfig(): Flow<JsonValue?>
+    fun applicationConfig(): Flow<Loadable<JsonValue>>
 
     suspend fun hideSuggestedAction(action: SuggestedAction): Either<TelegramError, Unit>
 }

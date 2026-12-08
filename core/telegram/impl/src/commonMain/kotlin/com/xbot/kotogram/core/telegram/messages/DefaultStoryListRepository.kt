@@ -3,13 +3,13 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import arrow.core.recover
 import arrow.core.right
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.listContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
@@ -108,7 +108,7 @@ internal class DefaultStoryListRepository(
         client.request(SetChatActiveStoriesList(chatId = chatId, storyList = storyList)).map { }
 
     // Workaround: TDLib may answer without an update; an empty answer stays out, as the store drops it.
-    override fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?> = store.askedView({
+    override fun chatActiveStories(chatId: Long): Flow<Loadable<ChatActiveStories>> = store.cached({
         it.activeStories[chatId]
     }) {
         client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
@@ -152,8 +152,8 @@ internal class DefaultStoryListRepository(
         totalCount = Stories::totalCount,
     )
 
-    override fun chatStoryAlbums(chatId: Long): Flow<List<StoryAlbum>?> =
-        store.refreshedView({ it.storyLists.albums[chatId] }) {
+    override fun chatStoryAlbums(chatId: Long): Flow<Loadable<List<StoryAlbum>>> =
+        store.cached({ it.storyLists.albums[chatId] }, asksAgain = true) {
             client.request(GetChatStoryAlbums(chatId = chatId)).onRight { found ->
                 store.update { state ->
                     state.copy(storyLists = state.storyLists.withStoryAlbums(chatId, found.albums))

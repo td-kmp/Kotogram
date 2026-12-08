@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.peers
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.Count
@@ -35,7 +36,7 @@ class DefaultChatSettingsRepositoryTest {
         tdLib.results[GetChatSimilarChatCount(chatId = CHAT, returnLocal = true)] = Count(count = 2)
         val search = account.test.chatSearchRepository
 
-        assertEquals(listOf(7L, 8L), search.chatSimilarChats(CHAT).first { it.isComplete }.items)
+        assertEquals(listOf(7L, 8L), search.chatSimilarChats(CHAT).values().first { it?.isComplete == true }?.items)
         assertEquals(2, search.getChatSimilarChatCount(CHAT, returnLocal = true).getOrNull())
     }
 

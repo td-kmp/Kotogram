@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.notices
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.payments.PremiumRepository
 import com.xbot.kotogram.core.telegram.payments.SpeedLimitNotification
 import io.xbot.tdlib.api.FormattedText
@@ -58,13 +59,13 @@ class DefaultNoticesRepositoryTest {
         tdLib.results[GetPremiumState] = PremiumState(state = FormattedText("Premium"))
         val premium = account.test.premiumRepository
 
-        account.test.noticesRepository.applicationConfig().first {
+        account.test.noticesRepository.applicationConfig().values().first {
             (it as? JsonValueString)?.value ==
                 "config"
         }
-        premium.premiumState().first { it?.state?.text == "Premium" }
+        premium.premiumState().values().first { it?.state?.text == "Premium" }
         watching(premium.speedLimitNotification) { slowdown ->
-            premium.premiumState().first { it != null }
+            premium.premiumState().values().first { it != null }
             tdLib.sendUpdate(client, UpdateSpeedLimitNotification(isUpload = true))
             slowdown.first { it == SpeedLimitNotification(isUpload = true) }
             premium.acknowledgeSpeedLimitNotification()

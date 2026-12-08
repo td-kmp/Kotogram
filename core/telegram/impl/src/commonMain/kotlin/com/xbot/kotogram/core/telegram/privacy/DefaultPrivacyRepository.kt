@@ -1,17 +1,18 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.fillingPrivacyRules
 import com.xbot.kotogram.core.telegram.store.withAccountTtl
 import com.xbot.kotogram.core.telegram.store.withArchiveSettings
 import com.xbot.kotogram.core.telegram.store.withAutoDeleteTime
 import com.xbot.kotogram.core.telegram.store.withCloseFriends
 import com.xbot.kotogram.core.telegram.store.withNewChatSettings
-import com.xbot.kotogram.core.telegram.store.withPrivacyRules
 import com.xbot.kotogram.core.telegram.store.withReadDateSettings
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -49,10 +50,10 @@ internal class DefaultPrivacyRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : PrivacyRepository {
-    override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<UserPrivacySettingRules?> =
-        store.refreshedView({ it.privacy.rules[setting] }) {
+    override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<Loadable<UserPrivacySettingRules>> =
+        store.cached({ it.privacy.rules[setting] }) {
             client.request(GetUserPrivacySettingRules(setting = setting)).onRight { rules ->
-                store.update { state -> state.copy(privacy = state.privacy.withPrivacyRules(setting, rules)) }
+                store.update { state -> state.copy(privacy = state.privacy.fillingPrivacyRules(setting, rules)) }
             }
         }
 
@@ -62,9 +63,9 @@ internal class DefaultPrivacyRepository(
     ): Either<TelegramError, Unit> = client.request(SetUserPrivacySettingRules(setting = setting, rules = rules)).map {
     }
 
-    override fun readDatePrivacySettings(): Flow<ReadDatePrivacySettings?> = store.refreshedView({
+    override fun readDatePrivacySettings(): Flow<Loadable<ReadDatePrivacySettings>> = store.cached({
         it.privacy.readDate
-    }) {
+    }, asksAgain = true) {
         client.request(GetReadDatePrivacySettings).onRight { settings ->
             store.update { state -> state.copy(privacy = state.privacy.withReadDateSettings(settings)) }
         }
@@ -75,7 +76,9 @@ internal class DefaultPrivacyRepository(
             store.update { state -> state.copy(privacy = state.privacy.withReadDateSettings(settings)) }
         }
 
-    override fun newChatPrivacySettings(): Flow<NewChatPrivacySettings?> = store.refreshedView({ it.privacy.newChat }) {
+    override fun newChatPrivacySettings(): Flow<Loadable<NewChatPrivacySettings>> = store.cached({
+        it.privacy.newChat
+    }, asksAgain = true) {
         client.request(GetNewChatPrivacySettings).onRight { settings ->
             store.update { state -> state.copy(privacy = state.privacy.withNewChatSettings(settings)) }
         }
@@ -86,9 +89,9 @@ internal class DefaultPrivacyRepository(
             store.update { state -> state.copy(privacy = state.privacy.withNewChatSettings(settings)) }
         }
 
-    override fun archiveChatListSettings(): Flow<ArchiveChatListSettings?> = store.refreshedView({
+    override fun archiveChatListSettings(): Flow<Loadable<ArchiveChatListSettings>> = store.cached({
         it.privacy.archive
-    }) {
+    }, asksAgain = true) {
         client.request(GetArchiveChatListSettings).onRight { settings ->
             store.update { state -> state.copy(privacy = state.privacy.withArchiveSettings(settings)) }
         }
@@ -99,7 +102,7 @@ internal class DefaultPrivacyRepository(
             store.update { state -> state.copy(privacy = state.privacy.withArchiveSettings(settings)) }
         }
 
-    override fun accountTtl(): Flow<AccountTtl?> = store.refreshedView({ it.privacy.accountTtl }) {
+    override fun accountTtl(): Flow<Loadable<AccountTtl>> = store.cached({ it.privacy.accountTtl }, asksAgain = true) {
         client.request(GetAccountTtl).onRight { ttl ->
             store.update { state -> state.copy(privacy = state.privacy.withAccountTtl(ttl)) }
         }
@@ -110,8 +113,8 @@ internal class DefaultPrivacyRepository(
             store.update { state -> state.copy(privacy = state.privacy.withAccountTtl(ttl)) }
         }
 
-    override fun defaultMessageAutoDeleteTime(): Flow<MessageAutoDeleteTime?> =
-        store.refreshedView({ it.privacy.defaultMessageAutoDeleteTime }) {
+    override fun defaultMessageAutoDeleteTime(): Flow<Loadable<MessageAutoDeleteTime>> =
+        store.cached({ it.privacy.defaultMessageAutoDeleteTime }, asksAgain = true) {
             client.request(GetDefaultMessageAutoDeleteTime).onRight { time ->
                 store.update { state -> state.copy(privacy = state.privacy.withAutoDeleteTime(time)) }
             }
@@ -124,7 +127,9 @@ internal class DefaultPrivacyRepository(
             store.update { state -> state.copy(privacy = state.privacy.withAutoDeleteTime(messageAutoDeleteTime)) }
         }
 
-    override fun closeFriends(): Flow<List<Long>?> = store.refreshedView({ it.privacy.closeFriendIds }) {
+    override fun closeFriends(): Flow<Loadable<List<Long>>> = store.cached({
+        it.privacy.closeFriendIds
+    }, asksAgain = true) {
         client.request(GetCloseFriends).onRight { friends ->
             store.update { state -> state.copy(privacy = state.privacy.withCloseFriends(friends.userIds)) }
         }

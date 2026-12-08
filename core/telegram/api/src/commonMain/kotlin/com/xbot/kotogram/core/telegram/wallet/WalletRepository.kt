@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.InputTonWalletCardSticker
@@ -28,9 +29,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface WalletRepository {
-    fun tonWalletState(): Flow<TonWalletState?>
+    fun tonWalletState(): Flow<Loadable<TonWalletState>>
 
-    fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?>
+    fun tonWalletGaslessTransfersInfo(): Flow<Loadable<TonWalletGaslessTransfersInfo>>
 
     fun tonWalletTransactionsContext(
         direction: TransactionDirection?,

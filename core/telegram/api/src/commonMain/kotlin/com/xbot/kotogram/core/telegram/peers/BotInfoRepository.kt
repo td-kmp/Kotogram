@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.BotMediaPreview
 import io.xbot.tdlib.api.BotMediaPreviewInfo
@@ -18,14 +19,14 @@ import kotlinx.coroutines.flow.StateFlow
 interface BotInfoRepository {
     val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>>
 
-    fun ownedBots(): Flow<List<Long>?>
+    fun ownedBots(): Flow<Loadable<List<Long>>>
 
-    fun botMediaPreviews(botUserId: Long): Flow<List<BotMediaPreview>?>
+    fun botMediaPreviews(botUserId: Long): Flow<Loadable<List<BotMediaPreview>>>
 
     fun botMediaPreviewInfo(
         botUserId: Long,
         languageCode: String,
-    ): Flow<BotMediaPreviewInfo?>
+    ): Flow<Loadable<BotMediaPreviewInfo>>
 
     suspend fun createBot(
         managerBotUserId: Long,

@@ -100,8 +100,10 @@ internal fun PaymentsState.replacingGiftCollection(
 
 internal fun PaymentsState.withAvailableGifts(gifts: List<AvailableGift>): PaymentsState = copy(availableGifts = gifts)
 
-internal fun PaymentsState.withGiftAuction(state: GiftAuctionState): PaymentsState =
-    copy(giftAuctionStates = giftAuctionStates.putting(state.gift.id, state))
+// Workaround: tdlib-kmp#18. An answer can land after a newer update, so it only fills what TDLib hasn't pushed.
+internal fun PaymentsState.fillingGiftAuction(state: GiftAuctionState): PaymentsState = if (state.gift.id in
+    giftAuctionStates
+) this else copy(giftAuctionStates = giftAuctionStates.putting(state.gift.id, state))
 
 // Adapted from TelegramCore's EngineConnectedStarRefBotsContext.add: a connected program goes first.
 internal fun PaymentsState.connectingAffiliateProgram(

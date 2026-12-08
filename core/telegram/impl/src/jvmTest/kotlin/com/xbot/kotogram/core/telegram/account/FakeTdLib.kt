@@ -33,6 +33,7 @@ import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
 import io.xbot.tdlib.api.FoundFileDownloads
+import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetChatHistory
 import io.xbot.tdlib.api.GetContacts
 import io.xbot.tdlib.api.GetCountries
@@ -51,6 +52,7 @@ import io.xbot.tdlib.api.GetProxies
 import io.xbot.tdlib.api.GetPushReceiverId
 import io.xbot.tdlib.api.GetRecentStickers
 import io.xbot.tdlib.api.GetSavedAnimations
+import io.xbot.tdlib.api.GetUser
 import io.xbot.tdlib.api.InputMessageText
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
@@ -265,7 +267,15 @@ internal class FakeTdLib : TdLib {
         ?: localizationResultOf(function)
         ?: chatListResultOf(function)
         ?: historyResultOf(function)
+        ?: peerResultOf(function)
         ?: proxyResultOf(clientId, function)
+
+    // Adapted from TDLib's ChatManager and UserManager: a peer it doesn't know is an error, not an empty answer.
+    private fun peerResultOf(function: TdFunction<*>): TdObject? = when (function) {
+        is GetChat -> Error(code = 400, message = "Chat not found")
+        is GetUser -> Error(code = 400, message = "User not found")
+        else -> null
+    }
 
     private fun historyResultOf(function: TdFunction<*>): TdObject? = when (function) {
         is GetChatHistory -> pageOf(function.chatId, null, function.fromMessageId, function.offset, function.limit)

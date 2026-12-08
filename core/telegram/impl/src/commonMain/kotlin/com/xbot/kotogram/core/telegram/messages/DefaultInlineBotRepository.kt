@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.withRecentInlineBots
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -33,7 +34,9 @@ internal class DefaultInlineBotRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : InlineBotRepository {
-    override fun recentInlineBots(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentInlineBotIds }) {
+    override fun recentInlineBots(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recentInlineBotIds
+    }, asksAgain = true) {
         client.request(GetRecentInlineBots).onRight { found ->
             store.update { state -> state.copy(chatSearch = state.chatSearch.withRecentInlineBots(found.userIds)) }
         }

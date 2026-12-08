@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
@@ -12,15 +13,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface ChatSearchRepository {
-    fun recentlyFoundChats(): Flow<List<Long>>
+    fun recentlyFoundChats(): Flow<Loadable<List<Long>>>
 
-    fun topChats(category: TopChatCategory): Flow<List<Long>>
+    fun topChats(category: TopChatCategory): Flow<Loadable<List<Long>>>
 
-    fun chatSimilarChats(chatId: Long): Flow<LoadedList<Long>>
+    fun chatSimilarChats(chatId: Long): Flow<Loadable<LoadedList<Long>>>
 
-    fun recommendedChats(): Flow<List<Long>>
+    fun recommendedChats(): Flow<Loadable<List<Long>>>
 
-    fun botSimilarBots(botUserId: Long): Flow<LoadedList<Long>>
+    fun botSimilarBots(botUserId: Long): Flow<Loadable<LoadedList<Long>>>
 
     fun groupsInCommonContext(userId: Long): PagedContext<Long, Chats>
 

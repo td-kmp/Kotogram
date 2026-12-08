@@ -1,11 +1,12 @@
 package com.xbot.kotogram.core.telegram.account
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.listContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -91,9 +92,9 @@ internal class DefaultAccountDataRepository(
         totalCount = ChatPhotos::totalCount,
     )
 
-    override fun defaultEmojiStatuses(): Flow<List<Long>> = store.refreshedView({
+    override fun defaultEmojiStatuses(): Flow<Loadable<List<Long>>> = store.cached({
         it.accountData.defaultEmojiStatusIds
-    }) {
+    }, asksAgain = true) {
         client.request(GetDefaultEmojiStatuses).onRight { found ->
             store.update { state ->
                 state.copy(accountData = state.accountData.withDefaultEmojiStatuses(found.customEmojiIds))
@@ -101,9 +102,9 @@ internal class DefaultAccountDataRepository(
         }
     }
 
-    override fun themedEmojiStatuses(): Flow<List<Long>> = store.refreshedView({
+    override fun themedEmojiStatuses(): Flow<Loadable<List<Long>>> = store.cached({
         it.accountData.themedEmojiStatusIds
-    }) {
+    }, asksAgain = true) {
         client.request(GetThemedEmojiStatuses).onRight { found ->
             store.update { state ->
                 state.copy(accountData = state.accountData.withThemedEmojiStatuses(found.customEmojiIds))
@@ -111,8 +112,8 @@ internal class DefaultAccountDataRepository(
         }
     }
 
-    override fun recentEmojiStatuses(): Flow<List<EmojiStatus>> =
-        store.refreshedView({ it.accountData.recentEmojiStatuses }) {
+    override fun recentEmojiStatuses(): Flow<Loadable<List<EmojiStatus>>> =
+        store.cached({ it.accountData.recentEmojiStatuses }, asksAgain = true) {
             client.request(GetRecentEmojiStatuses).onRight { found ->
                 store.update { state ->
                     state.copy(accountData = state.accountData.withRecentEmojiStatuses(found.emojiStatuses))

@@ -1,14 +1,15 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.addingRecentlyFound
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.clearingRecentlyFound
 import com.xbot.kotogram.core.telegram.extensions.listContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.removingRecentlyFound
 import com.xbot.kotogram.core.telegram.extensions.removingTopChat
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -61,14 +62,16 @@ internal class DefaultChatSearchRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : ChatSearchRepository {
-    override fun recentlyFoundChats(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentlyFoundChatIds }) {
+    override fun recentlyFoundChats(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recentlyFoundChatIds
+    }, asksAgain = true) {
         client.request(SearchRecentlyFoundChats(query = "", limit = PAGE)).onRight { found ->
             store.update { state -> state.copy(chatSearch = state.chatSearch.withRecentlyFound(found.chatIds)) }
         }
     }
 
-    override fun topChats(category: TopChatCategory): Flow<List<Long>> =
-        store.refreshedView({ it.chatSearch.topChatIds[category].orEmpty() }) {
+    override fun topChats(category: TopChatCategory): Flow<Loadable<List<Long>>> =
+        store.cached({ it.chatSearch.topChatIds[category] }, asksAgain = true) {
             client.request(GetTopChats(category = category, limit = PAGE)).onRight { found ->
                 store.update { state ->
                     state.copy(chatSearch = state.chatSearch.withTopChats(category, found.chatIds))
@@ -76,23 +79,25 @@ internal class DefaultChatSearchRepository(
             }
         }
 
-    override fun chatSimilarChats(chatId: Long): Flow<LoadedList<Long>> =
-        store.refreshedView({ it.chatSearch.similarChats[chatId] ?: LoadedList() }) {
+    override fun chatSimilarChats(chatId: Long): Flow<Loadable<LoadedList<Long>>> =
+        store.cached({ it.chatSearch.similarChats[chatId] }, asksAgain = true) {
             client.request(GetChatSimilarChats(chatId = chatId)).onRight { found ->
                 val similar = LoadedList(found.chatIds, found.totalCount, isComplete = true)
                 store.update { state -> state.copy(chatSearch = state.chatSearch.withSimilarChats(chatId, similar)) }
             }
         }
 
-    override fun botSimilarBots(botUserId: Long): Flow<LoadedList<Long>> =
-        store.refreshedView({ it.chatSearch.similarBots[botUserId] ?: LoadedList() }) {
+    override fun botSimilarBots(botUserId: Long): Flow<Loadable<LoadedList<Long>>> =
+        store.cached({ it.chatSearch.similarBots[botUserId] }, asksAgain = true) {
             client.request(GetBotSimilarBots(botUserId = botUserId)).onRight { found ->
                 val similar = LoadedList(found.userIds, found.totalCount, isComplete = true)
                 store.update { state -> state.copy(chatSearch = state.chatSearch.withSimilarBots(botUserId, similar)) }
             }
         }
 
-    override fun recommendedChats(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recommendedChatIds }) {
+    override fun recommendedChats(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recommendedChatIds
+    }, asksAgain = true) {
         client.request(GetRecommendedChats).onRight { found ->
             store.update { state -> state.copy(chatSearch = state.chatSearch.withRecommendedChats(found.chatIds)) }
         }

@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AvailableReactions
 import io.xbot.tdlib.api.CanPostStoryResult
@@ -29,7 +30,7 @@ interface StoryRepository {
     fun story(
         storyPosterChatId: Long,
         storyId: Int,
-    ): Flow<Story?>
+    ): Flow<Loadable<Story>>
 
     suspend fun canPostStory(chatId: Long): Either<TelegramError, CanPostStoryResult>
 

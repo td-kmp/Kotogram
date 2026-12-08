@@ -2,6 +2,7 @@ package com.xbot.kotogram.shared.notifications
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
@@ -78,7 +79,9 @@ class DesktopNotifications(
     ) {
         val repository = account.graph.notifications
         val peers = account.graph.peers
-        val accountName = if (isMultiAccount) peers.user(account.userId).first()?.let(contents::accountName) else null
+        val accountName = if (isMultiAccount) peers.user(account.userId).first {
+            it !is Loadable.Loading
+        }.value?.let(contents::accountName) else null
         val seen = seen.getOrPut(account.id) { ConcurrentHashMap.newKeySet() }
         repository.activeNotifications.collect { active ->
             val entries = active.groups.flatMap { group -> group.notifications.map { NotificationEntry(group, it) } }

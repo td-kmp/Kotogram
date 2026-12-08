@@ -22,7 +22,7 @@ internal class ChatViewModel(
     override val container = orbitContainer<ChatScreenState, Nothing>(ChatScreenState()) {
         repeatOnSubscription {
             repository.chat(chatId).collect { chat ->
-                reduce { state.copy(title = chat?.title.orEmpty()) }
+                reduce { state.copy(title = chat.value?.title.orEmpty()) }
             }
         }
     }

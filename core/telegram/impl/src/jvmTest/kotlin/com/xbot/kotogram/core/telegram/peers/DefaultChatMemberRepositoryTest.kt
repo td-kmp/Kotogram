@@ -4,6 +4,7 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.store.chat
 import io.xbot.tdlib.api.ChatMember
 import io.xbot.tdlib.api.ChatMemberStatus
@@ -48,7 +49,7 @@ class DefaultChatMemberRepositoryTest {
     fun aBannedMemberMovesFromRecentToBanned() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         tdLib.sendUpdate(clientOf(account.id), UpdateNewChat(chat(CHAT)))
-        account.test.peerRepository.chat(CHAT).first { it != null }
+        account.test.peerRepository.chat(CHAT).values().first { it != null }
         tdLib.results[membersPage(SupergroupMembersFilterRecent)] =
             ChatMembers(totalCount = 1, members = [member(ChatMemberStatusMember())])
         tdLib.results[membersPage(SupergroupMembersFilterBanned())] = ChatMembers()
@@ -80,7 +81,7 @@ class DefaultChatMemberRepositoryTest {
                 User(id = 2, firstName = "Иван", lastName = "Петров", status = UserStatusEmpty, type = UserTypeRegular),
             ),
         )
-        account.test.peerRepository.user(2).first { it != null }
+        account.test.peerRepository.user(2).values().first { it != null }
         tdLib.results[membersPage(SupergroupMembersFilterSearch(query = "petr"))] = ChatMembers()
         tdLib.results[membersPage(SupergroupMembersFilterSearch(query = "sidorov"))] = ChatMembers()
         tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusMember())

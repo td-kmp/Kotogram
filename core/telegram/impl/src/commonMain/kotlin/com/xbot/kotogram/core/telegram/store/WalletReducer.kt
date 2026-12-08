@@ -38,8 +38,9 @@ private fun WalletState.withSession(session: TonConnectSession): WalletState {
     return copy(tonConnectSessions = changed)
 }
 
-internal fun WalletState.withTonConnectSessions(sessions: List<TonConnectSession>): WalletState =
-    copy(tonConnectSessions = sessions)
+// Workaround: tdlib-kmp#18. An answer can land after a newer update, so it only fills what TDLib hasn't pushed.
+internal fun WalletState.fillingTonConnectSessions(sessions: List<TonConnectSession>): WalletState =
+    if (tonConnectSessions != null) this else copy(tonConnectSessions = sessions)
 
 internal fun WalletState.disconnectingTonConnectSession(sessionId: Long): WalletState = copy(
     tonConnectSessions = tonConnectSessions?.filter {

@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatMessageSenders
 import io.xbot.tdlib.api.FormattedText
@@ -34,7 +35,7 @@ interface GroupCallRepository {
 
     fun acknowledgeGroupCallPaidReaction(reaction: GroupCallPaidReaction)
 
-    fun groupCall(groupCallId: Int): Flow<GroupCall?>
+    fun groupCall(groupCallId: Int): Flow<Loadable<GroupCall>>
 
     fun groupCallParticipants(groupCallId: Int): Flow<List<GroupCallParticipant>>
 
@@ -46,7 +47,7 @@ interface GroupCallRepository {
 
     fun groupCallMessages(groupCallId: Int): Flow<List<GroupCallMessage>>
 
-    fun liveStoryTopDonors(groupCallId: Int): Flow<LiveStoryDonors?>
+    fun liveStoryTopDonors(groupCallId: Int): Flow<Loadable<LiveStoryDonors>>
 
     suspend fun getVideoChatAvailableParticipants(chatId: Long): Either<TelegramError, MessageSenders>
 

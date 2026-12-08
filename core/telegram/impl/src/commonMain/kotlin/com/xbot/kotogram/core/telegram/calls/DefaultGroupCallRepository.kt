@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
@@ -124,7 +125,9 @@ internal class DefaultGroupCallRepository(
     override fun acknowledgeGroupCallPaidReaction(reaction: GroupCallPaidReaction) =
         store.update { it.copy(groupCalls = it.groupCalls.acknowledgingPaidReaction(reaction)) }
 
-    override fun groupCall(groupCallId: Int): Flow<GroupCall?> = store.askedView({ it.groupCalls.calls[groupCallId] }) {
+    override fun groupCall(groupCallId: Int): Flow<Loadable<GroupCall>> = store.cached({
+        it.groupCalls.calls[groupCallId]
+    }) {
         client.request(GetGroupCall(groupCallId = groupCallId)).onRight { call ->
             store.update { state -> state.copy(groupCalls = state.groupCalls.fillingGroupCall(groupCallId, call)) }
         }
@@ -150,7 +153,7 @@ internal class DefaultGroupCallRepository(
         .map { it.groupCalls.messages[groupCallId].orEmpty() }
         .distinctUntilChanged { old, new -> old === new }
 
-    override fun liveStoryTopDonors(groupCallId: Int): Flow<LiveStoryDonors?> = store.askedView({
+    override fun liveStoryTopDonors(groupCallId: Int): Flow<Loadable<LiveStoryDonors>> = store.cached({
         it.groupCalls.topDonors[groupCallId]
     }) {
         client.request(GetLiveStoryTopDonors(groupCallId = groupCallId)).onRight { donors ->

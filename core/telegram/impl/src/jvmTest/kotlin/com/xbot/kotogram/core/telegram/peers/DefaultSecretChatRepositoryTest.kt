@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.peers
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.store.chat
 import com.xbot.kotogram.core.telegram.store.position
 import io.xbot.tdlib.api.ChatListMain
@@ -35,7 +36,7 @@ class DefaultSecretChatRepositoryTest {
         open(client, id = 2, SecretChatStateReady, order = 20)
         open(client, id = 3, SecretChatStateClosed, order = 30)
 
-        account.test.peerRepository.chat(chatIdOf(3)).first { it != null }
+        account.test.peerRepository.chat(chatIdOf(3)).values().first { it != null }
 
         assertEquals(2, repository.mostRecentSecretChat(PARTNER).first()?.id)
         repository.secretChat(3).first { it?.state == SecretChatStateClosed }

@@ -4,6 +4,7 @@ import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Error
@@ -118,7 +119,7 @@ class DefaultStoryListRepositoryTest {
 
         album.state.first { ids(it) == [4, 8, 3] }
         album.close()
-        lists.chatStoryAlbums(CHAT).first { it?.singleOrNull()?.name == "Trips" }
+        lists.chatStoryAlbums(CHAT).values().first { it?.singleOrNull()?.name == "Trips" }
     }
 
     private fun ids(state: LoadedList<Story>) = state.items.map { it.id }

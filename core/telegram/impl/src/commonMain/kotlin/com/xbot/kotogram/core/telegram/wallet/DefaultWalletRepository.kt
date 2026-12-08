@@ -1,10 +1,11 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
@@ -75,11 +76,11 @@ internal class DefaultWalletRepository(
     private val client: TdClient,
 ) : WalletRepository {
     // Workaround: TDLib sends the wallet's state and gasless transfers only after they were loaded once.
-    override fun tonWalletState(): Flow<TonWalletState?> =
-        store.askedView({ it.wallet.tonWalletState }) { client.request(LoadTonWalletState) }
+    override fun tonWalletState(): Flow<Loadable<TonWalletState>> =
+        store.cached({ it.wallet.tonWalletState }) { client.request(LoadTonWalletState) }
 
-    override fun tonWalletGaslessTransfersInfo(): Flow<TonWalletGaslessTransfersInfo?> =
-        store.askedView({ it.wallet.gaslessTransfersInfo }) { client.request(LoadTonWalletGaslessTransfersInfo) }
+    override fun tonWalletGaslessTransfersInfo(): Flow<Loadable<TonWalletGaslessTransfersInfo>> =
+        store.cached({ it.wallet.gaslessTransfersInfo }) { client.request(LoadTonWalletGaslessTransfersInfo) }
 
     override fun tonWalletTransactionsContext(
         direction: TransactionDirection?,

@@ -1,11 +1,12 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
@@ -62,8 +63,9 @@ internal class DefaultThemesRepository(
     override val defaultBackgrounds: StateFlow<DefaultBackgrounds> =
         store.stateView(scope) { it.themes.defaultBackgrounds }
 
-    override fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?> =
-        store.refreshedView({ it.themes.installedBackgrounds[forDarkTheme] }) { loadInstalledBackgrounds(forDarkTheme) }
+    override fun installedBackgrounds(forDarkTheme: Boolean): Flow<Loadable<List<Background>>> = store.cached({
+        it.themes.installedBackgrounds[forDarkTheme]
+    }, asksAgain = true) { loadInstalledBackgrounds(forDarkTheme) }
 
     override fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes> = store.offsetContext(
         key = Unit,
@@ -137,13 +139,12 @@ internal class DefaultThemesRepository(
         for (forDarkTheme in store.state.value.themes.installedBackgrounds.keys) loadInstalledBackgrounds(forDarkTheme)
     }
 
-    private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) {
+    private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) =
         client.request(GetInstalledBackgrounds(forDarkTheme = forDarkTheme)).onRight { installed ->
             store.update { state ->
                 state.copy(themes = state.themes.withInstalledBackgrounds(forDarkTheme, installed.backgrounds))
             }
         }
-    }
 
     private companion object {
         const val PAGE = 50

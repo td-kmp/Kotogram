@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.notices
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
@@ -44,7 +45,9 @@ internal class DefaultNoticesRepository(
     override val ageVerificationParameters: StateFlow<AgeVerificationParameters?> =
         store.stateView(scope) { it.notices.ageVerificationParameters }
 
-    override fun applicationConfig(): Flow<JsonValue?> = store.refreshedView({ it.notices.applicationConfig }) {
+    override fun applicationConfig(): Flow<Loadable<JsonValue>> = store.cached({
+        it.notices.applicationConfig
+    }, asksAgain = true) {
         client.request(GetApplicationConfig).onRight { config ->
             store.update { state -> state.copy(notices = state.notices.withApplicationConfig(config)) }
         }

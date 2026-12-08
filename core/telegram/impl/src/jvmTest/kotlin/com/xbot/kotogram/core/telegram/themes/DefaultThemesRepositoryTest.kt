@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.themes
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundFillSolid
 import io.xbot.tdlib.api.BackgroundTypeFill
@@ -61,7 +62,7 @@ class DefaultThemesRepositoryTest {
         tdLib.results[newDefault] = background(3)
         val themes = account.test.themesRepository
 
-        watching(themes.installedBackgrounds(forDarkTheme = false)) { installed ->
+        watching(themes.installedBackgrounds(forDarkTheme = false).values()) { installed ->
             installed.first { it?.size == 2 }
             themes.removeInstalledBackground(1)
             installed.first { it?.map(Background::id) == listOf(2L) }

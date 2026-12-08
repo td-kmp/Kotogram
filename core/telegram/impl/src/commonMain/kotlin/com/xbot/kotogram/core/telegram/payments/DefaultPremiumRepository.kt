@@ -1,9 +1,10 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -68,7 +69,9 @@ internal class DefaultPremiumRepository(
     override fun acknowledgeSpeedLimitNotification() =
         store.update { it.copy(notices = it.notices.acknowledgingSpeedLimitNotification()) }
 
-    override fun premiumState(): Flow<PremiumState?> = store.refreshedView({ it.notices.premiumState }) {
+    override fun premiumState(): Flow<Loadable<PremiumState>> = store.cached({
+        it.notices.premiumState
+    }, asksAgain = true) {
         client.request(GetPremiumState).onRight { premium ->
             store.update { state -> state.copy(notices = state.notices.withPremiumState(premium)) }
         }

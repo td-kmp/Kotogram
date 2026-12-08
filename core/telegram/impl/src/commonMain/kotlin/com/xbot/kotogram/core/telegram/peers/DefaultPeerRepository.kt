@@ -1,7 +1,8 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -37,38 +38,38 @@ internal class DefaultPeerRepository(
     private val store: AccountStore,
     private val client: TdClient,
 ) : PeerRepository {
-    override fun chat(chatId: Long): Flow<Chat?> = store.askedView(
+    override fun chat(chatId: Long): Flow<Loadable<Chat>> = store.cached(
         read = { it.peers.chats[chatId] },
         ask = { client.request(GetChat(chatId = chatId)) },
     )
 
-    override fun user(userId: Long): Flow<User?> = store.askedView(
+    override fun user(userId: Long): Flow<Loadable<User>> = store.cached(
         read = { it.peers.users[userId] },
         ask = { client.request(GetUser(userId = userId)) },
     )
 
-    override fun basicGroup(basicGroupId: Long): Flow<BasicGroup?> = store.askedView(
+    override fun basicGroup(basicGroupId: Long): Flow<Loadable<BasicGroup>> = store.cached(
         read = { it.peers.basicGroups[basicGroupId] },
         ask = { client.request(GetBasicGroup(basicGroupId = basicGroupId)) },
     )
 
-    override fun supergroup(supergroupId: Long): Flow<Supergroup?> = store.askedView(
+    override fun supergroup(supergroupId: Long): Flow<Loadable<Supergroup>> = store.cached(
         read = { it.peers.supergroups[supergroupId] },
         ask = { client.request(GetSupergroup(supergroupId = supergroupId)) },
     )
 
     // Workaround: TDLib sends a full info only once asked, and a restored back stack can name an unsent peer.
-    override fun userFullInfo(userId: Long): Flow<UserFullInfo?> = store.askedView(
+    override fun userFullInfo(userId: Long): Flow<Loadable<UserFullInfo>> = store.cached(
         read = { it.peers.userFullInfos[userId] },
         ask = { client.request(GetUserFullInfo(userId = userId)) },
     )
 
-    override fun basicGroupFullInfo(basicGroupId: Long): Flow<BasicGroupFullInfo?> = store.askedView(
+    override fun basicGroupFullInfo(basicGroupId: Long): Flow<Loadable<BasicGroupFullInfo>> = store.cached(
         read = { it.peers.basicGroupFullInfos[basicGroupId] },
         ask = { client.request(GetBasicGroupFullInfo(basicGroupId = basicGroupId)) },
     )
 
-    override fun supergroupFullInfo(supergroupId: Long): Flow<SupergroupFullInfo?> = store.askedView(
+    override fun supergroupFullInfo(supergroupId: Long): Flow<Loadable<SupergroupFullInfo>> = store.cached(
         read = { it.peers.supergroupFullInfos[supergroupId] },
         ask = { client.request(GetSupergroupFullInfo(supergroupId = supergroupId)) },
     )

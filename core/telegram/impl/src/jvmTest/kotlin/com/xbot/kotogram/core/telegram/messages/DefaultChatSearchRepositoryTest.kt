@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.GetGroupsInCommon
 import io.xbot.tdlib.api.SearchRecentlyFoundChats
@@ -22,7 +23,7 @@ class DefaultChatSearchRepositoryTest {
         tdLib.results[SearchRecentlyFoundChats(query = "", limit = 30)] = Chats(totalCount = 2, chatIds = [3, 4])
         val search = account.test.chatSearchRepository
 
-        watching(search.recentlyFoundChats()) { recent ->
+        watching(search.recentlyFoundChats().values()) { recent ->
             recent.first { it == listOf(3L, 4L) }
             search.addRecentlyFoundChat(4)
             recent.first { it == listOf(4L, 3L) }
