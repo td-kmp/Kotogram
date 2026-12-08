@@ -6,8 +6,8 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.account.ActiveAccounts
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.withoutToken
 import dev.zacsweers.metro.AppScope
@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 @SingleIn(AppScope::class)
 class DeviceTokenRegistration(
     @ForScope(AppScope::class) private val appScope: CoroutineScope,
-    private val accounts: SharedAccountContext,
+    private val accounts: Accounts,
     private val bindings: ApplicationBindings,
     private val inAppNotificationSettings: InAppNotificationSettingsRepository,
 ) {

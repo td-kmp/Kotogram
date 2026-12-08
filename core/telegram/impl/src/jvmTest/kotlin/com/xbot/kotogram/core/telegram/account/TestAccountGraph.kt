@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.calls.CallListRepository
 import com.xbot.kotogram.core.telegram.calls.CallRepository
 import com.xbot.kotogram.core.telegram.calls.GroupCallRepository
 import com.xbot.kotogram.core.telegram.contacts.ContactsRepository
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.localization.CountryRepository
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationRepository
@@ -126,5 +127,5 @@ internal interface TestAccountGraph {
 internal val Account.test: TestAccountGraph
     get() = graph as TestAccountGraph
 
-internal val UnauthorizedAccount.test: TestAccountGraph
-    get() = graph as TestAccountGraph
+internal val AccountGraph.test: TestAccountGraph
+    get() = this as TestAccountGraph

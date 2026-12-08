@@ -30,7 +30,7 @@ class ManagedNetworkTypeTest {
     @Test
     fun everyChangeOfTheNetworkReachesEveryInstanceEvenWithTheSameType() = runTelegram(tdLib, root) {
         val account = clientOf(signIn(userId = 1).id)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
 
         repeat(2) { networkTypes.emit(NetworkTypeMobile) }
@@ -41,10 +41,10 @@ class ManagedNetworkTypeTest {
     @Test
     fun onlyAnInstanceThatIsNotReadyGetsTheTypeAgainAtTheFront() = runTelegram(tdLib, root) {
         val account = clientOf(signIn(userId = 1).id)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
         tdLib.setConnectionState(account, ConnectionStateReady)
-        val repository = context.active.value.accounts.single().test.networkRepository
+        val repository = accounts.active.value.accounts.single().test.networkRepository
         awaitCondition { repository.networkState.value == ConnectionStateReady }
         val sentToAccount = types(account, NetworkTypeWiFi)
         val sentToAuth = types(auth, NetworkTypeWiFi)

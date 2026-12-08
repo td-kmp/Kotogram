@@ -35,6 +35,8 @@ private fun AccountOptions.reduce(update: Update): AccountOptions = when (update
                 suggestedLanguagePackId = (update.value as? OptionValueString)?.value.orEmpty(),
             )
 
+            "authentication_token" -> copy(authenticationToken = (update.value as? OptionValueString)?.value.orEmpty())
+
             else -> this
         }
     }

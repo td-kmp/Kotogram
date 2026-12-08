@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.mapNotNull
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class DefaultAppClient(
-    private val context: SharedAccountContext,
+    private val accounts: Accounts,
 ) : AppClient {
     override suspend fun <R : TdObject> send(function: TdFunction<R>): Either<TelegramError, R> =
-        context.active.mapNotNull { it.primary?.graph ?: it.currentAuth?.graph }.first().client.request(function)
+        accounts.active.mapNotNull { it.primary?.graph ?: it.signIn }.first().client.request(function)
 }

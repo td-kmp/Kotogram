@@ -1,8 +1,9 @@
 package com.xbot.kotogram.core.telegram.network
 
+import androidx.datastore.core.DataStore
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.extensions.request
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 class DefaultSharedWakeupManager(
     @ForScope(AppScope::class) appScope: CoroutineScope,
     bindings: ApplicationBindings,
-    private val accountManager: AccountManager,
+    private val registry: DataStore<AccountRecords>,
 ) : SharedWakeupManager {
     val inForeground: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -89,7 +90,7 @@ class DefaultSharedWakeupManager(
     fun remove(id: AccountRecordId) = accounts.update { it.removing(id) }
 
     fun shouldBeOnline(id: AccountRecordId): Flow<Boolean> =
-        combine(inForeground, accountManager.records) { inForeground, records ->
+        combine(inForeground, registry.data) { inForeground, records ->
             inForeground && (id == records.currentId || id == records.currentAuth?.id)
         }.distinctUntilChanged()
 }

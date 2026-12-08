@@ -37,9 +37,9 @@ import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.emptypeer_description
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.telegram.account.Account
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
-import com.xbot.kotogram.core.telegram.account.UnauthorizedAccount
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.di.AccountGraph
+import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.auth.impl.navigation.authEntries
@@ -60,15 +60,15 @@ import kotlinx.serialization.modules.plus
 
 @Composable
 internal fun RootNavigation(
-    context: SharedAccountContext,
+    accounts: Accounts,
     modifier: Modifier = Modifier,
 ) {
-    val active by context.active.collectAsStateWithLifecycle()
+    val active by accounts.active.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     Surface(modifier.fillMaxSize()) {
         val primary = active.primary
-        val auth = active.currentAuth
+        val auth = active.signIn
         when {
             primary != null -> AuthorizedContext(primary, covered = auth != null)
             auth == null -> SplashScreen()
@@ -76,7 +76,7 @@ internal fun RootNavigation(
 
         if (auth != null) {
             val onRootBack: (() -> Unit)? = if (primary != null) {
-                { scope.launch { context.cancelNewAuth() } }
+                { scope.launch { accounts.cancelNewAuth() } }
             } else {
                 null
             }
@@ -101,7 +101,7 @@ private fun AuthorizedContext(
 // Adapted from Telegram for iOS's UnauthorizedApplicationContext: it holds only the sign-in, to its end.
 @Composable
 private fun UnauthorizedContext(
-    auth: UnauthorizedAccount,
+    auth: AccountGraph,
     onRootBack: (() -> Unit)?,
 ) {
     key(auth.id) {
@@ -109,7 +109,7 @@ private fun UnauthorizedContext(
             auth.authorizationState.first { it.isLoginStep }
             value = true
         }
-        ProvideAccountGraph(auth.graph) { destinations ->
+        ProvideAccountGraph(auth) { destinations ->
             if (started) {
                 AccountNavigation(destinations, root = AuthRoute, covered = false, onRootBack = onRootBack)
             } else {

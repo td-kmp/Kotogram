@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import com.xbot.kotogram.core.telegram.notifications.NotificationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SingleIn(AppScope::class)
 class DesktopNotifications(
     @ForScope(AppScope::class) private val appScope: CoroutineScope,
-    private val context: SharedAccountContext,
+    private val accounts: Accounts,
     private val settings: InAppNotificationSettingsRepository,
     private val contents: NotificationContents,
     bindings: ApplicationBindings,
@@ -57,7 +57,7 @@ class DesktopNotifications(
     }
 
     private suspend fun follow() {
-        combine(context.active, settings.inAppNotificationSettings) { active, settings ->
+        combine(accounts.active, settings.inAppNotificationSettings) { active, settings ->
             NotifyingAccounts(
                 accounts = if (settings.displayNotificationsFromAllAccounts) {
                     active.accounts
@@ -99,7 +99,7 @@ class DesktopNotifications(
     }
 
     private fun isInView(account: Account): Boolean =
-        inForeground.value && context.active.value.primary?.id == account.id
+        inForeground.value && accounts.active.value.primary?.id == account.id
 
     private fun show(
         account: Account,
@@ -111,7 +111,7 @@ class DesktopNotifications(
         val result = notification(
             title = content.title,
             message = content.body,
-            onActivated = { appScope.launch { context.switchToAccount(account.id) } },
+            onActivated = { appScope.launch { accounts.switchToAccount(account.id) } },
             onDismissed = { reason ->
                 shown.remove(key)
                 if (reason == DismissReason.USER_DISMISSED) {

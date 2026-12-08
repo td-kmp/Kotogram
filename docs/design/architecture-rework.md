@@ -1,6 +1,6 @@
 # Architecture rework (KTG-13)
 
-Approved and implemented on 2026-12-08, apart from §3's structural part, on branch `refactoring/KTG-13-architecture`. §13 logs every step and where the implementation departs from the draft. The draft was reviewed in ten passes (§12).
+Approved and implemented on 2026-12-08, on branch `refactoring/KTG-13-architecture`. §13 logs every step and where the implementation departs from the draft. The draft was reviewed in ten passes (§12).
 
 The developer chose it on 2026-12-08 from three independent reviews: Google's Android guidance with Now in Android, clients over a native SDK (Telegram X, Unigram, Element X), and production KMP apps. Once implemented, it replaces:
 
@@ -131,13 +131,22 @@ private fun AccountContent(account: AccountGraph) = key(account.id) {
 
 `@Inject @SingleIn(AppScope::class) class Accounts(registry, tdLib, graphs: AccountGraph.Factory, directories, appScope)` takes over from `SharedAccountContext`, `TdlibInstances` and `ManagedCleanupAccounts`.
 
-- **Reconcile.** One coroutine reconciles `registry.data` with the open graphs. Its map lives in that coroutine, so it needs no Mutex. It opens a graph for every running record and for the sign-in id, and closes the graphs whose ids are gone (§3.4).
-- **Publish.** It publishes `StateFlow<ActiveAccounts>`: `primary`, `accounts` and `signIn`, all graphs. This is internal. `AccountRepository.activeAccounts` maps it to the public `ActiveAccountsWithInfo`.
+- **Reconcile.** One coroutine reconciles `registry.data` with the open graphs. It opens a graph for every record and for the sign-in id, and closes the graphs whose ids are gone (§3.4).
+  - Its state, the followers and the closes run on `Dispatchers.Default.limitedParallelism(1)`. That is Kotlin's thread confinement, so it needs no Mutex.
+  - A graph for a record already marked logged out finishes the log-out.
+- **Publish.** It publishes `StateFlow<ActiveAccounts>`: `primary` and `accounts` are `Account`s, each a graph and its user id, and `signIn` is a graph. This is internal. `Accounts` also implements `AccountRepository`, and `activeAccounts` maps the published value to the public `ActiveAccountsWithInfo`.
+  - A user id is the graph's for its whole life: a TDLib instance never changes its user.
 - **Follow.** It follows each graph's `authorizationState` and writes only the registry:
-  - `Ready` → `signedIn`;
+  - `Ready`: a sign-in → `signedIn`;
+  - `Ready`: a record marked logged out → `LogOut` again;
+  - a login step for a record (logged out while the app wasn't running, or a refused key) → `loggedOut`, then `Destroy`;
   - `LoggingOut` → `loggedOut`;
-  - `Closed` after a log-out → `removed`, then the directory is deleted.
-- **Commands.** `beginNewAuth`, `cancelNewAuth`, `switchToAccount` and `logoutFromAccount` are registry transforms, plus `LogOut` sent to the client.
+  - `Closed` after a log-out → `removed`, with the log-out's login token. Then the graph closes and the directory is deleted.
+  - The token is `options.authenticationToken` in the store. The store has applied it inline before the client reports `Closed`.
+- **Commands.** `beginNewAuth`, `cancelNewAuth`, `restartAuth`, `switchToAccount` and `logoutFromAccount` are registry transforms. `logoutFromAccount` also sends `LogOut` to the client.
+- **Transforms.** They live in `extensions/AccountRecordsExt.kt`:
+  - `withSignIn`, `withNewSignIn`, `withoutSignIn`, `withCurrent`;
+  - `signedIn`, `alreadySignedIn`, `adopted`, `loggedOut`, `removed`, `withLoginToken`.
 - **Push registration** becomes `DeviceTokenRegistration`, an app-scoped follower of `ActiveAccounts` and `PushTokenSource`.
 
 ### 3.3 Sign-in
@@ -145,7 +154,7 @@ private fun AccountContent(account: AccountGraph) = key(account.id) {
 - A sign-in is an ordinary `AccountGraph`. The shell picks its screens from `authorizationState`.
 - Followers run in it too, as today. Today a sign-in instance already starts every `AccountScope` operation. A follower that sends requests waits for `AuthorizationStateReady`, as `ChatListFill` and `ManagedContacts` already do.
 - On `Ready`, the registry promotes the same graph. The auth subtree leaves, and its ViewModels are cleared.
-- If the user is already signed in on this device, the new client sends `Destroy`, its graph closes, its directory is deleted, and the app switches to the existing account.
+- If the user is already signed in on this device, the app switches to the existing account. The new client sends `LogOut`, as Telegram X does: `Destroy` would leave the new session alive on the server. Its record is marked logged out until TDLib closes; then its graph closes and its directory is deleted.
 - `cancelNewAuth` clears the sign-in id: the graph closes and its directory is deleted. `restartAuth` does the same, then sets a new id.
 - A sign-in survives process death: the registry keeps its id, and TDLib keeps its state.
 - `beginNewAuth` checks the account limit through `isPremium`, a `StateFlow<Boolean>` accessor on each graph.
@@ -165,7 +174,7 @@ A closed Metro graph still serves requests (Metro's docs: "Post-close graph usag
 
 ### 3.5 Failures
 
-- **`Closed` without a log-out.** This happens when the web worker dies, or `receive` fails and tdlib-kmp closes every client. `options.loggedOut` is false then. `Accounts` closes the graph and keeps the record, and the account reopens on the next start. Only `Closed` after `LoggingOut` removes the record and deletes the directory.
+- **`Closed` without a log-out.** This happens when the web worker dies, or `receive` fails and tdlib-kmp closes every client. `options.loggedOut` is false then. `Accounts` closes the graph and keeps the record, and the account reopens on the next start. Only `Closed` after `LoggingOut`, or for a record marked logged out, removes the record and deletes the directory.
 - **Follower failures.** The account's `CoroutineScope` gets a `CoroutineExceptionHandler` (decided 2026-12-08):
   - in release builds it logs, and under the `SupervisorJob` one failing follower stops neither the others nor the app;
   - in debug builds it rethrows, so a failure isn't missed.
@@ -673,7 +682,27 @@ A bridge in both directions would have cost more than the move itself: app singl
   - Any other failure keeps the files and logs.
 - Recovery runs before the first reconcile, so an empty registry doesn't start a sign-in over adopted accounts.
 - Tests: two signed-in directories and an interrupted sign-in under an empty registry, a refused key, a directory TDLib can't open.
-- **Left for step 5:** the structural part, `Accounts` in place of `SharedAccountContext`, `TdlibInstances`, `ManagedCleanupAccounts` and `AccountManager`, with the registry's pure transforms and `DeviceTokenRegistration`.
+- The developer then chose to do the structural part in KTG-13 as well.
+
+**Step 5, second part (`Accounts`): done.** `SharedAccountContext`, `TdlibInstances`, `ManagedCleanupAccounts`, `AccountManager`, `AccountManagerModifier`, `UnauthorizedAccount` and `FutureLoginTokens` are gone.
+- **`Accounts`** reconciles the registry with the open graphs, publishes `ActiveAccounts`, follows each graph and closes it in §3.4's order. It also implements `AccountRepository`: a separate facade would only delegate.
+- **Confinement, not a coroutine-local map.** Its state is shared by the reconcile coroutine, one follower per graph and the closes, so all of them run on `Dispatchers.Default.limitedParallelism(1)`. That is Kotlin's thread confinement. `closeAll` runs there too, so it sees every open or closing graph.
+- **The registry** is `DataStore<AccountRecords>` with the pure transforms of §3.2, tested in `AccountRecordsExtTest`.
+- **Startup is the graph's.** `@OnGraphInit` runs `AccountStartup`, which Metro calls inside `AccountGraph.Factory.create`:
+  - the store subscribes first; it is no longer in the follower set;
+  - then the followers subscribe;
+  - then a coroutine sends the options and `AccountDatabase` sends `setTdlibParameters`, with the device key and Postbox's rule for a refused key.
+  - `AppGraphTest` on real TDLib proves that `@OnGraphInit` runs for a graph extension.
+- **The login token** is `options.authenticationToken`, read when the client reports `Closed` and stored with the removal. So `FutureLoginTokens` and its `awaitClosed` workaround are gone.
+- **`AccountRecovery`** stays its own class. It opens candidates through the factory and returns the adopted graphs, and `Accounts` follows those graphs.
+- **Departures from §3, decided while writing:**
+  - **An existing user's new session sends `LogOut`, not `Destroy`** (§3.3, corrected there). `Destroy` would leave the session alive on the server; Telegram X and the previous code log it out.
+  - **`Account` stays a small class**, a graph and its user id. The draft published bare graphs, but the shell and notifications need the user id, and it never changes for a graph.
+  - **`ManagedOperation` keeps its name.** §2.2 renames it `AccountFollower`; that is cosmetic and left out.
+- **Tests:**
+  - `AccountsTest`, 25 cases. New ones: a finished sign-in keeps its graph, switching, `Closed` without a log-out keeps the record and files, a restarted sign-in destroys the old one.
+  - The checks that files were deleted now write a database file first. The fake TDLib creates no directories, so before this those checks passed whatever happened.
+  - `AccountsTest` and the network and notification tests passed three runs in a row.
 
 **Step 6 (UI): done.** Orbit is gone from the catalog, the builds and the 12 ViewModels.
 - **Auth screens (9).** Commands and TDLib's authorization state both write the state, so it is a `StateFlow` with an explicit backing field. The work Orbit started on create runs in `init`.

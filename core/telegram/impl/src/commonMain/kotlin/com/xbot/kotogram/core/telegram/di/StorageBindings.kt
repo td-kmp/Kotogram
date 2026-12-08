@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
-import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.account.StorageCipher
 import dev.zacsweers.metro.AppScope
@@ -18,12 +17,11 @@ import dev.zacsweers.metro.SingleIn
 object StorageBindings {
     @Provides
     @SingleIn(AppScope::class)
-    fun accountManager(@TelegramDataDirectory dataDirectory: String): AccountManager = AccountManager(
+    fun accountRecords(@TelegramDataDirectory dataDirectory: String): DataStore<AccountRecords> =
         DataStoreFactory.create(
             storage = platformAccountRecordsStorage(dataDirectory),
             corruptionHandler = ReplaceFileCorruptionHandler { AccountRecords() },
-        ),
-    )
+        )
 
     @Provides
     @SingleIn(AppScope::class)

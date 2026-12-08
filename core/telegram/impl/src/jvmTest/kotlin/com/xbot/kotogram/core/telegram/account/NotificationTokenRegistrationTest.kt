@@ -29,7 +29,7 @@ class NotificationTokenRegistrationTest {
         }
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
-        awaitCondition { context.active.value.primary?.id == second.id }
+        awaitCondition { accounts.active.value.primary?.id == second.id }
 
         awaitCondition { lastRegistrationOf(second) == RegisterDevice(token, [1]) }
         awaitCondition { lastRegistrationOf(first) == RegisterDevice(token.copy(token = ""), [2]) }

@@ -1,12 +1,19 @@
 package com.xbot.kotogram.core.telegram.account
 
+import androidx.datastore.core.DataStore
 import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.di.AccountGraph
+import com.xbot.kotogram.core.telegram.extensions.adopted
+import com.xbot.kotogram.core.telegram.extensions.authorizationState
+import com.xbot.kotogram.core.telegram.extensions.destroy
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateClosed
+import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -18,34 +25,41 @@ import kotlin.time.Duration.Companion.seconds
 @Inject
 @SingleIn(AppScope::class)
 class AccountRecovery(
+    private val registry: DataStore<AccountRecords>,
+    private val tdLib: TdLib,
+    private val graphs: AccountGraph.Factory,
     private val directories: AccountDirectories,
-    private val instances: TdlibInstances,
-    private val accountManager: AccountManager,
 ) {
-    suspend fun recover(records: AccountRecords) {
+    internal suspend fun recover(records: AccountRecords): List<AccountGraph> {
         val named = records.records.mapTo(HashSet()) { it.id } + listOfNotNull(records.currentAuth?.id)
-        val signedIn = coroutineScope {
-            (directories.existing() - named).map { id -> async { id.takeIf { isSignedIn(id) } } }.awaitAll()
+        val adopted = coroutineScope {
+            (directories.existing() - named).map { id -> async { adopt(id) } }.awaitAll()
         }.filterNotNull()
-        if (signedIn.isNotEmpty()) accountManager.transaction { signedIn.forEach(::adoptAccount) }
+        if (adopted.isNotEmpty()) {
+            registry.updateData { adopted.fold(it) { current, graph -> current.adopted(graph.id) } }
+        }
+        return adopted
     }
 
-    private suspend fun isSignedIn(id: AccountRecordId): Boolean {
-        val graph = instances.open(id)
+    private suspend fun adopt(id: AccountRecordId): AccountGraph? {
+        val graph = graphs.create(id, TdClient.create(tdLib))
         val state = withTimeoutOrNull(SETTLING) {
-            graph.client.authorizationState.first { it.isSignedIn || it.isLoginStep || it is AuthorizationStateClosed }
+            graph.authorizationState.first { it.isSignedIn || it.isLoginStep || it is AuthorizationStateClosed }
         }
         when {
-            state.isSignedIn -> return true
+            state.isSignedIn -> return graph
 
-            state.isLoginStep || graph.store.state.value.options.loggedOut -> instances.destroy(id)
+            state.isLoginStep || graph.store.state.value.options.loggedOut -> {
+                graph.destroy()
+                directories.delete(id)
+            }
 
             else -> {
                 Logger.e { "Account ${id.value} isn't in the registry and TDLib couldn't open it, its files stay" }
-                instances.releaseClosed(id)
+                graph.close()
             }
         }
-        return false
+        return null
     }
 
     private companion object {

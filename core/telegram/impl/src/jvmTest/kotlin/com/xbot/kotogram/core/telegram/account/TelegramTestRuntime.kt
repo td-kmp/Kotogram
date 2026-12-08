@@ -1,10 +1,13 @@
 package com.xbot.kotogram.core.telegram.account
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.PagedContext
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.di.platformAccountRecordsStorage
+import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
 import dev.zacsweers.metro.createGraphFactory
 import io.xbot.tdlib.TdLib
@@ -43,12 +46,12 @@ internal class TelegramTestRuntime(
     val foreground: MutableStateFlow<Boolean>,
     val networkTypes: MutableSharedFlow<NetworkType>,
 ) {
-    val context = graph.accounts
+    val accounts = graph.accounts
     val registration = graph.deviceTokenRegistration
-    val accountManager = graph.accountManager
+    val registry = graph.registry
 
-    suspend fun awaitAuth(): UnauthorizedAccount {
-        val auth = checkNotNull(context.active.first { it.currentAuth != null }.currentAuth)
+    suspend fun awaitAuth(): AccountGraph {
+        val auth = checkNotNull(accounts.active.first { it.signIn != null }.signIn)
         auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
         return auth
     }
@@ -57,10 +60,10 @@ internal class TelegramTestRuntime(
         userId: Long,
         isPremium: Boolean = false,
     ): Account {
-        if (context.active.value.currentAuth == null) context.beginNewAuth()
+        if (accounts.active.value.signIn == null) accounts.beginNewAuth()
         val auth = awaitAuth()
         tdLib.authorize(clientOf(auth.id), userId, isPremium)
-        return context.active.first { active -> active.accounts.any { it.userId == userId } }
+        return accounts.active.first { active -> active.accounts.any { it.userId == userId } }
             .accounts.first { it.userId == userId }
     }
 
@@ -93,7 +96,7 @@ internal fun runTelegram(
     networkType: NetworkType = NetworkTypeWiFi,
     webProxyCarrierHost: WebProxyCarrierHost? = null,
     notificationToken: Flow<DeviceToken?> = flowOf(null),
-    before: AccountManagerModifier.() -> Unit = {},
+    before: AccountRecords.() -> AccountRecords = { this },
     test: suspend TelegramTestRuntime.() -> Unit,
 ) = runTest {
     withContext(Dispatchers.Default) {
@@ -101,10 +104,9 @@ internal fun runTelegram(
             val foreground = MutableStateFlow(true)
             val networkTypes = MutableSharedFlow<NetworkType>(replay = 1).apply { tryEmit(networkType) }
             val storageScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val accountManager = AccountManager(
-                DataStoreFactory.create(storage = platformAccountRecordsStorage(root), scope = storageScope),
-            )
-            accountManager.transaction(before)
+            val registry: DataStore<AccountRecords> =
+                DataStoreFactory.create(storage = platformAccountRecordsStorage(root), scope = storageScope)
+            registry.updateData(before)
             // Workaround: DataStore holds its file until its scope ends, so a restart in one process needs its own scope.
             val preferences = PreferenceDataStoreFactory.createWithPath(scope = storageScope) {
                 "$root/app.preferences_pb".toPath()
@@ -115,7 +117,7 @@ internal fun runTelegram(
                 arguments = testArguments,
                 bindings = ApplicationBindings(foreground, webProxyCarrierHost, notificationToken),
                 networkTypes = networkTypes,
-                accountManager = accountManager,
+                registry = registry,
                 preferences = preferences,
                 cipher = FakeStorageCipher(),
                 options = TestOptions(options),
@@ -125,7 +127,7 @@ internal fun runTelegram(
                 runtime.test()
             } finally {
                 withContext(NonCancellable) {
-                    runtime.context.closeAll()
+                    runtime.accounts.closeAll()
                     graph.appScope.cancel()
                     storageScope.coroutineContext.job.cancelAndJoin()
                     graph.close()

@@ -1,5 +1,7 @@
 package com.xbot.kotogram.core.telegram.account
 
+import com.xbot.kotogram.core.telegram.extensions.unusedId
+import com.xbot.kotogram.core.telegram.extensions.withSignIn
 import io.xbot.tdlib.api.Close
 import io.xbot.tdlib.api.Destroy
 import io.xbot.tdlib.api.Error
@@ -16,11 +18,13 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-class SharedAccountContextTest {
+class AccountsTest {
     private val root = Files.createTempDirectory("kotogram-accounts").toString()
     private val tdLib = FakeTdLib()
 
@@ -28,19 +32,67 @@ class SharedAccountContextTest {
     fun theFirstStartBeginsASignIn() = runtime {
         awaitAuth()
 
-        assertNull(context.active.value.primary)
+        assertNull(accounts.active.value.primary)
     }
 
     @Test
     fun aFinishedSignInBecomesThePrimaryAccount() = runtime {
         val account = signIn(userId = 42)
 
-        val active = context.active.value
+        val active = accounts.active.value
         assertEquals(account.id, active.primary?.id)
-        assertNull(active.currentAuth)
-        val records = accountManager.records.first()
+        assertNull(active.signIn)
+        val records = registry.data.first()
         assertEquals(AccountRecord(account.id, [AccountRecordAttribute.SortOrder(1)]), records.records.single())
         assertEquals(account.id, records.currentId)
+    }
+
+    @Test
+    fun aFinishedSignInKeepsItsGraph() = runtime {
+        val auth = awaitAuth()
+
+        tdLib.authorize(clientOf(auth.id), userId = 42)
+
+        assertSame(auth, accounts.active.first { it.primary != null }.primary?.graph)
+    }
+
+    @Test
+    fun switchingMakesAnotherAccountPrimary() = runtime {
+        val first = signIn(userId = 1)
+        signIn(userId = 2)
+
+        assertTrue(accounts.switchToAccount(first.id).isRight())
+
+        accounts.active.first { it.primary?.id == first.id }
+        assertEquals(first.id, registry.data.first().currentId)
+    }
+
+    @Test
+    fun anAccountClosedWithoutALogOutKeepsItsRecordAndFiles() = runtime {
+        val first = signIn(userId = 1)
+        val second = signIn(userId = 2)
+
+        val kept = databaseFileOf(second.id)
+
+        second.graph.client.close()
+
+        assertEquals([first.id], accounts.active.first { it.accounts.size == 1 }.accounts.map { it.id })
+        assertEquals([first.id, second.id], registry.data.first().records.map { it.id })
+        assertTrue(kept.exists())
+    }
+
+    @Test
+    fun aRestartedSignInDestroysTheOldOne() = runtime {
+        val old = awaitAuth()
+        val oldClient = clientOf(old.id)
+        databaseFileOf(old.id)
+
+        accounts.restartAuth()
+
+        val restarted = accounts.active.first { it.signIn != null && it.signIn != old }.signIn
+        assertNotEquals(old.id, restarted?.id)
+        awaitCondition { tdLib.requestsOf(oldClient).any { it is Destroy } }
+        awaitCondition { !File(directoryOf(old.id)).exists() }
     }
 
     @Test
@@ -48,23 +100,24 @@ class SharedAccountContextTest {
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
         val secondClient = clientOf(second.id)
+        databaseFileOf(second.id)
 
-        context.logoutFromAccount(second.id)
+        accounts.logoutFromAccount(second.id)
 
-        assertEquals([first.id], context.active.first { it.primary?.id == first.id }.accounts.map { it.id })
-        val records = accountManager.records.first { records -> records.records.none { it.id == second.id } }
+        assertEquals([first.id], accounts.active.first { it.primary?.id == first.id }.accounts.map { it.id })
+        val records = registry.data.first { records -> records.records.none { it.id == second.id } }
         assertTrue(tdLib.requestsOf(secondClient).any { it is LogOut })
         assertTrue("token-$secondClient" in records.storedLoginTokens)
-        assertFalse(File(directoryOf(second.id)).exists())
+        awaitCondition { !File(directoryOf(second.id)).exists() }
     }
 
     @Test
     fun loggingOutTheLastAccountBeginsASignIn() = runtime {
         val account = signIn(userId = 1)
 
-        context.logoutFromAccount(account.id)
+        accounts.logoutFromAccount(account.id)
 
-        context.active.first { it.primary == null && it.currentAuth != null }
+        accounts.active.first { it.primary == null && it.signIn != null }
     }
 
     @Test
@@ -74,44 +127,45 @@ class SharedAccountContextTest {
 
         tdLib.endRemotely(clientOf(second.id))
 
-        assertEquals([first.id], context.active.first { it.accounts.size == 1 }.accounts.map { it.id })
-        accountManager.records.first { records -> records.records.none { it.id == second.id } }
+        assertEquals([first.id], accounts.active.first { it.accounts.size == 1 }.accounts.map { it.id })
+        registry.data.first { records -> records.records.none { it.id == second.id } }
     }
 
     @Test
     fun aUserAlreadySignedInIsSwitchedToAndTheNewSessionLogsOut() = runtime {
         val existing = signIn(userId = 42)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = awaitAuth()
         val duplicateClient = clientOf(auth.id)
 
         tdLib.authorize(duplicateClient, userId = 42)
 
-        assertEquals(existing.id, context.active.first { it.currentAuth == null }.primary?.id)
-        accountManager.records.first { records -> records.records.map { it.id } == [existing.id] }
+        assertEquals(existing.id, accounts.active.first { it.signIn == null }.primary?.id)
+        registry.data.first { records -> records.records.map { it.id } == [existing.id] }
         assertTrue(tdLib.requestsOf(duplicateClient).any { it is LogOut })
     }
 
     @Test
     fun threeAccountsAreTheLimitAndPremiumRaisesItToFour() = runtime {
         repeat(3) { signIn(userId = it + 1L) }
-        assertTrue(context.beginNewAuth().isLeft())
+        assertTrue(accounts.beginNewAuth().isLeft())
 
-        tdLib.authorize(clientOf(context.active.value.accounts.first().id), userId = 1, isPremium = true)
-        context.maximumAvailableAccounts.first { it == 4 }
-        assertTrue(context.beginNewAuth().isRight())
+        tdLib.authorize(clientOf(accounts.active.value.accounts.first().id), userId = 1, isPremium = true)
+        accounts.maximumAvailableAccounts.first { it == 4 }
+        assertTrue(accounts.beginNewAuth().isRight())
     }
 
     @Test
     fun aCancelledSignInIsDestroyed() = runtime {
         signIn(userId = 1)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = awaitAuth()
         val authClient = clientOf(auth.id)
+        databaseFileOf(auth.id)
 
-        context.cancelNewAuth()
+        accounts.cancelNewAuth()
 
-        context.active.first { it.currentAuth == null }
+        accounts.active.first { it.signIn == null }
         awaitCondition { tdLib.requestsOf(authClient).any { it is Destroy } }
         awaitCondition { !File(directoryOf(auth.id)).exists() }
     }
@@ -136,11 +190,11 @@ class SharedAccountContextTest {
         val interrupted = File("${directoryOf(AccountRecordId(9))}/db").apply { mkdirs() }
 
         runtime {
-            val active = context.active.first { it.accounts.size == 2 }
+            val active = accounts.active.first { it.accounts.size == 2 }
 
             assertEquals(setOf(30L, 50L), active.accounts.map { it.userId }.toSet())
-            assertEquals(setOf(3L, 5L), accountManager.records.first().records.map { it.id.value }.toSet())
-            assertNull(active.currentAuth)
+            assertEquals(setOf(3L, 5L), registry.data.first().records.map { it.id.value }.toSet())
+            assertNull(active.signIn)
             assertFalse(interrupted.parentFile.exists())
         }
     }
@@ -176,23 +230,18 @@ class SharedAccountContextTest {
             awaitAuth()
 
             assertTrue(kept.exists())
-            assertTrue(accountManager.records.first().records.isEmpty())
+            assertTrue(registry.data.first().records.isEmpty())
         }
     }
 
     @Test
     fun aLogOutCutShortResumesAtStart() {
         val id = AccountRecordId(7)
+        val record = AccountRecord(id, [AccountRecordAttribute.SortOrder(1), AccountRecordAttribute.LoggedOut])
         tdLib.unfinishedLogOuts += "${directoryOf(id)}/db"
 
-        runtime(
-            before = {
-                updateRecord(id) {
-                    AccountRecord(id, [AccountRecordAttribute.SortOrder(1), AccountRecordAttribute.LoggedOut])
-                }
-            },
-        ) {
-            accountManager.records.first { it.records.isEmpty() }
+        runtime(before = { copy(records = [record]) }) {
+            registry.data.first { it.records.isEmpty() }
             awaitAuth()
         }
     }
@@ -201,7 +250,7 @@ class SharedAccountContextTest {
     fun aSignInInProgressResumesAfterARestart() {
         var resumed: AccountRecordId? = null
 
-        runtime(before = { resumed = createAuth().id }) {
+        runtime(before = { withSignIn(unusedId()).also { resumed = it.currentAuth?.id } }) {
             assertEquals(resumed, awaitAuth().id)
         }
     }
@@ -211,15 +260,15 @@ class SharedAccountContextTest {
         var account: AccountRecordId? = null
         runtime {
             account = signIn(userId = 42).id
-            context.closeAll()
+            accounts.closeAll()
             val loggedOut = withTimeoutOrNull(1.seconds) {
-                accountManager.records.first { records -> records.records.any(AccountRecord::isLoggedOut) }
+                registry.data.first { records -> records.records.any(AccountRecord::isLoggedOut) }
             }
             assertNull(loggedOut)
         }
 
         runtime {
-            assertEquals(account, context.active.first { it.primary != null }.primary?.id)
+            assertEquals(account, accounts.active.first { it.primary != null }.primary?.id)
             assertTrue(tdLib.requestsOf(clientOf(checkNotNull(account))).none { it is LogOut })
         }
     }
@@ -249,11 +298,11 @@ class SharedAccountContextTest {
         runtime {
             awaitCondition { tdLib.clientOf(firstDatabase) != null && tdLib.clientOf(currentDatabase) != null }
             tdLib.release(firstDatabase)
-            assertNull(withTimeoutOrNull(1.seconds) { context.active.first { it.primary != null } })
+            assertNull(withTimeoutOrNull(1.seconds) { accounts.active.first { it.primary != null } })
 
             tdLib.release(currentDatabase)
 
-            val active = context.active.first { it.primary != null }
+            val active = accounts.active.first { it.primary != null }
             assertEquals(current, active.primary?.id)
             assertEquals([first, current], active.accounts.map { it.id })
         }
@@ -270,12 +319,12 @@ class SharedAccountContextTest {
         tdLib.sessions[database] = FakeTdLib.Session(userId = 7, isPremium = false)
         tdLib.openFailures[database] = ConcurrentLinkedQueue([Error(code = 400, message = "Can't lock file")])
 
-        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
+        runtime(before = { copy(records = [AccountRecord(id, [AccountRecordAttribute.SortOrder(1)])]) }) {
             awaitCondition { tdLib.clientOf(database)?.let(tdLib::requestsOf).orEmpty().any { it is Close } }
 
             assertTrue(kept.exists())
-            assertEquals([id], accountManager.records.first().records.map { it.id })
-            assertNull(context.active.value.primary)
+            assertEquals([id], registry.data.first().records.map { it.id })
+            assertNull(accounts.active.value.primary)
         }
     }
 
@@ -290,8 +339,8 @@ class SharedAccountContextTest {
         tdLib.openFailures[database] =
             ConcurrentLinkedQueue([Error(code = 401, message = "Wrong database encryption key")])
 
-        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
-            accountManager.records.first { it.records.isEmpty() }
+        runtime(before = { copy(records = [AccountRecord(id, [AccountRecordAttribute.SortOrder(1)])]) }) {
+            registry.data.first { it.records.isEmpty() }
 
             awaitAuth()
             assertFalse(lost.exists())
@@ -307,12 +356,12 @@ class SharedAccountContextTest {
         }
         File(root, "device.key").mkdirs()
 
-        runtime(before = { updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(1)]) } }) {
+        runtime(before = { copy(records = [AccountRecord(id, [AccountRecordAttribute.SortOrder(1)])]) }) {
             awaitCondition { tdLib.allRequests().any { it is Close } }
 
             assertTrue(tdLib.allRequests().none { it is SetTdlibParameters })
             assertTrue(kept.exists())
-            assertEquals([id], accountManager.records.first().records.map { it.id })
+            assertEquals([id], registry.data.first().records.map { it.id })
         }
     }
 
@@ -330,9 +379,14 @@ class SharedAccountContextTest {
 
     private fun runtime(
         options: Map<String, OptionValue> = emptyMap(),
-        before: AccountManagerModifier.() -> Unit = {},
+        before: AccountRecords.() -> AccountRecords = { this },
         test: suspend TelegramTestRuntime.() -> Unit,
     ) = runTelegram(tdLib, root, options, before = before, test = test)
 
     private fun directoryOf(id: AccountRecordId) = "$root/account-${id.value}"
+
+    private fun databaseFileOf(id: AccountRecordId) = File("${directoryOf(id)}/db", "td.binlog").apply {
+        parentFile.mkdirs()
+        writeText("data")
+    }
 }

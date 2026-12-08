@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
 import com.xbot.kotogram.core.telegram.di.AccountGraph
+import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.localization.LanguageState
 import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.auth.impl.navigation.authEntries
@@ -39,14 +40,14 @@ class AppGraphTest {
                 val graph = createGraphFactory<TestJvmAppGraph.Factory>()
                     .create(root, testArguments, ApplicationBindings(flowOf(true)))
                 try {
-                    val auth = checkNotNull(graph.accounts.active.first { it.currentAuth != null }.currentAuth)
+                    val auth = checkNotNull(graph.accounts.active.first { it.signIn != null }.signIn)
                     auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
                     assertEquals(LanguageState.Bundled, graph.localization.state.first { it != LanguageState.Loading })
                     assertEquals(
                         OptionValueString("$root/langpack"),
                         graph.appClient.send(GetOption(name = "language_pack_database_path")).getOrNull(),
                     )
-                    assertViewModelsResolve(auth.graph)
+                    assertViewModelsResolve(auth)
 
                     val screens = entryProvider<NavKey> {
                         authEntries()

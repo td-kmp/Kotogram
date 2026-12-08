@@ -13,7 +13,7 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 1. **`core:telegram` is the only way to TDLib** ([design/telegram-core.md](design/telegram-core.md)). Its `api` has the repository interfaces, its `impl` the repositories, the store and the accounts. A feature is screens only: `api` (navigation keys and `navigateTo…` extensions) and `impl` (screens, ViewModels, navigation entries). `impl` sees other features only through their `api`.
 2. **One assembly point**, `:shared`: the platform `AppGraph`s, the root `NavDisplay` and the iOS framework. The platform shells `:android-app`, `:jvm-app` and `:web-app` only create the graph and host the UI.
 3. **DI is Metro.** Annotations and a compiler plugin check the graph at compile time (§2).
-4. **Each Telegram account is an `AccountGraph`**, a Metro graph extension with its own `TdClient` on one shared `TdLib`. Sign-in is an account graph too. All accounts run at once, and the UI shows one. See [design/multiaccount.md](design/multiaccount.md).
+4. **Each Telegram account is an `AccountGraph`**, a Metro graph extension with its own `TdClient` on one shared `TdLib`. Sign-in is an account graph too. All accounts run at once, and the UI shows one. `Accounts` owns their lifetimes: it reconciles the registry with the open graphs, follows each one's authorization state and closes them in a fixed order. See [design/architecture-rework.md](design/architecture-rework.md) §3.
 5. **Navigation is Navigation 3, as in Now in Android**: each feature's `impl` has `fun EntryProviderScope<NavKey>.xEntries()` and a `SerializersModule` of its keys, and `shared` lists them. One `Navigator` (`LocalNavigator`) per account keeps a saved back stack.
 6. **Naming follows AnilibriaRefresh**:
    - `XRoute` is a navigation key;
@@ -35,7 +35,7 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 ios-app/                     Xcode project, thin Swift host (not a Gradle module)
 
 :core:telegram:api           what features see: repositories' interfaces, AccountScope, LoadedList, PagedContext, Loadable, TelegramError
-:core:telegram:impl          the only module with TdClient: account records, TDLib instances, the account graph and store, managed operations, platform storage, web worker; no UI
+:core:telegram:impl          the only module with TdClient: the account registry and Accounts, the account graph and store, managed operations, platform storage, web worker; no UI
 :core:navigation:api         NavKey, Navigator, LocalNavigator, navigation helpers
 :core:navigation:impl        rememberNavigator, NavigationState, deep links
 :core:designsystem:theme     KotogramTheme and every token, media queries, styles, transitions, previews, desktop window
@@ -78,13 +78,13 @@ ios-app/                     Xcode project, thin Swift host (not a Gradle module
 The design and what the move taught are in [design/architecture-rework.md](design/architecture-rework.md) §2 and §13 (M1–M7).
 
 - **An `AppGraph` per platform** in `shared` (`createAppGraph`; Android's takes `Context`).
-- **An `AccountGraph` extension per TDLib client** in `core:telegram:impl`, created through `AccountGraph.Factory` and closed with the client.
+- **An `AccountGraph` extension per TDLib client** in `core:telegram:impl`, created through `AccountGraph.Factory` and closed by `Accounts` after its client. It starts itself: `@OnGraphInit` runs `AccountStartup`.
 - **Classes are `@Inject`**, with `@SingleIn(AppScope::class)` or `@SingleIn(AccountScope::class)`, and contribute themselves: `@ContributesBinding`, `@ContributesIntoSet`, `@ContributesIntoMap`.
 - **What isn't a constructor is `@Provides`** in a `@BindingContainer`, one per area. Platform functions take `PlatformContext`.
 - **Visibility.** `metro.generateContributionProviders=true`, so an implementation behind an interface stays `internal`. A type others inject by its concrete type is public, with `internal` members. A contributed class that is also injected by its own type needs `@ExposeImplBinding`.
 - **ViewModels** are `@ContributesIntoMap(AccountScope::class)` with `@ViewModelKey`, or assisted for a `SavedStateHandle` or arguments. Entries call `metroViewModel()` and `assistedMetroViewModel()`. The shell provides `LocalMetroViewModelFactory` per account.
 - **Startup** that must run with the graph is `@OnGraphInit` on a contributed interface.
-- **Followers of TDLib** are `ManagedOperation`s in the account graph, started when its client is created.
+- **Followers of TDLib** are `ManagedOperation`s in the account graph. `AccountStartup` subscribes the store first, then them, and only then sends the options and `setTdlibParameters`.
 - Metro checks the graph at compile time. `AppGraphTest` checks what it can't on real TDLib, and impl's tests use `TestAppGraph`.
 
 ---

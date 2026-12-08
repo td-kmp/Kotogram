@@ -4,7 +4,7 @@ import arrow.core.Either
 import arrow.core.right
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.Account
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.extensions.executeRequest
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -27,12 +27,12 @@ import kotlin.time.Duration.Companion.seconds
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class DefaultPushNotificationRepository(
-    private val context: SharedAccountContext,
+    private val accounts: Accounts,
     private val registration: DeviceTokenRegistration,
 ) : PushNotificationRepository {
     override suspend fun processPushNotification(payload: String): Either<TelegramError, Unit> {
         val accounts = withTimeoutOrNull(ACCOUNTS_TIMEOUT) {
-            context.active.first { it.accounts.isNotEmpty() }
+            accounts.active.first { it.accounts.isNotEmpty() }
         }?.accounts ?: return Unit.right()
         val receiverId = accounts.first().graph.client.executeRequest(GetPushReceiverId(payload)).getOrNull()?.id
         val receivers = registration.pushReceiverIds.value

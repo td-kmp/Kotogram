@@ -1,14 +1,10 @@
 package com.xbot.kotogram.core.telegram.store
 
 import co.touchlab.kermit.Logger
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import dev.zacsweers.metro.ContributesIntoSet
-import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
@@ -20,18 +16,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's AccountStateManager: TDLib's updates in order, and this account's own changes.
-@ExposeImplBinding
 @Inject
 @SingleIn(AccountScope::class)
-@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class AccountStore(
     private val client: TdClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-) : ManagedOperation {
+) {
     internal val state: StateFlow<AccountState>
         field = MutableStateFlow(AccountState())
 
-    override fun start() {
+    internal fun start() {
         // Workaround: tdlib-kmp#18. Applied inside the receive loop's tryEmit, before any later answer completes.
         scope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { client.updates.collect(::apply) }
     }

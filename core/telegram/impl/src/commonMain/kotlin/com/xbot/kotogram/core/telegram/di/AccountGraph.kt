@@ -5,9 +5,7 @@ package com.xbot.kotogram.core.telegram.di
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
-import com.xbot.kotogram.core.telegram.account.FutureLoginTokens
-import com.xbot.kotogram.core.telegram.account.InstanceOptions
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
+import com.xbot.kotogram.core.telegram.account.AccountStartup
 import com.xbot.kotogram.core.telegram.account.SelfUserOptions
 import com.xbot.kotogram.core.telegram.notifications.NotificationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
@@ -19,6 +17,7 @@ import dev.zacsweers.metro.ExperimentalMetroApi
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.GraphExtension
 import dev.zacsweers.metro.OnGraphClose
+import dev.zacsweers.metro.OnGraphInit
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
@@ -37,10 +36,7 @@ interface AccountGraph :
     val id: AccountRecordId
     val client: TdClient
     val store: AccountStore
-    val managedOperations: Set<ManagedOperation>
-    val instanceOptions: InstanceOptions
     val selfUserOptions: SelfUserOptions
-    val futureLoginTokens: FutureLoginTokens
     val notifications: NotificationRepository
     val peers: PeerRepository
 
@@ -64,6 +60,9 @@ interface AccountGraph :
                 CoroutineName("account-${id.value}") + failures,
         )
     }
+
+    @OnGraphInit
+    fun start(startup: AccountStartup) = startup.start()
 
     @OnGraphClose
     fun cancelCoroutines(@ForScope(AccountScope::class) coroutineScope: CoroutineScope) = coroutineScope.cancel()

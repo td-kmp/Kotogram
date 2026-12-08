@@ -9,4 +9,5 @@ internal data class AccountOptions(
     val isPremium: Boolean = false,
     val suggestedLanguagePackId: String = "",
     val loggedOut: Boolean = false,
+    val authenticationToken: String = "",
 )

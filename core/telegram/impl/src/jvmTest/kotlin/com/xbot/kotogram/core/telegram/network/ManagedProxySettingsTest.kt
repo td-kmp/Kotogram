@@ -54,7 +54,7 @@ class ManagedProxySettingsTest {
         }
         awaitCondition { enabledProxies(account) == [first] }
 
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val requests = tdLib.requestsOf(clientOf(awaitAuth().id))
 
         val proxy = requests.indexOfFirst { it is AddProxy && it.proxy == first && it.enable }

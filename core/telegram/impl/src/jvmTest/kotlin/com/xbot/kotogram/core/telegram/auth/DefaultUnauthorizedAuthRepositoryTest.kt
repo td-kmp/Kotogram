@@ -17,7 +17,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
     @Test
     fun aQrCodeNamesTheAccountsAlreadySignedIn() = runTelegram(tdLib, root) {
         signIn(userId = 1)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = awaitAuth()
 
         auth.test.unauthorizedAuthRepository.requestQrCodeAuthentication()
@@ -32,7 +32,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
 
     @Test
     fun aForgottenPasswordResetsTheAccountWithoutOne() = runTelegram(tdLib, root) {
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = awaitAuth()
 
         auth.test.unauthorizedAuthRepository.deleteAccount(reason = "Forgot password")
@@ -42,7 +42,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
 
     @Test
     fun aRecoveryCanSetANewPassword() = runTelegram(tdLib, root) {
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = awaitAuth()
 
         auth.test.unauthorizedAuthRepository

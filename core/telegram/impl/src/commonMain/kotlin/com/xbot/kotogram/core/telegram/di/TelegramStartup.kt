@@ -2,7 +2,7 @@
 
 package com.xbot.kotogram.core.telegram.di
 
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.network.DefaultProxyRepository
 import com.xbot.kotogram.core.telegram.notifications.DeviceTokenRegistration
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
@@ -16,7 +16,7 @@ interface TelegramStartup {
     // Workaround: Metro creates bindings on demand, so these two are asked for here to start with the app.
     @OnGraphInit
     fun startAccounts(
-        accounts: SharedAccountContext,
+        accounts: Accounts,
         registration: DeviceTokenRegistration,
         proxies: DefaultProxyRepository,
         notificationSettings: InAppNotificationSettingsRepository,

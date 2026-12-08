@@ -31,9 +31,9 @@ import kotlinx.coroutines.flow.Flow
 
 @DependencyGraph(AppScope::class, excludes = [EnvironmentBindings::class, StorageBindings::class, TdLibBindings::class])
 internal interface TestAppGraph : CloseableGraph {
-    val accounts: SharedAccountContext
+    val accounts: Accounts
     val deviceTokenRegistration: DeviceTokenRegistration
-    val accountManager: AccountManager
+    val registry: DataStore<AccountRecords>
     val sharedWakeupManager: SharedWakeupManager
     val defaultSharedWakeupManager: DefaultSharedWakeupManager
     val proxyRepository: ProxyRepository
@@ -60,7 +60,7 @@ internal interface TestAppGraph : CloseableGraph {
             @Provides arguments: InitializationArguments,
             @Provides bindings: ApplicationBindings,
             @Provides networkTypes: Flow<NetworkType>,
-            @Provides accountManager: AccountManager,
+            @Provides registry: DataStore<AccountRecords>,
             @Provides preferences: DataStore<Preferences>,
             @Provides cipher: StorageCipher,
             @Provides options: TestOptions,
