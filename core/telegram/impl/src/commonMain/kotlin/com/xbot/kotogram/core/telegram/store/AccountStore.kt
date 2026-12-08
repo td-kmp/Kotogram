@@ -80,6 +80,7 @@ class AccountStore(
             AccountState::reduceOptions,
             AccountState::reducePendingMessages,
             AccountState::reduceConnectionState,
+            AccountState::reduceFiles,
         ]
     }
 }

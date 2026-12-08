@@ -33,21 +33,22 @@ internal fun Update.changedMessageKey(): MessageKey? = when (this) {
     else -> null
 }
 
-internal val MESSAGE_CHANGES = [
-    UpdateMessageSendSucceeded::class,
-    UpdateMessageSendFailed::class,
-    UpdateMessageContent::class,
-    UpdateMessageEphemeralContent::class,
-    UpdateMessageEdited::class,
-    UpdateMessageInteractionInfo::class,
-    UpdateMessageIsPinned::class,
-    UpdateMessageContentOpened::class,
-    UpdateMessageMentionRead::class,
-    UpdateMessageUnreadReactions::class,
-    UpdateMessageContainsUnreadPollVotes::class,
-    UpdateMessageFactCheck::class,
-    UpdateMessageSuggestedPostInfo::class,
-]
-
 internal val Update.isMessageChange: Boolean
-    get() = this::class in MESSAGE_CHANGES
+    get() = when (this) {
+        is UpdateMessageSendSucceeded,
+        is UpdateMessageSendFailed,
+        is UpdateMessageContent,
+        is UpdateMessageEphemeralContent,
+        is UpdateMessageEdited,
+        is UpdateMessageInteractionInfo,
+        is UpdateMessageIsPinned,
+        is UpdateMessageContentOpened,
+        is UpdateMessageMentionRead,
+        is UpdateMessageUnreadReactions,
+        is UpdateMessageContainsUnreadPollVotes,
+        is UpdateMessageFactCheck,
+        is UpdateMessageSuggestedPostInfo,
+        -> true
+
+        else -> false
+    }

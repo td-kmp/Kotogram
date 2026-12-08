@@ -13,6 +13,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class CachedTest {
     private val root = Files.createTempDirectory("kotogram-cached").toString()
@@ -28,7 +29,7 @@ class CachedTest {
     }
 
     @Test
-    fun aValueAskedAgainShowsWhatWasThereUntilTheAnswer() = runTelegram(tdLib, root) {
+    fun aValueAskedAgainKeepsWhatWasThereUntilTheAnswer() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val privacy = account.test.privacyRepository
         tdLib.results[GetReadDatePrivacySettings] = ReadDatePrivacySettings(showReadDate = true)
@@ -37,12 +38,13 @@ class CachedTest {
 
         val seen = privacy.readDatePrivacySettings()
             .transformWhile {
-                emit(it.value?.showReadDate)
+                emit(it)
                 it.value?.showReadDate != false
             }
             .toList()
 
-        assertEquals([true, false], seen)
+        assertTrue(seen.none { it is Loadable.Loading })
+        assertEquals(false, seen.last().value?.showReadDate)
     }
 
     private companion object {

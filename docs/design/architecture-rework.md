@@ -642,7 +642,19 @@ A bridge in both directions would have cost more than the move itself: app singl
 - **`cached` and `Loadable`: done.** `askedView` and `refreshedView` are one `cached(read, asksAgain) { ask }`. 38 repository functions now return `Flow<Loadable<T>>`: `Loading`, `Loaded`, or `Failed(error, value?)` with what was there before.
   - The UI reads `.value`. Notifications wait for the first answer: `first { it !is Loadable.Loading }`.
   - `FakeTdLib` answers `getChat` and `getUser` for unknown peers with TDLib's errors, not `Ok`.
-- **Left for step 3:** the slice classification with G3 fills, the `files` slice, and the cost of the `when` dispatch on the JVM and wasm.
+- **G3 fills: done.** Three answers wrote values updates also carry: privacy rules, TonConnect sessions and a gift auction's state. They are now `filling…` transforms, and those values are no longer asked again on every view. The other answers write requested values only.
+- **`files` slice: done.** The download manager's paused files and counts are written by `FilesReducer`; `FileDownloads` views them and fills them from `searchFileDownloads` at start.
+- **The cost of the fold, measured** (JVM 25, this Mac, the research's method; the probe isn't kept):
+
+  | An update | 10,000 users, 3,000 chats | 50,000 users, 10,000 chats |
+  |---|---|---|
+  | the mix, through the 31 reducers' `when`s | 1.4–2.2 µs, 1.6 KB | 1.7–2.0 µs, 1.7 KB |
+  | a user's status alone | 0.9–1.1 µs, 0.95 KB | 1.1–1.2 µs, 1.1 KB |
+  | the route table before step 3, from §3 of the research | 0.71 µs, 1.6 KB | 0.67 µs, 1.6 KB |
+
+  - The fold is 2–3 times the old route table: every update visits all 31 reducers, about 160 `is` checks. Decoding the update from JSON costs about 1.2 µs, so the reducer is now about as much again.
+  - The draft's single `when` that hands each update only to its areas would win this back. It needs every case in two places, so it waits for a measurement on wasm or a phone that shows a problem. Not measured on wasm: the module has no wasm tests.
+  - `isMessageChange` is now a `when` of `is` checks instead of a `KClass` lookup. It made no measurable difference, but needs no reflection.
 
 ## Sources
 
