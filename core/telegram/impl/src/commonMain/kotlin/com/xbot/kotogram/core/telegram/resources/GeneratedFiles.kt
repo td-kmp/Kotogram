@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -15,7 +14,6 @@ import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FinishFileGeneration
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateFileGenerationStart
 import io.xbot.tdlib.api.UpdateFileGenerationStop
 import io.xbot.tdlib.client.TdClient
@@ -38,7 +36,6 @@ import kotlin.uuid.Uuid
 class GeneratedFiles(
     private val client: TdClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
 ) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, suspend (String) -> Unit>())
     private val running = MutableStateFlow(persistentMapOf<Long, Job>())
@@ -56,7 +53,7 @@ class GeneratedFiles(
 
     override fun start() {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<Update>().collect { update ->
+            client.updates.collect { update ->
                 when (update) {
                     is UpdateFileGenerationStart -> if (update.conversion.startsWith(CONVERSION_PREFIX)) {
                         val job = launch(start = CoroutineStart.LAZY) { generate(update) }

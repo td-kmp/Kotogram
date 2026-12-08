@@ -22,7 +22,9 @@ interface StoryRepository {
 
     val storyUploadProgress: StateFlow<Map<StoryFullId, Float>>
 
-    val storyPostResults: Flow<StoryPostResult>
+    val storyPostResults: Flow<List<StoryPostResult>>
+
+    fun acknowledgeStoryPostResult(result: StoryPostResult)
 
     fun story(
         storyPosterChatId: Long,

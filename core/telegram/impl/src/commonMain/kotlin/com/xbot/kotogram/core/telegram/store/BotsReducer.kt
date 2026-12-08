@@ -2,48 +2,17 @@ package com.xbot.kotogram.core.telegram.store
 
 import com.xbot.kotogram.core.telegram.extensions.hasFile
 import io.xbot.tdlib.api.BotMediaPreview
+import io.xbot.tdlib.api.BotMediaPreviewInfo
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAllowedBotUsernamePremiumSuffixes
 
-internal fun AccountState.reduceBots(action: Any): AccountState {
-    val reduced = bots.reduce(action)
+internal fun AccountState.reduceBots(update: Update): AccountState {
+    val reduced = bots.reduce(update)
     return if (reduced === bots) this else copy(bots = reduced)
 }
 
-private fun BotsState.reduce(action: Any): BotsState = when (action) {
-    is UpdateAllowedBotUsernamePremiumSuffixes -> action.let { copy(allowedUsernamePremiumSuffixes = it.suffixes) }
-
-    is BotsAction.OwnedLoaded -> action.let { copy(ownedBotIds = it.userIds) }
-
-    is BotsAction.MediaPreviewsLoaded -> action.let {
-        copy(mediaPreviews = mediaPreviews.putting(it.botUserId, it.previews))
-    }
-
-    is BotsAction.MediaPreviewInfoLoaded -> action.let {
-        copy(mediaPreviewInfos = mediaPreviewInfos.putting(it.key, it.info))
-    }
-
-    is BotsAction.PreviewAdded -> action.let { added -> editingPreviews(added.key) { [added.preview] + it } }
-
-    is BotsAction.PreviewEdited -> action.let { edited ->
-        editingPreviews(edited.key) { previews ->
-            previews.map { if (it.hasFile(edited.fileId)) edited.preview else it }
-        }
-    }
-
-    is BotsAction.PreviewsReordered -> action.let { reordered ->
-        editingPreviews(reordered.key) { previews ->
-            previews.sortedBy { preview ->
-                reordered.fileIds.indexOfFirst(preview::hasFile).takeIf { it >= 0 }
-                    ?: Int.MAX_VALUE
-            }
-        }
-    }
-
-    is BotsAction.PreviewsDeleted -> action.let { deleted ->
-        editingPreviews(deleted.key) { previews -> previews.filterNot { deleted.fileIds.any(it::hasFile) } }
-    }
-
+private fun BotsState.reduce(update: Update): BotsState = when (update) {
+    is UpdateAllowedBotUsernamePremiumSuffixes -> update.let { copy(allowedUsernamePremiumSuffixes = it.suffixes) }
     else -> this
 }
 
@@ -67,3 +36,43 @@ private fun BotsState.editingPreviews(
         },
     )
 }
+
+internal fun BotsState.withOwnedBots(userIds: List<Long>): BotsState = copy(ownedBotIds = userIds)
+
+internal fun BotsState.addingMediaPreview(
+    key: BotMediaPreviewsKey,
+    preview: BotMediaPreview,
+): BotsState = editingPreviews(key) { [preview] + it }
+
+internal fun BotsState.editingMediaPreview(
+    key: BotMediaPreviewsKey,
+    fileId: Int,
+    preview: BotMediaPreview,
+): BotsState = editingPreviews(key) { previews ->
+    previews.map { if (it.hasFile(fileId)) preview else it }
+}
+
+internal fun BotsState.reorderingMediaPreviews(
+    key: BotMediaPreviewsKey,
+    fileIds: List<Int>,
+): BotsState = editingPreviews(key) { previews ->
+    previews.sortedBy { preview ->
+        fileIds.indexOfFirst(preview::hasFile).takeIf { it >= 0 }
+            ?: Int.MAX_VALUE
+    }
+}
+
+internal fun BotsState.deletingMediaPreviews(
+    key: BotMediaPreviewsKey,
+    fileIds: List<Int>,
+): BotsState = editingPreviews(key) { previews -> previews.filterNot { fileIds.any(it::hasFile) } }
+
+internal fun BotsState.withMediaPreviews(
+    botUserId: Long,
+    previews: List<BotMediaPreview>,
+): BotsState = copy(mediaPreviews = mediaPreviews.putting(botUserId, previews))
+
+internal fun BotsState.withMediaPreviewInfo(
+    key: BotMediaPreviewsKey,
+    info: BotMediaPreviewInfo,
+): BotsState = copy(mediaPreviewInfos = mediaPreviewInfos.putting(key, info))

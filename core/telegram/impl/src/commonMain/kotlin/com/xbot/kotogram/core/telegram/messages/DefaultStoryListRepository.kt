@@ -9,15 +9,21 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.listContext
-import com.xbot.kotogram.core.telegram.extensions.pinningStories
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ActiveStoriesLoaded
 import com.xbot.kotogram.core.telegram.store.StoryAlbumKey
-import com.xbot.kotogram.core.telegram.store.StoryListsAction
+import com.xbot.kotogram.core.telegram.store.addingStoryAlbum
+import com.xbot.kotogram.core.telegram.store.changingStoryAlbum
+import com.xbot.kotogram.core.telegram.store.deletingStoryAlbum
+import com.xbot.kotogram.core.telegram.store.fillingActiveStories
+import com.xbot.kotogram.core.telegram.store.pinningStories
+import com.xbot.kotogram.core.telegram.store.renamingStoryAlbum
+import com.xbot.kotogram.core.telegram.store.reorderingStoryAlbums
+import com.xbot.kotogram.core.telegram.store.withActiveListLoaded
+import com.xbot.kotogram.core.telegram.store.withStoryAlbums
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -89,7 +95,9 @@ internal class DefaultStoryListRepository(
             client.request(LoadActiveStories(storyList = storyList)).map { true }
                 .recover { error -> if (error is TelegramError.NotFound) false else raise(error) }
                 .onRight { canLoadMore ->
-                    store.dispatch(StoryListsAction.ActiveListLoaded(storyList, canLoadMore))
+                    store.update { state ->
+                        state.copy(storyLists = state.storyLists.withActiveListLoaded(storyList, canLoadMore))
+                    }
                 }
         }
 
@@ -105,7 +113,7 @@ internal class DefaultStoryListRepository(
     }) {
         client.request(GetChatActiveStories(chatId = chatId)).onRight { stories ->
             if (stories.stories.isNotEmpty()) {
-                store.dispatch(ActiveStoriesLoaded(stories))
+                store.update { it.copy(activeStories = it.activeStories.fillingActiveStories(stories)) }
             }
         }
     }
@@ -147,7 +155,9 @@ internal class DefaultStoryListRepository(
     override fun chatStoryAlbums(chatId: Long): Flow<List<StoryAlbum>?> =
         store.refreshedView({ it.storyLists.albums[chatId] }) {
             client.request(GetChatStoryAlbums(chatId = chatId)).onRight { found ->
-                store.dispatch(StoryListsAction.AlbumsLoaded(chatId, found.albums))
+                store.update { state ->
+                    state.copy(storyLists = state.storyLists.withStoryAlbums(chatId, found.albums))
+                }
             }
         }
 
@@ -172,14 +182,18 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         CreateStoryAlbum(storyPosterChatId = storyPosterChatId, name = name, storyIds = storyIds),
-    ).onRight { store.dispatch(StoryListsAction.AlbumCreated(storyPosterChatId, it)) }
+    ).onRight {
+        store.update { state -> state.copy(storyLists = state.storyLists.addingStoryAlbum(storyPosterChatId, it)) }
+    }
 
     override suspend fun reorderStoryAlbums(
         chatId: Long,
         storyAlbumIds: List<Int>,
     ): Either<TelegramError, Unit> =
         client.request(ReorderStoryAlbums(chatId = chatId, storyAlbumIds = storyAlbumIds)).map {
-            store.dispatch(StoryListsAction.AlbumsReordered(chatId, storyAlbumIds))
+            store.update { state ->
+                state.copy(storyLists = state.storyLists.reorderingStoryAlbums(chatId, storyAlbumIds))
+            }
         }
 
     override suspend fun deleteStoryAlbum(
@@ -187,7 +201,7 @@ internal class DefaultStoryListRepository(
         storyAlbumId: Int,
     ): Either<TelegramError, Unit> =
         client.request(DeleteStoryAlbum(chatId = chatId, storyAlbumId = storyAlbumId)).map {
-            store.dispatch(StoryListsAction.AlbumDeleted(chatId, storyAlbumId))
+            store.update { state -> state.copy(storyLists = state.storyLists.deletingStoryAlbum(chatId, storyAlbumId)) }
         }
 
     override suspend fun setStoryAlbumName(
@@ -196,7 +210,7 @@ internal class DefaultStoryListRepository(
         name: String,
     ): Either<TelegramError, StoryAlbum> = client.request(
         SetStoryAlbumName(chatId = chatId, storyAlbumId = storyAlbumId, name = name),
-    ).onRight { store.dispatch(StoryListsAction.AlbumRenamed(chatId, it)) }
+    ).onRight { store.update { state -> state.copy(storyLists = state.storyLists.renamingStoryAlbum(chatId, it)) } }
 
     override suspend fun addStoryAlbumStories(
         chatId: Long,
@@ -204,7 +218,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         AddStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
+    ).onRight { store.update { state -> state.copy(storyLists = state.storyLists.changingStoryAlbum(chatId, it)) } }
 
     override suspend fun removeStoryAlbumStories(
         chatId: Long,
@@ -212,7 +226,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         RemoveStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
+    ).onRight { store.update { state -> state.copy(storyLists = state.storyLists.changingStoryAlbum(chatId, it)) } }
 
     override suspend fun reorderStoryAlbumStories(
         chatId: Long,
@@ -220,7 +234,7 @@ internal class DefaultStoryListRepository(
         storyIds: List<Int>,
     ): Either<TelegramError, StoryAlbum> = client.request(
         ReorderStoryAlbumStories(chatId = chatId, storyAlbumId = storyAlbumId, storyIds = storyIds),
-    ).onRight { store.dispatch(StoryListsAction.AlbumChanged(chatId, it)) }
+    ).onRight { store.update { state -> state.copy(storyLists = state.storyLists.changingStoryAlbum(chatId, it)) } }
 
     override suspend fun searchPublicStoriesByTag(
         storyPosterChatId: Long,

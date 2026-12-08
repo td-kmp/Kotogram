@@ -4,7 +4,6 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.changingSupergroupMember
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.query
@@ -12,6 +11,7 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.takes
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.SupergroupMembersKey
+import com.xbot.kotogram.core.telegram.store.changingSupergroupMember
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn

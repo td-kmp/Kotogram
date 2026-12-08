@@ -36,7 +36,9 @@ class DefaultWebAppRepositoryTest {
             webApps.trustedMiniAppBotIds.first { it == listOf(BOT) }
             tdLib.sendUpdate(client, UpdateWebAppMessageSent(webAppLaunchId = 42))
 
-            sent.first { it == 42L }
+            sent.first { it?.contains(42L) == true }
+            webApps.acknowledgeWebAppMessageSent(42)
+            sent.first { it?.isEmpty() == true }
         }
     }
 

@@ -7,7 +7,6 @@ import com.xbot.kotogram.core.telegram.calls.GroupCallRepository
 import com.xbot.kotogram.core.telegram.contacts.ContactsRepository
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.localization.CountryRepository
-import com.xbot.kotogram.core.telegram.localization.SuggestedLanguagePack
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationRepository
 import com.xbot.kotogram.core.telegram.messages.AiComposeRepository
 import com.xbot.kotogram.core.telegram.messages.AppSecureStorage
@@ -63,7 +62,6 @@ import dev.zacsweers.metro.ContributesTo
 
 @ContributesTo(AccountScope::class)
 internal interface TestAccountGraph {
-    val suggestedLanguagePack: SuggestedLanguagePack
     val accountDataRepository: AccountDataRepository
     val accountStore: AccountStore
     val activeSessionsRepository: ActiveSessionsRepository

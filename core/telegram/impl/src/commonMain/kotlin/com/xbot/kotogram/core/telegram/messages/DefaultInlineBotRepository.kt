@@ -5,8 +5,8 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.withRecentInlineBots
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatSearchAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -35,7 +35,7 @@ internal class DefaultInlineBotRepository(
 ) : InlineBotRepository {
     override fun recentInlineBots(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentInlineBotIds }) {
         client.request(GetRecentInlineBots).onRight { found ->
-            store.dispatch(ChatSearchAction.RecentInlineBotsLoaded(found.userIds))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.withRecentInlineBots(found.userIds)) }
         }
     }
 

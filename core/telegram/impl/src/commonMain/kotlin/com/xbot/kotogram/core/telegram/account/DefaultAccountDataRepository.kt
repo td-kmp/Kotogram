@@ -6,12 +6,17 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
-import com.xbot.kotogram.core.telegram.extensions.reloadingProfilePhotos
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.withoutProfilePhoto
-import com.xbot.kotogram.core.telegram.store.AccountDataAction
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.acceptingTermsOfService
+import com.xbot.kotogram.core.telegram.store.clearingRecentEmojiStatuses
+import com.xbot.kotogram.core.telegram.store.reloadingProfilePhotos
+import com.xbot.kotogram.core.telegram.store.settingEmojiStatus
+import com.xbot.kotogram.core.telegram.store.withDefaultEmojiStatuses
+import com.xbot.kotogram.core.telegram.store.withRecentEmojiStatuses
+import com.xbot.kotogram.core.telegram.store.withThemedEmojiStatuses
+import com.xbot.kotogram.core.telegram.store.withoutProfilePhoto
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -90,7 +95,9 @@ internal class DefaultAccountDataRepository(
         it.accountData.defaultEmojiStatusIds
     }) {
         client.request(GetDefaultEmojiStatuses).onRight { found ->
-            store.dispatch(AccountDataAction.DefaultEmojiStatusesLoaded(found.customEmojiIds))
+            store.update { state ->
+                state.copy(accountData = state.accountData.withDefaultEmojiStatuses(found.customEmojiIds))
+            }
         }
     }
 
@@ -98,14 +105,18 @@ internal class DefaultAccountDataRepository(
         it.accountData.themedEmojiStatusIds
     }) {
         client.request(GetThemedEmojiStatuses).onRight { found ->
-            store.dispatch(AccountDataAction.ThemedEmojiStatusesLoaded(found.customEmojiIds))
+            store.update { state ->
+                state.copy(accountData = state.accountData.withThemedEmojiStatuses(found.customEmojiIds))
+            }
         }
     }
 
     override fun recentEmojiStatuses(): Flow<List<EmojiStatus>> =
         store.refreshedView({ it.accountData.recentEmojiStatuses }) {
             client.request(GetRecentEmojiStatuses).onRight { found ->
-                store.dispatch(AccountDataAction.RecentEmojiStatusesLoaded(found.emojiStatuses))
+                store.update { state ->
+                    state.copy(accountData = state.accountData.withRecentEmojiStatuses(found.emojiStatuses))
+                }
             }
         }
 
@@ -138,11 +149,17 @@ internal class DefaultAccountDataRepository(
 
     override suspend fun setEmojiStatus(emojiStatus: EmojiStatus?): Either<TelegramError, Unit> =
         client.request(SetEmojiStatus(emojiStatus = emojiStatus)).map {
-            if (emojiStatus != null) store.dispatch(AccountDataAction.EmojiStatusSet(emojiStatus))
+            if (emojiStatus !=
+                null
+            ) store.update { state ->
+                state.copy(accountData = state.accountData.settingEmojiStatus(emojiStatus))
+            }
         }
 
     override suspend fun clearRecentEmojiStatuses(): Either<TelegramError, Unit> =
-        client.request(ClearRecentEmojiStatuses).map { store.dispatch(AccountDataAction.RecentEmojiStatusesCleared) }
+        client.request(ClearRecentEmojiStatuses).map {
+            store.update { state -> state.copy(accountData = state.accountData.clearingRecentEmojiStatuses()) }
+        }
 
     override suspend fun setAccentColor(
         accentColorId: Int,
@@ -193,7 +210,9 @@ internal class DefaultAccountDataRepository(
 
     override suspend fun acceptTermsOfService(termsOfServiceId: String): Either<TelegramError, Unit> =
         client.request(AcceptTermsOfService(termsOfServiceId = termsOfServiceId)).map {
-            store.dispatch(AccountDataAction.TermsOfServiceAccepted(termsOfServiceId))
+            store.update { state ->
+                state.copy(accountData = state.accountData.acceptingTermsOfService(termsOfServiceId))
+            }
         }
 
     private fun <T : Any, R> view(

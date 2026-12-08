@@ -7,9 +7,6 @@ import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.isMessageChange
 import com.xbot.kotogram.core.telegram.extensions.order
 import com.xbot.kotogram.core.telegram.extensions.reordered
-import com.xbot.kotogram.core.telegram.store.ForumTopicsAction.PageLoaded
-import com.xbot.kotogram.core.telegram.store.ForumTopicsAction.TopicLoaded
-import com.xbot.kotogram.core.telegram.store.ForumTopicsAction.TopicRemoved
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
 import io.xbot.tdlib.api.Message
@@ -24,14 +21,14 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentList
 
 // Adapted from TelegramCore's ForumChannels: TDLib keeps no topic list, so pages and updates are merged here.
-internal fun AccountState.reduceForumTopics(action: Any): AccountState {
-    val reduced = forumTopics.reduce(action)
+internal fun AccountState.reduceForumTopics(update: Update): AccountState {
+    val reduced = forumTopics.reduce(update)
     return if (reduced === forumTopics) this else copy(forumTopics = reduced)
 }
 
-private fun PersistentMap<Long, ForumTopicList>.reduce(action: Any): PersistentMap<Long, ForumTopicList> =
-    when (action) {
-        is UpdateForumTopicInfo -> action.let { update ->
+private fun PersistentMap<Long, ForumTopicList>.reduce(update: Update): PersistentMap<Long, ForumTopicList> =
+    when (update) {
+        is UpdateForumTopicInfo -> {
             changingList(update.info.chatId) { list ->
                 val id = update.info.forumTopicId
                 val topic = list.topics[id]
@@ -43,24 +40,18 @@ private fun PersistentMap<Long, ForumTopicList>.reduce(action: Any): PersistentM
             }
         }
 
-        is UpdateForumTopic -> action.let { update -> changingList(update.chatId) { it.applying(update) } }
+        is UpdateForumTopic -> changingList(update.chatId) { it.applying(update) }
 
-        is UpdateNewMessage -> action.let { receiving(it.message) }
+        is UpdateNewMessage -> update.let { receiving(it.message) }
 
-        is UpdateDeleteMessages -> action.let { if (it.isPermanent) losingLastMessages(it) else this }
+        is UpdateDeleteMessages -> update.let { if (it.isPermanent) losingLastMessages(it) else this }
 
-        is Update if action.isMessageChange -> action.let { applyingToLastMessages(it) }
-
-        is PageLoaded -> action.let { withPage(it.chatId, it.offset, it.page) }
-
-        is TopicLoaded -> action.let { withTopic(it.chatId, it.topic) }
-
-        is TopicRemoved -> action.let { withoutTopic(it.chatId, it.forumTopicId) }
+        else if update.isMessageChange -> update.let { applyingToLastMessages(it) }
 
         else -> this
     }
 
-private fun PersistentMap<Long, ForumTopicList>.withPage(
+internal fun PersistentMap<Long, ForumTopicList>.withForumTopicsPage(
     chatId: Long,
     offset: ForumTopicsOffset,
     page: ForumTopics,
@@ -83,7 +74,7 @@ private fun PersistentMap<Long, ForumTopicList>.withPage(
     return putting(chatId, list.copy(topics = topics, pinnedTopicIds = pinned, nextOffset = next))
 }
 
-private fun PersistentMap<Long, ForumTopicList>.withTopic(
+internal fun PersistentMap<Long, ForumTopicList>.withForumTopic(
     chatId: Long,
     topic: ForumTopic,
 ): PersistentMap<Long, ForumTopicList> = changingList(chatId) { list ->
@@ -95,7 +86,7 @@ private fun PersistentMap<Long, ForumTopicList>.withTopic(
     )
 }
 
-private fun PersistentMap<Long, ForumTopicList>.withoutTopic(
+internal fun PersistentMap<Long, ForumTopicList>.withoutForumTopic(
     chatId: Long,
     forumTopicId: Int,
 ): PersistentMap<Long, ForumTopicList> = changingList(chatId) { list ->

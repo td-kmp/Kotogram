@@ -78,7 +78,10 @@ class DefaultGroupCallRepositoryTest {
             calls.groupCallVerificationState(CALL).first { it == GroupCallVerificationState(2, ["🐱"]) }
             tdLib.sendUpdate(client, UpdateNewGroupCallPaidReaction(CALL, MessageSenderUser(4), starCount = 3))
 
-            reactions.first { it == GroupCallPaidReaction(CALL, MessageSenderUser(4), 3) }
+            val reaction = GroupCallPaidReaction(CALL, MessageSenderUser(4), 3)
+            reactions.first { it == listOf(reaction) }
+            calls.acknowledgeGroupCallPaidReaction(reaction)
+            reactions.first { it?.isEmpty() == true }
         }
     }
 

@@ -83,7 +83,7 @@ class SuggestedLocalizationRepositoryTest {
         languagePackId: String,
     ) {
         tdLib.sendUpdate(client, suggest(languagePackId))
-        awaitCondition { graph.suggestedLanguagePack.languagePackId.value == languagePackId }
+        awaitCondition { graph.accountStore.state.value.options.suggestedLanguagePackId == languagePackId }
     }
 
     private fun TestAccountGraph.offered() =

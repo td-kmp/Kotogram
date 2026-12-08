@@ -20,7 +20,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface PremiumRepository {
-    val speedLimitNotifications: Flow<SpeedLimitNotification>
+    val speedLimitNotification: Flow<SpeedLimitNotification?>
+
+    fun acknowledgeSpeedLimitNotification()
 
     fun premiumState(): Flow<PremiumState?>
 

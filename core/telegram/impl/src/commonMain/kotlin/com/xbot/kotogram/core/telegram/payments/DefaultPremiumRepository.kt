@@ -2,15 +2,14 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.NoticesAction
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.store.acknowledgingSpeedLimitNotification
+import com.xbot.kotogram.core.telegram.store.withPremiumState
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -56,22 +55,22 @@ import kotlinx.coroutines.flow.map
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<PremiumRepository>())
-@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultPremiumRepository(
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val store: AccountStore,
     private val client: TdClient,
-) : PremiumRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<UpdateSpeedLimitNotification, SpeedLimitNotification> {
-        SpeedLimitNotification(it.isUpload)
+) : PremiumRepository {
+
+    override val speedLimitNotification: Flow<SpeedLimitNotification?> = store.view {
+        it.notices.speedLimitNotification
     }
 
-    override val speedLimitNotifications: Flow<SpeedLimitNotification> = events.events
+    override fun acknowledgeSpeedLimitNotification() =
+        store.update { it.copy(notices = it.notices.acknowledgingSpeedLimitNotification()) }
 
     override fun premiumState(): Flow<PremiumState?> = store.refreshedView({ it.notices.premiumState }) {
         client.request(GetPremiumState).onRight { premium ->
-            store.dispatch(NoticesAction.PremiumStateLoaded(premium))
+            store.update { state -> state.copy(notices = state.notices.withPremiumState(premium)) }
         }
     }
 
@@ -134,6 +133,4 @@ internal class DefaultPremiumRepository(
         purpose: StorePaymentPurpose,
     ): Either<TelegramError, Unit> =
         client.request(AssignStoreTransaction(transaction = transaction, purpose = purpose)).map { }
-
-    override fun start() = events.follow(store, scope)
 }

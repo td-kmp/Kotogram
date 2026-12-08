@@ -7,11 +7,12 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.settingGiftTheme
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ThemesAction
+import com.xbot.kotogram.core.telegram.store.removingInstalledBackground
+import com.xbot.kotogram.core.telegram.store.settingGiftTheme
+import com.xbot.kotogram.core.telegram.store.withInstalledBackgrounds
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -117,7 +118,7 @@ internal class DefaultThemesRepository(
 
     override suspend fun removeInstalledBackground(backgroundId: Long): Either<TelegramError, Unit> =
         client.request(RemoveInstalledBackground(backgroundId = backgroundId)).map {
-            store.dispatch(ThemesAction.InstalledBackgroundRemoved(backgroundId))
+            store.update { state -> state.copy(themes = state.themes.removingInstalledBackground(backgroundId)) }
         }
 
     override suspend fun resetInstalledBackgrounds(): Either<TelegramError, Unit> =
@@ -138,7 +139,9 @@ internal class DefaultThemesRepository(
 
     private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) {
         client.request(GetInstalledBackgrounds(forDarkTheme = forDarkTheme)).onRight { installed ->
-            store.dispatch(ThemesAction.InstalledBackgroundsLoaded(forDarkTheme, installed.backgrounds))
+            store.update { state ->
+                state.copy(themes = state.themes.withInstalledBackgrounds(forDarkTheme, installed.backgrounds))
+            }
         }
     }
 

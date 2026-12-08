@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.account
 
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -11,9 +10,9 @@ import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.OptionValueString
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.UpdateOption
+import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,14 +27,14 @@ import kotlinx.coroutines.withContext
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class FutureLoginTokens(
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
+    private val client: TdClient,
     private val accountManager: AccountManager,
 ) : ManagedOperation {
     private val closed = CompletableDeferred<Unit>()
 
     override fun start() {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<Update>().collect { update ->
+            client.updates.collect { update ->
                 when {
                     update is UpdateOption && update.name == AUTHENTICATION_TOKEN -> store(update.value)
 

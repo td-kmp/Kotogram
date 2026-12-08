@@ -10,6 +10,7 @@ import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.extensions.withoutToken
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettings
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
@@ -200,7 +201,7 @@ class SharedAccountContext(
     }
 
     private suspend fun AccountGraph.awaitLoggedOut() {
-        accountLoggedOut.loggedOut.first { it }
+        store.view { it.options.loggedOut }.first { it }
     }
 
     private suspend fun updateAuth(records: AccountRecords) {

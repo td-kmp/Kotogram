@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.extensions.uploadedFile
 import com.xbot.kotogram.core.telegram.messages.PendingUpload
 import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.MessageSendingStatePending
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateMessageSendFailed
@@ -13,24 +14,24 @@ import io.xbot.tdlib.api.UpdateNewMessage
 import kotlinx.collections.immutable.persistentSetOf
 
 // Adapted from TelegramCore's PendingMessageManager: what is being sent, and how far each upload has got.
-internal fun AccountState.reducePendingMessages(action: Any): AccountState {
-    val reduced = pendingMessages.reduce(action)
+internal fun AccountState.reducePendingMessages(update: Update): AccountState {
+    val reduced = pendingMessages.reduce(update)
     return if (reduced === pendingMessages) this else copy(pendingMessages = reduced)
 }
 
-private fun PendingMessagesState.reduce(action: Any): PendingMessagesState = when (action) {
-    is UpdateNewMessage -> action.let { update ->
+private fun PendingMessagesState.reduce(update: Update): PendingMessagesState = when (update) {
+    is UpdateNewMessage -> {
         val message = update.message
         if (message.sendingState is MessageSendingStatePending) adding(message) else this
     }
 
-    is UpdateMessageSendSucceeded -> action.let { removing(it.message.chatId, [it.oldMessageId]) }
+    is UpdateMessageSendSucceeded -> update.let { removing(it.message.chatId, [it.oldMessageId]) }
 
-    is UpdateMessageSendFailed -> action.let { removing(it.message.chatId, [it.oldMessageId]) }
+    is UpdateMessageSendFailed -> update.let { removing(it.message.chatId, [it.oldMessageId]) }
 
-    is UpdateDeleteMessages -> action.let { removing(it.chatId, it.messageIds) }
+    is UpdateDeleteMessages -> update.let { removing(it.chatId, it.messageIds) }
 
-    is UpdateFile -> action.let { update ->
+    is UpdateFile -> {
         val progress = update.file.uploadProgress
         val changed = uploads.filter { it.value.fileId == update.file.id && it.value.progress != progress }
         if (changed.isEmpty()) {

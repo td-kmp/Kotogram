@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PaymentsAction
+import com.xbot.kotogram.core.telegram.store.withGiftAuction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -52,7 +52,7 @@ internal class DefaultStarGiftAuctionRepository(
             return@channelFlow
         }
         val giftId = loaded.gift.id
-        store.dispatch(PaymentsAction.GiftAuctionLoaded(loaded))
+        store.update { state -> state.copy(payments = state.payments.withGiftAuction(loaded)) }
         try {
             client.request(OpenGiftAuction(giftId = giftId))
             store.view { it.payments.giftAuctionStates[giftId] }.collect { send(it) }

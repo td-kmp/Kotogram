@@ -7,7 +7,8 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.staleForumTopics
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ForumTopicKey
-import com.xbot.kotogram.core.telegram.store.ForumTopicsAction
+import com.xbot.kotogram.core.telegram.store.withForumTopic
+import com.xbot.kotogram.core.telegram.store.withoutForumTopic
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -46,10 +47,14 @@ class ManagedForumTopics(
         client.request(GetForumTopic(chatId = key.chatId, forumTopicId = key.forumTopicId)).fold(
             ifLeft = { error ->
                 if (error is TelegramError.NotFound || (error as? TelegramError.Request)?.code == BAD_REQUEST) {
-                    store.dispatch(ForumTopicsAction.TopicRemoved(key.chatId, key.forumTopicId))
+                    store.update {
+                        it.copy(forumTopics = it.forumTopics.withoutForumTopic(key.chatId, key.forumTopicId))
+                    }
                 }
             },
-            ifRight = { store.dispatch(ForumTopicsAction.TopicLoaded(key.chatId, it)) },
+            ifRight = { topic ->
+                store.update { it.copy(forumTopics = it.forumTopics.withForumTopic(key.chatId, topic)) }
+            },
         )
     }
 

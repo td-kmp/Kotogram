@@ -10,33 +10,33 @@ import io.xbot.tdlib.api.UpdateSavedAnimations
 import io.xbot.tdlib.api.UpdateTrendingStickerSets
 import kotlinx.collections.immutable.toPersistentList
 
-internal fun AccountState.reduceStickers(action: Any): AccountState {
-    val reduced = stickers.reduce(action)
+internal fun AccountState.reduceStickers(update: Update): AccountState {
+    val reduced = stickers.reduce(update)
     return if (reduced === stickers) this else copy(stickers = reduced)
 }
 
-private fun StickersState.reduce(action: Any): StickersState = when (action) {
-    is UpdateInstalledStickerSets -> action.let { update ->
+private fun StickersState.reduce(update: Update): StickersState = when (update) {
+    is UpdateInstalledStickerSets -> {
         copy(
             installedStickerSetIds = installedStickerSetIds.putting(update.stickerType, update.stickerSetIds),
         )
     }
 
-    is UpdateTrendingStickerSets -> action.let { update ->
+    is UpdateTrendingStickerSets -> {
         copy(
             trendingStickerSets = trendingStickerSets.putting(update.stickerType, update.stickerSets),
         )
     }
 
-    is UpdateRecentStickers -> action.let { if (it.isAttached) this else copy(recentStickerIds = it.stickerIds) }
+    is UpdateRecentStickers -> update.let { if (it.isAttached) this else copy(recentStickerIds = it.stickerIds) }
 
-    is UpdateFavoriteStickers -> action.let { copy(favoriteStickerIds = it.stickerIds) }
+    is UpdateFavoriteStickers -> update.let { copy(favoriteStickerIds = it.stickerIds) }
 
-    is UpdateSavedAnimations -> action.let { copy(savedAnimationIds = it.animationIds) }
+    is UpdateSavedAnimations -> update.let { copy(savedAnimationIds = it.animationIds) }
 
-    is UpdateDiceEmojis -> action.let { copy(diceEmojis = it.emojis.toPersistentList()) }
+    is UpdateDiceEmojis -> update.let { copy(diceEmojis = it.emojis.toPersistentList()) }
 
-    is UpdateAnimationSearchParameters -> action.let { copy(animationSearchParameters = it) }
+    is UpdateAnimationSearchParameters -> update.let { copy(animationSearchParameters = it) }
 
     else -> this
 }

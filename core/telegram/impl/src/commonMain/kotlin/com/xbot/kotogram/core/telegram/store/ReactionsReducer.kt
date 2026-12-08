@@ -7,15 +7,15 @@ import io.xbot.tdlib.api.UpdateDefaultPaidReactionType
 import io.xbot.tdlib.api.UpdateDefaultReactionType
 import kotlinx.collections.immutable.toPersistentList
 
-internal fun AccountState.reduceReactions(action: Any): AccountState {
-    val reduced = reactions.reduce(action)
+internal fun AccountState.reduceReactions(update: Update): AccountState {
+    val reduced = reactions.reduce(update)
     return if (reduced === reactions) this else copy(reactions = reduced)
 }
 
-private fun ReactionsState.reduce(action: Any): ReactionsState = when (action) {
-    is UpdateActiveEmojiReactions -> action.let { copy(activeEmojiReactions = it.emojis.toPersistentList()) }
-    is UpdateDefaultReactionType -> action.let { copy(defaultReactionType = it.reactionType) }
-    is UpdateAvailableMessageEffects -> action.let { copy(availableMessageEffects = it) }
-    is UpdateDefaultPaidReactionType -> action.let { copy(defaultPaidReactionType = it.type) }
+private fun ReactionsState.reduce(update: Update): ReactionsState = when (update) {
+    is UpdateActiveEmojiReactions -> update.let { copy(activeEmojiReactions = it.emojis.toPersistentList()) }
+    is UpdateDefaultReactionType -> update.let { copy(defaultReactionType = it.reactionType) }
+    is UpdateAvailableMessageEffects -> update.let { copy(availableMessageEffects = it) }
+    is UpdateDefaultPaidReactionType -> update.let { copy(defaultPaidReactionType = it.type) }
     else -> this
 }

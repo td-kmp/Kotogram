@@ -3,10 +3,14 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.reloadingReceivedGifts
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.GiftCollectionsAction
+import com.xbot.kotogram.core.telegram.store.addingGiftCollection
+import com.xbot.kotogram.core.telegram.store.deletingGiftCollection
+import com.xbot.kotogram.core.telegram.store.reloadingReceivedGifts
+import com.xbot.kotogram.core.telegram.store.reorderingGiftCollections
+import com.xbot.kotogram.core.telegram.store.replacingGiftCollection
+import com.xbot.kotogram.core.telegram.store.withGiftCollections
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -38,7 +42,9 @@ internal class DefaultStarGiftCollectionRepository(
     override fun giftCollections(ownerId: MessageSender): Flow<List<GiftCollection>> = channelFlow {
         launch {
             client.request(GetGiftCollections(ownerId = ownerId)).onRight { found ->
-                store.dispatch(GiftCollectionsAction.Loaded(ownerId, found.collections))
+                store.update { state ->
+                    state.copy(payments = state.payments.withGiftCollections(ownerId, found.collections))
+                }
             }
         }
         store.state.map { it.payments.giftCollections[ownerId].orEmpty() }.distinctUntilChanged().collect { send(it) }
@@ -50,14 +56,16 @@ internal class DefaultStarGiftCollectionRepository(
         receivedGiftIds: List<String>,
     ): Either<TelegramError, GiftCollection> = client.request(
         CreateGiftCollection(ownerId = ownerId, name = name, receivedGiftIds = receivedGiftIds),
-    ).onRight { store.dispatch(GiftCollectionsAction.Created(ownerId, it)) }
+    ).onRight { store.update { state -> state.copy(payments = state.payments.addingGiftCollection(ownerId, it)) } }
 
     override suspend fun reorderGiftCollections(
         ownerId: MessageSender,
         collectionIds: List<Int>,
     ): Either<TelegramError, Unit> =
         client.request(ReorderGiftCollections(ownerId = ownerId, collectionIds = collectionIds)).map {
-            store.dispatch(GiftCollectionsAction.Reordered(ownerId, collectionIds))
+            store.update { state ->
+                state.copy(payments = state.payments.reorderingGiftCollections(ownerId, collectionIds))
+            }
         }
 
     override suspend fun deleteGiftCollection(
@@ -65,7 +73,9 @@ internal class DefaultStarGiftCollectionRepository(
         collectionId: Int,
     ): Either<TelegramError, Unit> =
         client.request(DeleteGiftCollection(ownerId = ownerId, collectionId = collectionId)).map {
-            store.dispatch(GiftCollectionsAction.Deleted(ownerId, collectionId))
+            store.update { state ->
+                state.copy(payments = state.payments.deletingGiftCollection(ownerId, collectionId))
+            }
         }
 
     override suspend fun setGiftCollectionName(
@@ -74,7 +84,7 @@ internal class DefaultStarGiftCollectionRepository(
         name: String,
     ): Either<TelegramError, GiftCollection> = client.request(
         SetGiftCollectionName(ownerId = ownerId, collectionId = collectionId, name = name),
-    ).onRight { store.dispatch(GiftCollectionsAction.Replaced(ownerId, it)) }
+    ).onRight { store.update { state -> state.copy(payments = state.payments.replacingGiftCollection(ownerId, it)) } }
 
     override suspend fun addGiftCollectionGifts(
         ownerId: MessageSender,
@@ -104,7 +114,7 @@ internal class DefaultStarGiftCollectionRepository(
         ownerId: MessageSender,
         collection: GiftCollection,
     ) {
-        store.dispatch(GiftCollectionsAction.Replaced(ownerId, collection))
+        store.update { state -> state.copy(payments = state.payments.replacingGiftCollection(ownerId, collection)) }
         store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId, collection.id)) }
     }
 }

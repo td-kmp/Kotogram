@@ -8,7 +8,7 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.NoticesAction
+import com.xbot.kotogram.core.telegram.store.withApplicationConfig
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -46,7 +46,7 @@ internal class DefaultNoticesRepository(
 
     override fun applicationConfig(): Flow<JsonValue?> = store.refreshedView({ it.notices.applicationConfig }) {
         client.request(GetApplicationConfig).onRight { config ->
-            store.dispatch(NoticesAction.ApplicationConfigLoaded(config))
+            store.update { state -> state.copy(notices = state.notices.withApplicationConfig(config)) }
         }
     }
 

@@ -8,7 +8,7 @@ import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.MessageSummaryKey
-import com.xbot.kotogram.core.telegram.store.MessageSummaryLoaded
+import com.xbot.kotogram.core.telegram.store.withMessageSummary
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -80,7 +80,7 @@ internal class DefaultAiComposeRepository(
         ),
     ).onRight { summary ->
         val key = MessageSummaryKey(chatId, messageId, translateToLanguageCode, tone)
-        store.dispatch(MessageSummaryLoaded(key, summary))
+        store.update { state -> state.copy(aiCompose = state.aiCompose.withMessageSummary(key, summary)) }
     }
 
     override suspend fun createTextCompositionStyle(

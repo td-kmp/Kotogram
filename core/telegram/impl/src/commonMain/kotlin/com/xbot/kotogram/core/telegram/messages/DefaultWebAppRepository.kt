@@ -4,16 +4,15 @@ import arrow.core.Either
 import arrow.core.recover
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.store.acknowledgingWebAppMessageSent
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -68,14 +67,11 @@ import kotlinx.coroutines.flow.stateIn
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<WebAppRepository>())
-@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultWebAppRepository(
     private val store: AccountStore,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
-) : WebAppRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<UpdateWebAppMessageSent, Long> { it.webAppLaunchId }
+) : WebAppRepository {
 
     override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =
         store.stateView(scope) { it.webApps.attachmentMenuBots }
@@ -83,7 +79,10 @@ internal class DefaultWebAppRepository(
     override val trustedMiniAppBotIds: StateFlow<List<Long>> =
         store.stateView(scope) { it.webApps.trustedMiniAppBotIds }
 
-    override val webAppMessagesSent: Flow<Long> = events.events
+    override val webAppMessagesSent: Flow<Set<Long>> = store.view { it.webApps.sentMessageLaunchIds }
+
+    override fun acknowledgeWebAppMessageSent(webAppLaunchId: Long) =
+        store.update { it.copy(webApps = it.webApps.acknowledgingWebAppMessageSent(webAppLaunchId)) }
 
     override fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers> = store.offsetContext(
         key = Unit,
@@ -121,7 +120,9 @@ internal class DefaultWebAppRepository(
     )
 
     override suspend fun closeWebApp(webAppLaunchId: Long): Either<TelegramError, Unit> =
-        client.request(CloseWebApp(webAppLaunchId = webAppLaunchId)).map { }
+        client.request(CloseWebApp(webAppLaunchId = webAppLaunchId)).map {
+            acknowledgeWebAppMessageSent(webAppLaunchId)
+        }
 
     override suspend fun getWebAppLinkUrl(
         chatId: Long,
@@ -225,8 +226,6 @@ internal class DefaultWebAppRepository(
     ): Either<TelegramError, Unit> = client.request(
         ToggleBotIsAddedToAttachmentMenu(botUserId = botUserId, isAdded = isAdded, allowWriteAccess = allowWriteAccess),
     ).map { }
-
-    override fun start() = events.follow(store, scope)
 
     private companion object {
         const val PAGE = 50

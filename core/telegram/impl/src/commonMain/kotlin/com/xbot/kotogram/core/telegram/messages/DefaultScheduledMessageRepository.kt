@@ -7,7 +7,6 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -32,12 +31,11 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultScheduledMessageRepository(
-    private val store: AccountStore,
     private val client: TdClient,
 ) : ScheduledMessageRepository {
     override fun scheduledMessages(chatId: Long): Flow<List<Message>> = channelFlow {
         val updates = Channel<Update>(Channel.UNLIMITED)
-        launch(start = CoroutineStart.UNDISPATCHED) { store.actionsOf<Update>().collect { updates.send(it) } }
+        launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect { updates.send(it) } }
         var messages = client.request(GetChatScheduledMessages(chatId = chatId))
             .onLeft { Logger.e { "Scheduled messages of chat $chatId weren't loaded: $it" } }
             .getOrNull()?.messages.orEmpty()

@@ -11,7 +11,9 @@ import io.xbot.tdlib.api.TonWalletTransaction
 import io.xbot.tdlib.api.TonWalletTransactions
 import io.xbot.tdlib.api.TransactionDirection
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
 
 internal data class WalletState(
     val tonWalletState: TonWalletState? = null,
@@ -23,4 +25,5 @@ internal data class WalletState(
     val tonTransactions: PersistentMap<TransactionDirection?, ListSlot<TonTransaction, TonTransactions>> =
         persistentMapOf(),
     val nfts: PersistentMap<Unit, ListSlot<TonNft, TonNfts>> = persistentMapOf(),
+    val tonConnectSessionsToDisconnect: PersistentSet<Long> = persistentSetOf(),
 ) : StoreState()

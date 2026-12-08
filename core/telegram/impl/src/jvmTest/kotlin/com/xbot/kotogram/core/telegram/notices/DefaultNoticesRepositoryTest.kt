@@ -63,10 +63,12 @@ class DefaultNoticesRepositoryTest {
                 "config"
         }
         premium.premiumState().first { it?.state?.text == "Premium" }
-        watching(premium.speedLimitNotifications) { slowdowns ->
+        watching(premium.speedLimitNotification) { slowdown ->
             premium.premiumState().first { it != null }
             tdLib.sendUpdate(client, UpdateSpeedLimitNotification(isUpload = true))
-            slowdowns.first { it == SpeedLimitNotification(isUpload = true) }
+            slowdown.first { it == SpeedLimitNotification(isUpload = true) }
+            premium.acknowledgeSpeedLimitNotification()
+            slowdown.first { it == null }
         }
     }
 }

@@ -6,7 +6,9 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.WebsitesAction
+import com.xbot.kotogram.core.telegram.store.disconnectingAllWebsites
+import com.xbot.kotogram.core.telegram.store.disconnectingWebsite
+import com.xbot.kotogram.core.telegram.store.withWebsites
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -26,14 +28,18 @@ internal class DefaultWebSessionsRepository(
     private val client: TdClient,
 ) : WebSessionsRepository {
     override fun connectedWebsites(): Flow<ConnectedWebsites?> = store.refreshedView({ it.privacy.websites }) {
-        client.request(GetConnectedWebsites).onRight { store.dispatch(WebsitesAction.Loaded(it)) }
+        client.request(GetConnectedWebsites).onRight {
+            store.update { state -> state.copy(privacy = state.privacy.withWebsites(it)) }
+        }
     }
 
     override suspend fun disconnectWebsite(websiteId: Long): Either<TelegramError, Unit> =
         client.request(DisconnectWebsite(websiteId = websiteId)).map {
-            store.dispatch(WebsitesAction.Disconnected(websiteId))
+            store.update { state -> state.copy(privacy = state.privacy.disconnectingWebsite(websiteId)) }
         }
 
     override suspend fun disconnectAllWebsites(): Either<TelegramError, Unit> =
-        client.request(DisconnectAllWebsites).map { store.dispatch(WebsitesAction.AllDisconnected) }
+        client.request(DisconnectAllWebsites).map {
+            store.update { state -> state.copy(privacy = state.privacy.disconnectingAllWebsites()) }
+        }
 }

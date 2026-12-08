@@ -1,73 +1,30 @@
+@file:Suppress("TooManyFunctions")
+
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.AccountTtl
+import io.xbot.tdlib.api.ArchiveChatListSettings
+import io.xbot.tdlib.api.ConnectedWebsites
+import io.xbot.tdlib.api.MessageAutoDeleteTime
+import io.xbot.tdlib.api.NewChatPrivacySettings
+import io.xbot.tdlib.api.ReadDatePrivacySettings
 import io.xbot.tdlib.api.Session
 import io.xbot.tdlib.api.Sessions
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateUnconfirmedSession
 import io.xbot.tdlib.api.UpdateUserPrivacySettingRules
+import io.xbot.tdlib.api.UserPrivacySetting
+import io.xbot.tdlib.api.UserPrivacySettingRules
 
-internal fun AccountState.reducePrivacy(action: Any): AccountState {
-    val reduced = privacy.reduce(action)
+internal fun AccountState.reducePrivacy(update: Update): AccountState {
+    val reduced = privacy.reduce(update)
     return if (reduced === privacy) this else copy(privacy = reduced)
 }
 
 @Suppress("CyclomaticComplexMethod")
-private fun PrivacyState.reduce(action: Any): PrivacyState = when (action) {
-    is UpdateUserPrivacySettingRules -> action.let { copy(rules = rules.putting(it.setting, it.rules)) }
-
-    is UpdateUnconfirmedSession -> action.let { copy(unconfirmedSession = it) }
-
-    is PrivacyAction.RulesChanged -> action.let { copy(rules = rules.putting(it.setting, it.rules)) }
-
-    is PrivacyAction.ReadDateChanged -> action.let { copy(readDate = it.settings) }
-
-    is PrivacyAction.NewChatChanged -> action.let { copy(newChat = it.settings) }
-
-    is PrivacyAction.ArchiveChanged -> action.let { copy(archive = it.settings) }
-
-    is PrivacyAction.AccountTtlChanged -> action.let { copy(accountTtl = it.ttl) }
-
-    is PrivacyAction.AutoDeleteTimeChanged -> action.let { copy(defaultMessageAutoDeleteTime = it.time) }
-
-    is PrivacyAction.CloseFriendsChanged -> action.let { copy(closeFriendIds = it.userIds) }
-
-    is SessionsAction.Loaded -> action.let { copy(sessions = it.sessions) }
-
-    is SessionsAction.Terminated -> action.let { terminated ->
-        editingSessions { sessions.filter { it.id != terminated.sessionId } }
-    }
-
-    is SessionsAction.OthersTerminated -> action.let { editingSessions { sessions.filter(Session::isCurrent) } }
-
-    is SessionsAction.Confirmed -> action.let { editingSession(it.sessionId) { copy(isUnconfirmed = false) } }
-
-    is SessionsAction.CallsToggled -> action.let { toggled ->
-        editingSession(toggled.sessionId) { copy(canAcceptCalls = toggled.canAcceptCalls) }
-    }
-
-    is SessionsAction.SecretChatsToggled -> action.let { toggled ->
-        editingSession(toggled.sessionId) { copy(canAcceptSecretChats = toggled.canAcceptSecretChats) }
-    }
-
-    is SessionsAction.InactiveTtlSet -> action.let { set ->
-        copy(sessions = sessions?.copy(inactiveSessionTtlDays = set.inactiveSessionTtlDays))
-    }
-
-    is WebsitesAction.Loaded -> action.let { copy(websites = it.websites) }
-
-    is WebsitesAction.Disconnected -> action.let { gone ->
-        copy(
-            websites = websites?.copy(
-                websites = websites.websites.filter {
-                    it.id !=
-                        gone.websiteId
-                },
-            ),
-        )
-    }
-
-    is WebsitesAction.AllDisconnected -> action.let { copy(websites = websites?.copy(websites = [])) }
-
+private fun PrivacyState.reduce(update: Update): PrivacyState = when (update) {
+    is UpdateUserPrivacySettingRules -> update.let { copy(rules = rules.putting(it.setting, it.rules)) }
+    is UpdateUnconfirmedSession -> update.let { copy(unconfirmedSession = it) }
     else -> this
 }
 
@@ -78,3 +35,60 @@ private fun PrivacyState.editingSession(
     sessionId: Long,
     transform: Session.() -> Session,
 ): PrivacyState = editingSessions { sessions.map { if (it.id == sessionId) it.transform() else it } }
+
+internal fun PrivacyState.withWebsites(websites: ConnectedWebsites): PrivacyState = copy(websites = websites)
+
+internal fun PrivacyState.disconnectingWebsite(websiteId: Long): PrivacyState = copy(
+    websites = websites?.copy(
+        websites = websites.websites.filter {
+            it.id !=
+                websiteId
+        },
+    ),
+)
+
+internal fun PrivacyState.disconnectingAllWebsites(): PrivacyState = copy(websites = websites?.copy(websites = []))
+
+internal fun PrivacyState.withPrivacyRules(
+    setting: UserPrivacySetting,
+    rules: UserPrivacySettingRules,
+): PrivacyState = copy(rules = this.rules.putting(setting, rules))
+
+internal fun PrivacyState.withReadDateSettings(settings: ReadDatePrivacySettings): PrivacyState =
+    copy(readDate = settings)
+
+internal fun PrivacyState.withNewChatSettings(settings: NewChatPrivacySettings): PrivacyState = copy(newChat = settings)
+
+internal fun PrivacyState.withArchiveSettings(settings: ArchiveChatListSettings): PrivacyState =
+    copy(archive = settings)
+
+internal fun PrivacyState.withAccountTtl(ttl: AccountTtl): PrivacyState = copy(accountTtl = ttl)
+
+internal fun PrivacyState.withAutoDeleteTime(time: MessageAutoDeleteTime): PrivacyState =
+    copy(defaultMessageAutoDeleteTime = time)
+
+internal fun PrivacyState.withCloseFriends(userIds: List<Long>): PrivacyState = copy(closeFriendIds = userIds)
+
+internal fun PrivacyState.withSessions(sessions: Sessions): PrivacyState = copy(sessions = sessions)
+
+internal fun PrivacyState.terminatingSession(sessionId: Long): PrivacyState =
+    editingSessions { sessions.filter { it.id != sessionId } }
+
+internal fun PrivacyState.terminatingOtherSessions(): PrivacyState =
+    editingSessions { sessions.filter(Session::isCurrent) }
+
+internal fun PrivacyState.confirmingSession(sessionId: Long): PrivacyState =
+    editingSession(sessionId) { copy(isUnconfirmed = false) }
+
+internal fun PrivacyState.togglingSessionCalls(
+    sessionId: Long,
+    canAcceptCalls: Boolean,
+): PrivacyState = editingSession(sessionId) { copy(canAcceptCalls = canAcceptCalls) }
+
+internal fun PrivacyState.togglingSessionSecretChats(
+    sessionId: Long,
+    canAcceptSecretChats: Boolean,
+): PrivacyState = editingSession(sessionId) { copy(canAcceptSecretChats = canAcceptSecretChats) }
+
+internal fun PrivacyState.withInactiveSessionTtl(inactiveSessionTtlDays: Int): PrivacyState =
+    copy(sessions = sessions?.copy(inactiveSessionTtlDays = inactiveSessionTtlDays))

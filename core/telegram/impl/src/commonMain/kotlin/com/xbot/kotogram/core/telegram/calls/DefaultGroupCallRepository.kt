@@ -2,17 +2,17 @@ package com.xbot.kotogram.core.telegram.calls
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.GroupCallsAction
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.store.acknowledgingPaidReaction
+import com.xbot.kotogram.core.telegram.store.fillingGroupCall
+import com.xbot.kotogram.core.telegram.store.fillingTopDonors
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -110,25 +110,23 @@ import kotlinx.coroutines.flow.stateIn
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<GroupCallRepository>())
-@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultGroupCallRepository(
     private val store: AccountStore,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
-) : GroupCallRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<UpdateNewGroupCallPaidReaction, GroupCallPaidReaction> {
-        GroupCallPaidReaction(it.groupCallId, it.senderId, it.starCount)
-    }
+) : GroupCallRepository {
 
     override val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>> =
         store.stateView(scope) { it.groupCalls.messageLevels }
 
-    override val groupCallPaidReactions: Flow<GroupCallPaidReaction> = events.events
+    override val groupCallPaidReactions: Flow<List<GroupCallPaidReaction>> = store.view { it.groupCalls.paidReactions }
+
+    override fun acknowledgeGroupCallPaidReaction(reaction: GroupCallPaidReaction) =
+        store.update { it.copy(groupCalls = it.groupCalls.acknowledgingPaidReaction(reaction)) }
 
     override fun groupCall(groupCallId: Int): Flow<GroupCall?> = store.askedView({ it.groupCalls.calls[groupCallId] }) {
         client.request(GetGroupCall(groupCallId = groupCallId)).onRight { call ->
-            store.dispatch(GroupCallsAction.CallLoaded(groupCallId, call))
+            store.update { state -> state.copy(groupCalls = state.groupCalls.fillingGroupCall(groupCallId, call)) }
         }
     }
 
@@ -156,7 +154,7 @@ internal class DefaultGroupCallRepository(
         it.groupCalls.topDonors[groupCallId]
     }) {
         client.request(GetLiveStoryTopDonors(groupCallId = groupCallId)).onRight { donors ->
-            store.dispatch(GroupCallsAction.TopDonorsLoaded(groupCallId, donors))
+            store.update { state -> state.copy(groupCalls = state.groupCalls.fillingTopDonors(groupCallId, donors)) }
         }
     }
 
@@ -523,8 +521,6 @@ internal class DefaultGroupCallRepository(
 
     override suspend fun removePendingLiveStoryReactions(groupCallId: Int): Either<TelegramError, Unit> =
         client.request(RemovePendingLiveStoryReactions(groupCallId = groupCallId)).map { }
-
-    override fun start() = events.follow(store, scope)
 
     private companion object {
         const val PAGE = 100

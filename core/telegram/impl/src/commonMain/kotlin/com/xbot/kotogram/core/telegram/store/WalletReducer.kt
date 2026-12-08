@@ -1,33 +1,29 @@
 package com.xbot.kotogram.core.telegram.store
 
+import com.xbot.kotogram.core.telegram.extensions.editing
+import com.xbot.kotogram.core.telegram.extensions.reloading
 import io.xbot.tdlib.api.TonConnectSession
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateTonWalletGaslessTransfersInfo
 import io.xbot.tdlib.api.UpdateTonWalletState
 import io.xbot.tdlib.api.UpdateTonWalletTonConnectSession
+import io.xbot.tdlib.api.UpdateTonWalletTonConnectSessionDisconnectRequired
 
-internal fun AccountState.reduceWallet(action: Any): AccountState {
-    val reduced = wallet.reduce(action)
+internal fun AccountState.reduceWallet(update: Update): AccountState {
+    val reduced = wallet.reduce(update)
     return if (reduced === wallet) this else copy(wallet = reduced)
 }
 
-private fun WalletState.reduce(action: Any): WalletState = when (action) {
-    is TonConnectAction.SessionsLoaded -> action.let { copy(tonConnectSessions = it.sessions) }
-
-    is TonConnectAction.SessionDisconnected -> action.let { gone ->
-        copy(
-            tonConnectSessions = tonConnectSessions?.filter {
-                it.id !=
-                    gone.sessionId
-            },
-        )
+private fun WalletState.reduce(update: Update): WalletState = when (update) {
+    is UpdateTonWalletTonConnectSessionDisconnectRequired -> update.let {
+        copy(tonConnectSessionsToDisconnect = tonConnectSessionsToDisconnect.addingAll(it.sessionIds))
     }
 
-    is UpdateTonWalletState -> action.let { copy(tonWalletState = it.state) }
+    is UpdateTonWalletState -> update.let { copy(tonWalletState = it.state) }
 
-    is UpdateTonWalletGaslessTransfersInfo -> action.let { copy(gaslessTransfersInfo = it.info) }
+    is UpdateTonWalletGaslessTransfersInfo -> update.let { copy(gaslessTransfersInfo = it.info) }
 
-    is UpdateTonWalletTonConnectSession -> action.let { withSession(it.session) }
+    is UpdateTonWalletTonConnectSession -> update.let { withSession(it.session) }
 
     else -> this
 }
@@ -40,4 +36,25 @@ private fun WalletState.withSession(session: TonConnectSession): WalletState {
         sessions + session
     }
     return copy(tonConnectSessions = changed)
+}
+
+internal fun WalletState.withTonConnectSessions(sessions: List<TonConnectSession>): WalletState =
+    copy(tonConnectSessions = sessions)
+
+internal fun WalletState.disconnectingTonConnectSession(sessionId: Long): WalletState = copy(
+    tonConnectSessions = tonConnectSessions?.filter {
+        it.id !=
+            sessionId
+    },
+)
+
+internal fun WalletState.acknowledgingTonConnectDisconnects(sessionIds: Collection<Long>): WalletState {
+    val left = tonConnectSessionsToDisconnect.removingAll(sessionIds)
+    return if (left.size == tonConnectSessionsToDisconnect.size) this else copy(tonConnectSessionsToDisconnect = left)
+}
+
+internal fun WalletState.reloadingWalletTransactions(): WalletState = if (walletTransactions.isEmpty()) {
+    this
+} else {
+    copy(walletTransactions = walletTransactions.editing { _, slot -> slot.reloading() })
 }

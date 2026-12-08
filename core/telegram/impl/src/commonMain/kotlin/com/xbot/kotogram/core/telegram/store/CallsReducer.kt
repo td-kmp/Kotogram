@@ -6,23 +6,25 @@ import com.xbot.kotogram.core.telegram.extensions.editingList
 import com.xbot.kotogram.core.telegram.extensions.inserting
 import com.xbot.kotogram.core.telegram.extensions.isCall
 import com.xbot.kotogram.core.telegram.extensions.isMissedCall
+import com.xbot.kotogram.core.telegram.extensions.reloading
 import com.xbot.kotogram.core.telegram.extensions.removingLoaded
 import com.xbot.kotogram.core.telegram.extensions.replacing
 import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateCall
 import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateNewMessage
 
-internal fun AccountState.reduceCalls(action: Any): AccountState {
-    val reduced = calls.reduce(action)
+internal fun AccountState.reduceCalls(update: Update): AccountState {
+    val reduced = calls.reduce(update)
     return if (reduced === calls) this else copy(calls = reduced)
 }
 
-private fun CallsState.reduce(action: Any): CallsState = when (action) {
-    is UpdateCall -> action.let { copy(calls = calls.putting(it.call.id, it.call)) }
+private fun CallsState.reduce(update: Update): CallsState = when (update) {
+    is UpdateCall -> update.let { copy(calls = calls.putting(it.call.id, it.call)) }
 
-    is UpdateNewMessage -> action.let { update ->
+    is UpdateNewMessage -> {
         val message = update.message
         if (!message.isCall()) {
             this
@@ -33,7 +35,7 @@ private fun CallsState.reduce(action: Any): CallsState = when (action) {
         }
     }
 
-    is UpdateMessageContent -> action.let { update ->
+    is UpdateMessageContent -> {
         editingCallMessages { _, list ->
             list.replacing({
                 it.chatId == update.chatId && it.id == update.messageId
@@ -41,7 +43,7 @@ private fun CallsState.reduce(action: Any): CallsState = when (action) {
         }
     }
 
-    is UpdateDeleteMessages -> action.let { update ->
+    is UpdateDeleteMessages -> {
         if (!update.isPermanent) {
             this
         } else {
@@ -62,3 +64,6 @@ private inline fun CallsState.editingCallMessages(
 }
 
 private fun Message.isSame(other: Message): Boolean = chatId == other.chatId && id == other.id
+
+internal fun CallsState.reloadingCallMessages(): CallsState =
+    if (callMessages.isEmpty()) this else copy(callMessages = callMessages.editing { _, slot -> slot.reloading() })

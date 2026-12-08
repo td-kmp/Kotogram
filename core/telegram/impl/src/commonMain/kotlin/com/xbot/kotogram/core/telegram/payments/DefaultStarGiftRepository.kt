@@ -6,18 +6,18 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
-import com.xbot.kotogram.core.telegram.extensions.pinningGifts
-import com.xbot.kotogram.core.telegram.extensions.reloadingReceivedGifts
-import com.xbot.kotogram.core.telegram.extensions.replacingGift
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.savingGift
-import com.xbot.kotogram.core.telegram.extensions.togglingGiftNotifications
-import com.xbot.kotogram.core.telegram.extensions.withoutGifts
-import com.xbot.kotogram.core.telegram.extensions.withoutResaleGift
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.GiftsForResaleKey
-import com.xbot.kotogram.core.telegram.store.PaymentsAction
 import com.xbot.kotogram.core.telegram.store.ReceivedGiftsKey
+import com.xbot.kotogram.core.telegram.store.pinningGifts
+import com.xbot.kotogram.core.telegram.store.reloadingReceivedGifts
+import com.xbot.kotogram.core.telegram.store.replacingGift
+import com.xbot.kotogram.core.telegram.store.savingGift
+import com.xbot.kotogram.core.telegram.store.togglingGiftNotifications
+import com.xbot.kotogram.core.telegram.store.withAvailableGifts
+import com.xbot.kotogram.core.telegram.store.withoutGifts
+import com.xbot.kotogram.core.telegram.store.withoutResaleGift
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -95,7 +95,7 @@ internal class DefaultStarGiftRepository(
     override fun availableGifts(): Flow<List<AvailableGift>> = channelFlow {
         launch {
             client.request(GetAvailableGifts).onRight { found ->
-                store.dispatch(PaymentsAction.AvailableGiftsLoaded(found.gifts))
+                store.update { state -> state.copy(payments = state.payments.withAvailableGifts(found.gifts)) }
             }
         }
         store.state.map { it.payments.availableGifts }.distinctUntilChanged().collect { send(it) }

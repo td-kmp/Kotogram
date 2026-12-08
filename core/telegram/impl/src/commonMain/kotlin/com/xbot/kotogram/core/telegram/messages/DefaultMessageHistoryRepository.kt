@@ -52,7 +52,7 @@ internal class DefaultMessageHistoryRepository(
         val source = MessageHistorySource(client, chatId, topicId)
         val arrivals = Channel<Message>(Channel.UNLIMITED)
         launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<UpdateNewMessage>().collect { arrivals.send(it.message) }
+            client.updatesOf<UpdateNewMessage>().collect { arrivals.send(it.message) }
         }
         opened.whileOpen(chatId) {
             for (message in arrivals) {

@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface GroupCallRepository {
     val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>>
 
-    val groupCallPaidReactions: Flow<GroupCallPaidReaction>
+    val groupCallPaidReactions: Flow<List<GroupCallPaidReaction>>
+
+    fun acknowledgeGroupCallPaidReaction(reaction: GroupCallPaidReaction)
 
     fun groupCall(groupCallId: Int): Flow<GroupCall?>
 

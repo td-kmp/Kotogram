@@ -69,7 +69,9 @@ class DefaultWalletRepositoryTest {
                 sessions.first { list -> list?.map { it.id } == listOf(2L) }
             }
             tdLib.sendUpdate(client, UpdateTonWalletTonConnectSessionDisconnectRequired(sessionIds = [2]))
-            toDisconnect.first { it == listOf(2L) }
+            toDisconnect.first { it == setOf(2L) }
+            tonConnect.acknowledgeTonConnectSessionsToDisconnect([2L])
+            toDisconnect.first { it?.isEmpty() == true }
         }
     }
 

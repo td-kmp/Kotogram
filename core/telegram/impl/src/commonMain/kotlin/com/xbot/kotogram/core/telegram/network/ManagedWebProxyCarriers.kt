@@ -5,7 +5,6 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -14,7 +13,6 @@ import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.ProcessWebProxyCarrierMessage
 import io.xbot.tdlib.api.ReportWebProxyCarrierError
 import io.xbot.tdlib.api.TdFunction
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateWebProxyCarrierClosed
 import io.xbot.tdlib.api.UpdateWebProxyCarrierData
 import io.xbot.tdlib.api.UpdateWebProxyCarrierOpened
@@ -36,7 +34,6 @@ import kotlinx.coroutines.launch
 class ManagedWebProxyCarriers(
     private val client: TdClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
     private val bindings: ApplicationBindings,
     private val wakeupManager: DefaultSharedWakeupManager,
 ) : ManagedOperation {
@@ -44,7 +41,7 @@ class ManagedWebProxyCarriers(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val pages = HashMap<Int, WebProxyCarrierPage>()
             try {
-                store.actionsOf<Update>().collect { update ->
+                client.updates.collect { update ->
                     when (update) {
                         is UpdateWebProxyCarrierOpened -> {
                             pages.remove(update.carrier.id)?.close()

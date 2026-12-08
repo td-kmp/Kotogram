@@ -3,7 +3,6 @@ package com.xbot.kotogram.core.telegram.auth
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -33,7 +32,6 @@ import kotlin.uuid.Uuid
 class GeneratedPhotos(
     private val client: TdClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
 ) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, ByteArray>())
 
@@ -50,7 +48,7 @@ class GeneratedPhotos(
 
     override fun start() {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<UpdateFileGenerationStart>().collect { update ->
+            client.updatesOf<UpdateFileGenerationStart>().collect { update ->
                 if (update.conversion.startsWith(CONVERSION_PREFIX)) generate(update)
             }
         }

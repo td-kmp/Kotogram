@@ -229,7 +229,8 @@ internal class AccountStore(
   - **a loaded list** (§6).
 
   Mixed slices are split by field. In `privacy`, the rules are pushed (`updateUserPrivacySettingRules`), while the read-date and new-chat settings are requested. Step 2 classifies all 33 slices before it moves any write, and G3 follows from the kind.
-- **Own writes** are named transforms of the state, shared with the update cases that change the same slice. For example, `AccountState.withBlockedPage(list, page)` is called as `store.update { it.withBlockedPage(list, page) }`.
+- **Own writes** are named transforms of a slice, in the slice's reducer file next to the update cases they share helpers with. For example, `privacy.withSessions(sessions)` is applied as `store.update { it.copy(privacy = it.privacy.withSessions(sessions)) }` (step 3).
+  - A slice that no update writes keeps its transforms in `extensions/XStateExt.kt` (only `ChatSearchStateExt.kt`).
 - **Views:**
   - `view(read)`: `map` plus identity `distinctUntilChanged`;
   - `stateView(read)`: `stateIn(Eagerly)` for code that reads `.value`;
@@ -241,9 +242,12 @@ internal class AccountStore(
   - `BufferedEvents`.
 - **What stays:** `StoreState`, compared by identity.
 - **Reacting to TDLib's events.** A follower collects `client.updatesOf<T>()`. Anything the user must see becomes state.
+  - **Found in step 3:** tdlib-kmp's flows of one class don't keep TDLib's order across classes. A follower that needs it reads `client.updates` and filters: future login tokens before `Closed`, file generation's start and stop, the web proxy carrier's open, data and close, scheduled messages, and the history.
 - **Where today's `bufferedEvents` users go:**
   - Call signalling data goes to the call engine's own follower, started with the graph, so nothing is lost. Today it can be dropped by a `Channel(64, DROP_OLDEST)`.
   - The speed-limit notice, a web app's sent message, story post results, paid reactions in group calls and TonConnect's disconnect requests become pending values in their slices. A screen shows one and acknowledges it.
+    - Paid reactions keep only the latest 64 while no screen acknowledges them, as the old buffer did (my own limit).
+    - Closing a web app acknowledges its sent message.
 
 ## 5. Order of updates and answers
 
@@ -628,6 +632,14 @@ A bridge in both directions would have cost more than the move itself: app singl
 - The old `PagedList` (similar chats, active stories) became `LoadedList`, so the API has one list type.
 - Tests: `LoadedListExtTest` (counts on removals), `DefaultPagedContextTest` (a drop racing a new viewer, sixteen loads at once asking once), and the 14 repository tests through a test view (`ViewedContext`).
 - The chat list's order is (e) in §6.3, chosen by measurement: as fast as an index for one change, as cheap as today on a load.
+
+**Step 3, second part (no action log): done.**
+- The 70 own actions became named transforms in their slices' reducer files, by script (`scratchpad/metro/actions_to_transforms.py`), and the 80 `dispatch` calls became `store.update`.
+- `changes`, `StoreChange`, `actionsOf`, `dispatch`, `AccountAction` and `BufferedEvents` are gone. The store only folds TDLib's updates, and the reducers take `Update`.
+- Eleven followers moved to `updatesOf`, or to `client.updates` where they need TDLib's order across classes.
+- `AccountLoggedOut` and `SuggestedLanguagePack` became `options.loggedOut` and `options.suggestedLanguagePackId` (R2).
+- The chat search slice has no update case left, so its reducer is gone.
+- **Left for step 3:** `cached` and `Loadable`, the slice classification with G3 fills, the `files` slice, and the cost of the `when` dispatch on the JVM and wasm.
 
 ## Sources
 

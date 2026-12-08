@@ -22,6 +22,7 @@ import io.xbot.tdlib.api.UpdateStoryStealthMode
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class DefaultStoryRepositoryTest {
     private val root = Files.createTempDirectory("kotogram-stories").toString()
@@ -59,7 +60,10 @@ class DefaultStoryRepositoryTest {
             tdLib.sendUpdate(client, UpdateStoryPostSucceeded(story = story(2), oldStoryId = POSTING))
 
             stories.storyUploadProgress.first { it.isEmpty() }
-            results.first { (it as? StoryPostResult.Succeeded)?.story?.id == 2 }
+            val posted = results.first { it?.isNotEmpty() == true }!!.single()
+            assertEquals(2, (posted as StoryPostResult.Succeeded).story.id)
+            stories.acknowledgeStoryPostResult(posted)
+            results.first { it?.isEmpty() == true }
         }
     }
 

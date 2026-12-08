@@ -9,7 +9,9 @@ import io.xbot.tdlib.api.TonConnectSessionEventId
 import kotlinx.coroutines.flow.Flow
 
 interface TonConnectRepository {
-    val tonConnectSessionsToDisconnect: Flow<List<Long>>
+    val tonConnectSessionsToDisconnect: Flow<Set<Long>>
+
+    fun acknowledgeTonConnectSessionsToDisconnect(sessionIds: Collection<Long>)
 
     fun tonConnectSessions(): Flow<List<TonConnectSession>?>
 

@@ -4,12 +4,12 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.extensions.connectingAffiliateProgram
-import com.xbot.kotogram.core.telegram.extensions.disconnectingAffiliateProgram
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.FoundAffiliateProgramsKey
+import com.xbot.kotogram.core.telegram.store.connectingAffiliateProgram
+import com.xbot.kotogram.core.telegram.store.disconnectingAffiliateProgram
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn

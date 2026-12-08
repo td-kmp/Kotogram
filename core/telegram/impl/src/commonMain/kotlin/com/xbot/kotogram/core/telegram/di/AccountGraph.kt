@@ -4,7 +4,6 @@ package com.xbot.kotogram.core.telegram.di
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.core.telegram.account.AccountLoggedOut
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.account.FutureLoginTokens
 import com.xbot.kotogram.core.telegram.account.InstanceOptions
@@ -41,7 +40,6 @@ interface AccountGraph :
     val managedOperations: Set<ManagedOperation>
     val instanceOptions: InstanceOptions
     val selfUserOptions: SelfUserOptions
-    val accountLoggedOut: AccountLoggedOut
     val futureLoginTokens: FutureLoginTokens
     val notifications: NotificationRepository
     val peers: PeerRepository

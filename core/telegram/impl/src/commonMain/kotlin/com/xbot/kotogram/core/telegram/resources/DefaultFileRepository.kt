@@ -8,7 +8,6 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
@@ -44,7 +43,6 @@ import kotlinx.coroutines.withContext
 @Inject
 @SingleIn(AccountScope::class)
 class DefaultFileRepository(
-    private val store: AccountStore,
     private val client: TdClient,
     private val downloads: FileDownloads,
     private val inputFiles: InputFiles,
@@ -61,7 +59,7 @@ class DefaultFileRepository(
         var isUpdated = false
         // Workaround: updates have no replay, so the file's updates are followed before TDLib is asked for it.
         launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<UpdateFile>().collect { update ->
+            client.updatesOf<UpdateFile>().collect { update ->
                 if (update.file.id == file.id) {
                     order.withLock {
                         isUpdated = true
