@@ -40,17 +40,8 @@ kotlin {
         implementation(libs.androidx.lifecycle.runtime.compose)
         implementation(libs.androidx.lifecycle.viewmodel.navigation3)
         implementation(libs.androidx.navigation3.ui)
-        implementation(libs.orbit.core)
         implementation(libs.metrox.viewmodel.compose)
-        implementation(libs.orbit.viewmodel)
-        implementation(libs.orbit.compose)
 
         implementation(libs.kotlinx.coroutines.core)
-    }
-
-    sourceSets {
-        jvmTest.dependencies {
-            implementation(libs.orbit.test)
-        }
     }
 }

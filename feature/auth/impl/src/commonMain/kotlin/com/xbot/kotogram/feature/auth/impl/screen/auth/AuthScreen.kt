@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -31,14 +32,13 @@ import com.xbot.kotogram.feature.auth.impl.screen.premiumpurchase.PremiumPurchas
 import com.xbot.kotogram.feature.auth.impl.screen.qr.QrScreen
 import com.xbot.kotogram.feature.auth.impl.screen.registration.RegistrationScreen
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun AuthScreen(
     viewModel: AuthViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val onBack = { viewModel.onAction(AuthScreenAction.OnBack) }
     val laptop = LocalMediaQueryInfo.current.isLaptop
     val onFirstStep = !state.hasLeftFirstStep

@@ -1,5 +1,6 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
+import androidx.lifecycle.viewModelScope
 import com.xbot.kotogram.feature.auth.api.AuthStep
 import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
 import com.xbot.kotogram.feature.auth.impl.FakeUnauthorizedAuthRepository
@@ -11,10 +12,14 @@ import io.xbot.tdlib.api.AuthorizationStateWaitCode
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.AuthorizationStateWaitPassword
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.orbitmvi.orbit.test.testWithInternalState
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -115,19 +120,18 @@ class AuthViewModelTest {
         action: AuthScreenAction? = null,
         afterAction: () -> Unit = {},
     ): AuthScreenState {
-        lateinit var state: AuthScreenState
-        AuthViewModel(flow, LoginEntry(flow), repository, accounts).testWithInternalState(this) {
-            val onCreate = runOnCreate()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = AuthViewModel(flow, LoginEntry(flow), repository, accounts)
             runCurrent()
-            action?.let(containerHost::onAction)
+            action?.let(viewModel::onAction)
             runCurrent()
             afterAction()
             runCurrent()
-            state = containerHost.container.stateFlow.value
-            onCreate.cancel()
-            cancelAndIgnoreRemainingItems()
+            return viewModel.state.value.also { viewModel.viewModelScope.cancel() }
+        } finally {
+            Dispatchers.resetMain()
         }
-        return state
     }
 
     private val waitCode = AuthorizationStateWaitCode(

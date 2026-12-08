@@ -1,16 +1,21 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
+import androidx.lifecycle.viewModelScope
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
 import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
 import com.xbot.kotogram.feature.auth.impl.FakeLocalizationRepository
 import com.xbot.kotogram.feature.auth.impl.FakeSuggestedLocalizationRepository
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.orbitmvi.orbit.test.testWithInternalState
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -57,17 +62,16 @@ class LanguageSuggestionViewModelTest {
     }
 
     private suspend fun TestScope.state(action: LanguageSuggestionAction? = null): LanguageSuggestionState {
-        lateinit var state: LanguageSuggestionState
-        LanguageSuggestionViewModel(suggestions, localizations, accounts).testWithInternalState(this) {
-            val onCreate = runOnCreate()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = LanguageSuggestionViewModel(suggestions, localizations, accounts)
             runCurrent()
-            action?.let(containerHost::onAction)
+            action?.let(viewModel::onAction)
             runCurrent()
-            state = containerHost.container.stateFlow.value
-            onCreate.cancel()
-            cancelAndIgnoreRemainingItems()
+            return viewModel.state.value.also { viewModel.viewModelScope.cancel() }
+        } finally {
+            Dispatchers.resetMain()
         }
-        return state
     }
 }
 

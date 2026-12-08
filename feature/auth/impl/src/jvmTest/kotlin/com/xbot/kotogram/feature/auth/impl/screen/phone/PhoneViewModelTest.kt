@@ -3,6 +3,7 @@ package com.xbot.kotogram.feature.auth.impl.screen.phone
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import arrow.core.left
 import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeRequestError
 import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
@@ -14,10 +15,14 @@ import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
 import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.CountryInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.orbitmvi.orbit.test.testWithInternalState
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -64,7 +69,7 @@ class PhoneViewModelTest {
         loginEntry.pendingPhoneNumber.value = entered
         val viewModel =
             PhoneViewModel(SavedStateHandle(), loginEntry, FakeCountryRepository([russia]), repository, accounts)
-        val initial = viewModel.container.stateFlow.value
+        val initial = viewModel.state.value
         assertEquals(uzbekistan, initial.country)
         assertEquals(entered.callingCode + entered.number, viewModel.phoneNumber.text.toString())
         assertTrue(initial.isSubmitting)
@@ -111,30 +116,28 @@ class PhoneViewModelTest {
     private fun phoneNumber(state: PhoneScreenState) = state.callingCode + state.number
 
     private suspend fun TestScope.phoneScreen(vararg steps: PhoneViewModel.() -> Unit): PhoneScreenState {
-        lateinit var state: PhoneScreenState
-        val viewModel = PhoneViewModel(
-            SavedStateHandle(),
-            loginEntry,
-            FakeCountryRepository([russia, uzbekistan]),
-            repository,
-            accounts,
-        )
-        viewModel.testWithInternalState(this) {
-            val onCreate = runOnCreate()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = PhoneViewModel(
+                SavedStateHandle(),
+                loginEntry,
+                FakeCountryRepository([russia, uzbekistan]),
+                repository,
+                accounts,
+            )
             runCurrent()
             steps.forEach { step ->
-                containerHost.step()
+                viewModel.step()
                 // Workaround: no Compose frame here to send the edits to snapshotFlow.
                 Snapshot.sendApplyNotifications()
                 runCurrent()
                 Snapshot.sendApplyNotifications()
                 runCurrent()
             }
-            state = containerHost.container.stateFlow.value
-            onCreate.cancel()
-            cancelAndIgnoreRemainingItems()
+            return viewModel.state.value.also { viewModel.viewModelScope.cancel() }
+        } finally {
+            Dispatchers.resetMain()
         }
-        return state
     }
 
     private fun country(

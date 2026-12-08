@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.component.Button
@@ -58,7 +59,6 @@ import io.xbot.tdlib.api.ConnectionState
 import io.xbot.tdlib.api.Sticker
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun ChatListScreen(
@@ -69,7 +69,7 @@ internal fun ChatListScreen(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(list) {
         viewModel.onAction(ChatListScreenAction.OnFolderSelect(list))
     }

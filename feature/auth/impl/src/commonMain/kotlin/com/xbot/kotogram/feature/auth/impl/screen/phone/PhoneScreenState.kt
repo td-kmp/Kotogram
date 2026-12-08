@@ -12,6 +12,7 @@ internal data class PhoneScreenState(
     val isAcceptingNumber: Boolean = false,
     val isCountryPickerVisible: Boolean = false,
     val isSubmitting: Boolean = false,
+    val isSubmitted: Boolean = false,
     val error: StringResource? = null,
 ) {
     val canSubmit: Boolean

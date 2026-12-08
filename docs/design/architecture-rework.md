@@ -675,6 +675,18 @@ A bridge in both directions would have cost more than the move itself: app singl
 - Tests: two signed-in directories and an interrupted sign-in under an empty registry, a refused key, a directory TDLib can't open.
 - **Left for step 5:** the structural part, `Accounts` in place of `SharedAccountContext`, `TdlibInstances`, `ManagedCleanupAccounts` and `AccountManager`, with the registry's pure transforms and `DeviceTokenRegistration`.
 
+**Step 6 (UI): done.** Orbit is gone from the catalog, the builds and the 12 ViewModels.
+- **Auth screens (9).** Commands and TDLib's authorization state both write the state, so it is a `StateFlow` with an explicit backing field. The work Orbit started on create runs in `init`.
+  - Commands are functions that launch in `viewModelScope`.
+  - A converter did the mechanical part: `reduce` → `state.update`, `intent` → `viewModelScope.launch` (`scratchpad/metro/orbit_to_statein.py`).
+- **Chat screens (3)** followed TDLib only while subscribed (`repeatOnSubscription`). Each is now `stateIn(viewModelScope, WhileSubscribed(5_000), …)`.
+  - The chat screen maps its peer.
+  - Search and the list keep a private screen state that their commands write, and a `channelFlow` follows the repositories while it is collected.
+- **The phone screen's only side effect** became state, `isSubmitted`, which the screen acknowledges with `onSubmitShown()` after calling `onSubmit` (§7).
+- **Screens** collect with `collectAsStateWithLifecycle()`.
+- **Tests** set a test `Main` dispatcher on `runTest`'s scheduler and read `state.value`, instead of orbit-test.
+- **ViewModel bindings.** With Orbit's second supertype gone, `@ContributesIntoMap` no longer needs `binding<ViewModel>()` (S2).
+
 ## Sources
 
 - **Metro:**

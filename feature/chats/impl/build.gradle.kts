@@ -37,9 +37,6 @@ kotlin {
         implementation(libs.androidx.lifecycle.viewmodel.compose)
         implementation(libs.androidx.lifecycle.runtime.compose)
         implementation(libs.androidx.navigation3.ui)
-        implementation(libs.orbit.core)
-        implementation(libs.orbit.viewmodel)
-        implementation(libs.orbit.compose)
 
         implementation(libs.metrox.viewmodel.compose)
         implementation(libs.kotlinx.coroutines.core)

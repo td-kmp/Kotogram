@@ -50,7 +50,6 @@ qrose = "1.3.1"
 nucleus = "3.0.3"
 nna = "0.8.0"
 roborazzi = "1.77.0"
-orbit = "12.0.1"
 metro = "1.6.1"
 leakcanary = "2.14"
 buildkonfig = "0.23.0"
@@ -136,10 +135,6 @@ nucleus-notification-common = { group = "dev.nucleusframework", name = "nucleus.
 nucleus-application = { group = "dev.nucleusframework", name = "nucleus.nucleus-application", version.ref = "nucleus" }
 nucleus-window-runtime = { group = "dev.nucleusframework", name = "nucleus.window-runtime", version.ref = "nucleus" }
 nucleus-window-material3 = { group = "dev.nucleusframework", name = "nucleus.window-material3", version.ref = "nucleus" }
-orbit-core = { group = "org.orbit-mvi", name = "orbit-core", version.ref = "orbit" }
-orbit-viewmodel = { group = "org.orbit-mvi", name = "orbit-viewmodel", version.ref = "orbit" }
-orbit-compose = { group = "org.orbit-mvi", name = "orbit-compose", version.ref = "orbit" }
-orbit-test = { group = "org.orbit-mvi", name = "orbit-test", version.ref = "orbit" }
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 metro-runtime = { group = "dev.zacsweers.metro", name = "runtime", version.ref = "metro" }
 metrox-viewmodel = { group = "dev.zacsweers.metro", name = "metrox-viewmodel", version.ref = "metro" }

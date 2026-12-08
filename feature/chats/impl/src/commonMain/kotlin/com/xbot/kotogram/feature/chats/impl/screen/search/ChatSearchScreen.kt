@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
@@ -50,7 +51,6 @@ import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreenStyle
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreenStyleScope
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.SampleRows
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun ChatSearchScreen(
@@ -59,7 +59,7 @@ internal fun ChatSearchScreen(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val hosted = LocalNavigationSuite.current.search
     if (hosted != null) {
         LaunchedEffect(hosted, viewModel) {

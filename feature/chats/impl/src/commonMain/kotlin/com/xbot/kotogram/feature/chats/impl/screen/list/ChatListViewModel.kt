@@ -1,6 +1,7 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.xbot.kotogram.core.designsystem.component.AvatarShape
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
@@ -23,16 +24,17 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.orbitmvi.orbit.OrbitContainerHost
-import org.orbitmvi.orbit.syntax.Syntax
-import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 @Inject
 @ViewModelKey
@@ -43,59 +45,63 @@ internal class ChatListViewModel(
     private val folderRepository: ChatFolderRepository,
     private val customEmojiRepository: CustomEmojiRepository,
     private val networkRepository: NetworkRepository,
-) : ViewModel(),
-    OrbitContainerHost<ChatListScreenState, ChatListScreenState, Nothing> {
+) : ViewModel() {
 
     private val selected = MutableStateFlow<ChatList>(ChatListMain)
     private val count = MutableStateFlow(INITIAL_COUNT)
     private val requestedTopics = HashSet<Long>()
 
+    private val screen = MutableStateFlow(ChatListScreenState())
+
+    val state: StateFlow<ChatListScreenState> = channelFlow {
+        launch { follow() }
+        screen.collect(::send)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), screen.value)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val container = orbitContainer<ChatListScreenState, Nothing>(ChatListScreenState()) {
-        repeatOnSubscription {
-            coroutineScope {
-                launch {
-                    folderRepository.folders.collect { folders ->
-                        reduce { state.copy(tabs = folders?.entries.orEmpty()) }
-                    }
+    private suspend fun follow() {
+        coroutineScope {
+            launch {
+                folderRepository.folders.collect { folders ->
+                    screen.update { it.copy(tabs = folders?.entries.orEmpty()) }
                 }
-                launch {
-                    chatListRepository.archive().collect { archive -> reduce { state.copy(archive = archive) } }
-                }
-                launch {
-                    networkRepository.networkState.delayedAfterReady().collect { connection ->
-                        reduce { state.copy(connection = connection) }
-                    }
-                }
-                launch { chatListRepository.loadMore(ChatListArchive) }
-                launch {
-                    for (list in [StoryListMain, StoryListArchive]) {
-                        do {
-                            val hasMore = storyListRepository.loadMoreActiveStories(list).getOrNull() == true
-                        } while (hasMore)
-                    }
-                }
-                val latestRows = Channel<List<ChatListRow>>(Channel.CONFLATED)
-                launch {
-                    for (rows in latestRows) {
-                        resolveCustomEmoji(rows)
-                        loadForumTopics(rows)
-                    }
-                }
-                selected
-                    .flatMapLatest { list ->
-                        val mapper = ChatListRowMapper()
-                        count.flatMapLatest { shown -> chatListRepository.chatList(list, shown) }
-                            .map(mapper::map)
-                            .distinctUntilChanged { old, new -> old === new }
-                    }
-                    .flowOn(Dispatchers.Default)
-                    .conflate()
-                    .collect { rows ->
-                        reduce { state.copy(rows = rows) }
-                        latestRows.trySend(rows)
-                    }
             }
+            launch {
+                chatListRepository.archive().collect { archive -> screen.update { it.copy(archive = archive) } }
+            }
+            launch {
+                networkRepository.networkState.delayedAfterReady().collect { connection ->
+                    screen.update { it.copy(connection = connection) }
+                }
+            }
+            launch { chatListRepository.loadMore(ChatListArchive) }
+            launch {
+                for (list in [StoryListMain, StoryListArchive]) {
+                    do {
+                        val hasMore = storyListRepository.loadMoreActiveStories(list).getOrNull() == true
+                    } while (hasMore)
+                }
+            }
+            val latestRows = Channel<List<ChatListRow>>(Channel.CONFLATED)
+            launch {
+                for (rows in latestRows) {
+                    resolveCustomEmoji(rows)
+                    loadForumTopics(rows)
+                }
+            }
+            selected
+                .flatMapLatest { list ->
+                    val mapper = ChatListRowMapper()
+                    count.flatMapLatest { shown -> chatListRepository.chatList(list, shown) }
+                        .map(mapper::map)
+                        .distinctUntilChanged { old, new -> old === new }
+                }
+                .flowOn(Dispatchers.Default)
+                .conflate()
+                .collect { rows ->
+                    screen.update { it.copy(rows = rows) }
+                    latestRows.trySend(rows)
+                }
         }
     }
 
@@ -107,11 +113,11 @@ internal class ChatListViewModel(
         }
     }
 
-    private suspend fun Syntax<ChatListScreenState, Nothing>.resolveCustomEmoji(rows: List<ChatListRow>) {
-        val missing = rows.flatMapTo(HashSet()) { it.customEmojiIds } - state.customEmoji.keys
+    private suspend fun resolveCustomEmoji(rows: List<ChatListRow>) {
+        val missing = rows.flatMapTo(HashSet()) { it.customEmojiIds } - screen.value.customEmoji.keys
         if (missing.isEmpty()) return
         customEmojiRepository.stickers(missing).onRight { found ->
-            reduce { state.copy(customEmoji = state.customEmoji + found) }
+            screen.update { it.copy(customEmoji = it.customEmoji + found) }
         }
     }
 
@@ -124,10 +130,10 @@ internal class ChatListViewModel(
         }
     }
 
-    private fun onFolderSelect(chatList: ChatList) = intent {
-        if (chatList == state.selected) return@intent
-        reduce {
-            state.copy(
+    private fun onFolderSelect(chatList: ChatList) {
+        if (chatList == screen.value.selected) return
+        screen.update {
+            it.copy(
                 selected = chatList,
                 rows = [],
                 isComplete = false,
@@ -139,17 +145,17 @@ internal class ChatListViewModel(
     }
 
     // Adapted from ChatListUI's ChatListNode: more of the list is asked for as its end comes into view.
-    private fun onEndReached() = intent {
-        if (state.rows.size >= count.value) {
+    private fun onEndReached() = viewModelScope.launch {
+        if (screen.value.rows.size >= count.value) {
             count.update { it + COUNT_STEP }
-            return@intent
+            return@launch
         }
-        if (state.isLoading || state.isComplete) return@intent
-        val list = state.selected
-        reduce { state.copy(isLoading = true, loadFailed = false) }
+        if (screen.value.isLoading || screen.value.isComplete) return@launch
+        val list = screen.value.selected
+        screen.update { it.copy(isLoading = true, loadFailed = false) }
         chatListRepository.loadMore(list).fold(
-            ifLeft = { reduce { state.copy(isLoading = false, loadFailed = true) } },
-            ifRight = { hasMore -> reduce { state.copy(isLoading = false, isComplete = !hasMore) } },
+            ifLeft = { screen.update { it.copy(isLoading = false, loadFailed = true) } },
+            ifRight = { hasMore -> screen.update { it.copy(isLoading = false, isComplete = !hasMore) } },
         )
     }
 
@@ -157,5 +163,6 @@ internal class ChatListViewModel(
         // Copied from ChatListUI's ChatListNode: .initial(count: 50).
         const val INITIAL_COUNT = 50
         const val COUNT_STEP = 50
+        const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

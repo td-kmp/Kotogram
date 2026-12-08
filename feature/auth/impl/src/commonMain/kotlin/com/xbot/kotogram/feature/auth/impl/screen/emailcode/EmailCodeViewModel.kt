@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
@@ -20,43 +21,47 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import io.xbot.tdlib.api.AuthorizationStateWaitEmailCode
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.orbitmvi.orbit.OrbitContainerHost
-import org.orbitmvi.orbit.syntax.Syntax
-import org.orbitmvi.orbit.viewmodel.orbitContainer
 
 @AssistedInject
 internal class EmailCodeViewModel(
     @Assisted savedStateHandle: SavedStateHandle,
     private val authRepository: UnauthorizedAuthRepository,
-) : ViewModel(),
-    OrbitContainerHost<EmailCodeScreenState, EmailCodeScreenState, Nothing> {
+) : ViewModel() {
 
     @OptIn(SavedStateHandleSaveableApi::class)
     val code by savedStateHandle.saveable(saver = TextFieldState.Saver) { TextFieldState() }
 
-    override val container = orbitContainer<EmailCodeScreenState, Nothing>(EmailCodeScreenState()) {
-        coroutineScope {
-            launch { followInput() }
-            authRepository.authorizationState
-                .filterIsInstance<AuthorizationStateWaitEmailCode>()
-                .collect { authState ->
-                    reduce {
-                        state.copy(
-                            emailPattern = authState.codeInfo.emailAddressPattern,
-                            codeLength = authState.codeInfo.length,
-                        )
+    val state: StateFlow<EmailCodeScreenState>
+        field = MutableStateFlow(EmailCodeScreenState())
+
+    init {
+        viewModelScope.launch {
+            coroutineScope {
+                launch { followInput() }
+                authRepository.authorizationState
+                    .filterIsInstance<AuthorizationStateWaitEmailCode>()
+                    .collect { authState ->
+                        state.update {
+                            it.copy(
+                                emailPattern = authState.codeInfo.emailAddressPattern,
+                                codeLength = authState.codeInfo.length,
+                            )
+                        }
                     }
-                }
+            }
         }
     }
 
-    private suspend fun Syntax<EmailCodeScreenState, Nothing>.followInput() {
+    private suspend fun followInput() {
         snapshotFlow { code.text.toString() }.drop(1).collect { value ->
-            if (value.isNotEmpty()) reduce { state.copy(error = null) }
-            if (state.codeLength > 0 && value.length == state.codeLength) onSubmit()
+            if (value.isNotEmpty()) state.update { it.copy(error = null) }
+            if (state.value.codeLength > 0 && value.length == state.value.codeLength) onSubmit()
         }
     }
 
@@ -66,13 +71,13 @@ internal class EmailCodeViewModel(
         }
     }
 
-    private fun onSubmit() = intent {
+    private fun onSubmit() = viewModelScope.launch {
         val value = code.text.toString()
-        if (value.isEmpty() || state.isSubmitting) return@intent
-        reduce { state.copy(isSubmitting = true, error = null) }
+        if (value.isEmpty() || state.value.isSubmitting) return@launch
+        state.update { it.copy(isSubmitting = true, error = null) }
         val error = authRepository.checkAuthenticationEmailCode(value).leftOrNull()
         if (error != null) code.clearText()
-        reduce { state.copy(isSubmitting = false, error = error?.localizedMessage()) }
+        state.update { it.copy(isSubmitting = false, error = error?.localizedMessage()) }
     }
 
     @AssistedFactory
