@@ -229,6 +229,14 @@ internal class AccountStore(
   - **a loaded list** (§6).
 
   Mixed slices are split by field. In `privacy`, the rules are pushed (`updateUserPrivacySettingRules`), while the read-date and new-chat settings are requested. Step 2 classifies all 33 slices before it moves any write, and G3 follows from the kind.
+
+  **Step 3 put the kind in the transform's name:**
+  - `with…` writes a requested value from an answer. Examples: chat search, emoji statuses, privacy settings other than the rules, sessions, websites, available gifts, gift collections, installed backgrounds, story albums, owned bots, bot media previews, the application config, the premium state, message summaries.
+  - `filling…` writes a pushed value only when it is absent: `fillingStory`, `fillingActiveStories`, `fillingGroupCall`, `fillingTopDonors`, `fillingPrivacyRules`, `fillingTonConnectSessions`, `fillingGiftAuction`, `fillingDownloads`.
+  - `ListSlot` fields are loaded lists (§6.1).
+  - Every other field is pushed, and only its reducer writes it.
+
+  A script checked that no `with…` transform writes a field an update case also writes. The three that did became `filling…`.
 - **Own writes** are named transforms of a slice, in the slice's reducer file next to the update cases they share helpers with. For example, `privacy.withSessions(sessions)` is applied as `store.update { it.copy(privacy = it.privacy.withSessions(sessions)) }` (step 3).
   - A slice that no update writes keeps its transforms in `extensions/XStateExt.kt` (only `ChatSearchStateExt.kt`).
 - **Views:**
