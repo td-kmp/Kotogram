@@ -13,15 +13,24 @@ import io.xbot.tdlib.api.UpdateNewMessage
 import kotlinx.collections.immutable.persistentSetOf
 
 // Adapted from TelegramCore's PendingMessageManager: what is being sent, and how far each upload has got.
-internal val PendingMessagesReducer = reducer(AccountState::pendingMessages, { copy(pendingMessages = it) }) {
-    on<UpdateNewMessage> { update ->
+internal fun AccountState.reducePendingMessages(action: Any): AccountState {
+    val reduced = pendingMessages.reduce(action)
+    return if (reduced === pendingMessages) this else copy(pendingMessages = reduced)
+}
+
+private fun PendingMessagesState.reduce(action: Any): PendingMessagesState = when (action) {
+    is UpdateNewMessage -> action.let { update ->
         val message = update.message
         if (message.sendingState is MessageSendingStatePending) adding(message) else this
     }
-    on<UpdateMessageSendSucceeded> { removing(it.message.chatId, [it.oldMessageId]) }
-    on<UpdateMessageSendFailed> { removing(it.message.chatId, [it.oldMessageId]) }
-    on<UpdateDeleteMessages> { removing(it.chatId, it.messageIds) }
-    on<UpdateFile> { update ->
+
+    is UpdateMessageSendSucceeded -> action.let { removing(it.message.chatId, [it.oldMessageId]) }
+
+    is UpdateMessageSendFailed -> action.let { removing(it.message.chatId, [it.oldMessageId]) }
+
+    is UpdateDeleteMessages -> action.let { removing(it.chatId, it.messageIds) }
+
+    is UpdateFile -> action.let { update ->
         val progress = update.file.uploadProgress
         val changed = uploads.filter { it.value.fileId == update.file.id && it.value.progress != progress }
         if (changed.isEmpty()) {
@@ -34,6 +43,8 @@ internal val PendingMessagesReducer = reducer(AccountState::pendingMessages, { c
             )
         }
     }
+
+    else -> this
 }
 
 private fun PendingMessagesState.adding(message: Message): PendingMessagesState {

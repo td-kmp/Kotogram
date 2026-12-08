@@ -10,48 +10,55 @@ import io.xbot.tdlib.api.UpdateUser
 import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.api.UpdateUserStatus
 
-internal val PeersReducer = reducer(AccountState::peers, { copy(peers = it) }) {
-    on<UpdateUser> { copy(users = users.putting(it.user.id, it.user)) }
+internal fun AccountState.reducePeers(action: Any): AccountState {
+    val reduced = peers.reduce(action)
+    return if (reduced === peers) this else copy(peers = reduced)
+}
 
-    on<UpdateUserStatus> { update ->
+private fun PeersState.reduce(action: Any): PeersState = when (action) {
+    is UpdateUser -> action.let { copy(users = users.putting(it.user.id, it.user)) }
+
+    is UpdateUserStatus -> action.let { update ->
         users[update.userId]?.let { user ->
             copy(users = users.putting(user.id, user.copy(status = update.status)))
         } ?: this
     }
 
-    on<UpdateBasicGroup> { update ->
+    is UpdateBasicGroup -> action.let { update ->
         copy(
             basicGroups = basicGroups.putting(update.basicGroup.id, update.basicGroup),
         )
     }
 
-    on<UpdateSupergroup> { update ->
+    is UpdateSupergroup -> action.let { update ->
         copy(
             supergroups = supergroups.putting(update.supergroup.id, update.supergroup),
         )
     }
 
-    on<UpdateSecretChat> { update ->
+    is UpdateSecretChat -> action.let { update ->
         copy(
             secretChats = secretChats.putting(update.secretChat.id, update.secretChat),
         )
     }
 
-    on<UpdateUserFullInfo> { update ->
+    is UpdateUserFullInfo -> action.let { update ->
         copy(
             userFullInfos = userFullInfos.putting(update.userId, update.userFullInfo),
         )
     }
 
-    on<UpdateBasicGroupFullInfo> { update ->
+    is UpdateBasicGroupFullInfo -> action.let { update ->
         copy(
             basicGroupFullInfos = basicGroupFullInfos.putting(update.basicGroupId, update.basicGroupFullInfo),
         )
     }
 
-    on<UpdateSupergroupFullInfo> { update ->
+    is UpdateSupergroupFullInfo -> action.let { update ->
         copy(
             supergroupFullInfos = supergroupFullInfos.putting(update.supergroupId, update.supergroupFullInfo),
         )
     }
+
+    else -> this
 }

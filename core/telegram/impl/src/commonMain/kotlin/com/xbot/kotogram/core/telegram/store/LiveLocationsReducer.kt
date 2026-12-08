@@ -6,7 +6,12 @@ import io.xbot.tdlib.api.UpdateActiveLiveLocationMessages
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
-internal val LiveLocationsReducer =
-    reducer(AccountState::activeLiveLocationMessages, { copy(activeLiveLocationMessages = it) }) {
-        on<UpdateActiveLiveLocationMessages> { it.messages.toPersistentList() }
-    }
+internal fun AccountState.reduceLiveLocations(action: Any): AccountState {
+    val reduced = activeLiveLocationMessages.reduce(action)
+    return if (reduced === activeLiveLocationMessages) this else copy(activeLiveLocationMessages = reduced)
+}
+
+private fun PersistentList<Message>.reduce(action: Any): PersistentList<Message> = when (action) {
+    is UpdateActiveLiveLocationMessages -> action.let { it.messages.toPersistentList() }
+    else -> this
+}

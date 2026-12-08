@@ -3,20 +3,29 @@ package com.xbot.kotogram.core.telegram.store
 import io.xbot.tdlib.api.StoryAlbum
 import io.xbot.tdlib.api.UpdateStoryListChatCount
 
-internal val StoryListsReducer = reducer(AccountState::storyLists, { copy(storyLists = it) }) {
-    on<UpdateStoryListChatCount> { copy(chatCounts = chatCounts.putting(it.storyList, it.chatCount)) }
+internal fun AccountState.reduceStoryLists(action: Any): AccountState {
+    val reduced = storyLists.reduce(action)
+    return if (reduced === storyLists) this else copy(storyLists = reduced)
+}
 
-    on<StoryListsAction.ActiveListLoaded> {
+private fun StoryListsState.reduce(action: Any): StoryListsState = when (action) {
+    is UpdateStoryListChatCount -> action.let { copy(chatCounts = chatCounts.putting(it.storyList, it.chatCount)) }
+
+    is StoryListsAction.ActiveListLoaded -> action.let {
         copy(activeListCanLoadMore = activeListCanLoadMore.putting(it.storyList, it.canLoadMore))
     }
-    on<StoryListsAction.AlbumsLoaded> { copy(albums = albums.putting(it.chatId, it.albums)) }
-    on<StoryListsAction.AlbumCreated> { created -> editingAlbums(created.chatId) { it + created.album } }
-    on<StoryListsAction.AlbumsReordered> { reordered ->
+
+    is StoryListsAction.AlbumsLoaded -> action.let { copy(albums = albums.putting(it.chatId, it.albums)) }
+
+    is StoryListsAction.AlbumCreated -> action.let { created -> editingAlbums(created.chatId) { it + created.album } }
+
+    is StoryListsAction.AlbumsReordered -> action.let { reordered ->
         editingAlbums(reordered.chatId) { albums ->
             albums.sortedBy { album -> reordered.storyAlbumIds.indexOf(album.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
         }
     }
-    on<StoryListsAction.AlbumDeleted> { deleted ->
+
+    is StoryListsAction.AlbumDeleted -> action.let { deleted ->
         editingAlbums(deleted.chatId) { albums ->
             albums.filter {
                 it.id !=
@@ -24,8 +33,12 @@ internal val StoryListsReducer = reducer(AccountState::storyLists, { copy(storyL
             }
         }
     }
-    on<StoryListsAction.AlbumRenamed> { replacingAlbum(it.chatId, it.album) }
-    on<StoryListsAction.AlbumChanged> { replacingAlbum(it.chatId, it.album) }
+
+    is StoryListsAction.AlbumRenamed -> action.let { replacingAlbum(it.chatId, it.album) }
+
+    is StoryListsAction.AlbumChanged -> action.let { replacingAlbum(it.chatId, it.album) }
+
+    else -> this
 }
 
 private fun StoryListsState.replacingAlbum(

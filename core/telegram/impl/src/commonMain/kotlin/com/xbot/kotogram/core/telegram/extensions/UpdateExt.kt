@@ -48,3 +48,6 @@ internal val MESSAGE_CHANGES = [
     UpdateMessageFactCheck::class,
     UpdateMessageSuggestedPostInfo::class,
 ]
+
+internal val Update.isMessageChange: Boolean
+    get() = this::class in MESSAGE_CHANGES

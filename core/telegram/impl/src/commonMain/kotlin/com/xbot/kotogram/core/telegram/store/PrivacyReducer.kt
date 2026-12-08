@@ -6,37 +6,56 @@ import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateUnconfirmedSession
 import io.xbot.tdlib.api.UpdateUserPrivacySettingRules
 
-internal val PrivacyReducer = reducer(AccountState::privacy, { copy(privacy = it) }) {
-    on<UpdateUserPrivacySettingRules> { copy(rules = rules.putting(it.setting, it.rules)) }
+internal fun AccountState.reducePrivacy(action: Any): AccountState {
+    val reduced = privacy.reduce(action)
+    return if (reduced === privacy) this else copy(privacy = reduced)
+}
 
-    on<UpdateUnconfirmedSession> { copy(unconfirmedSession = it) }
+@Suppress("CyclomaticComplexMethod")
+private fun PrivacyState.reduce(action: Any): PrivacyState = when (action) {
+    is UpdateUserPrivacySettingRules -> action.let { copy(rules = rules.putting(it.setting, it.rules)) }
 
-    on<PrivacyAction.RulesChanged> { copy(rules = rules.putting(it.setting, it.rules)) }
-    on<PrivacyAction.ReadDateChanged> { copy(readDate = it.settings) }
-    on<PrivacyAction.NewChatChanged> { copy(newChat = it.settings) }
-    on<PrivacyAction.ArchiveChanged> { copy(archive = it.settings) }
-    on<PrivacyAction.AccountTtlChanged> { copy(accountTtl = it.ttl) }
-    on<PrivacyAction.AutoDeleteTimeChanged> { copy(defaultMessageAutoDeleteTime = it.time) }
-    on<PrivacyAction.CloseFriendsChanged> { copy(closeFriendIds = it.userIds) }
+    is UpdateUnconfirmedSession -> action.let { copy(unconfirmedSession = it) }
 
-    on<SessionsAction.Loaded> { copy(sessions = it.sessions) }
-    on<SessionsAction.Terminated> { terminated ->
+    is PrivacyAction.RulesChanged -> action.let { copy(rules = rules.putting(it.setting, it.rules)) }
+
+    is PrivacyAction.ReadDateChanged -> action.let { copy(readDate = it.settings) }
+
+    is PrivacyAction.NewChatChanged -> action.let { copy(newChat = it.settings) }
+
+    is PrivacyAction.ArchiveChanged -> action.let { copy(archive = it.settings) }
+
+    is PrivacyAction.AccountTtlChanged -> action.let { copy(accountTtl = it.ttl) }
+
+    is PrivacyAction.AutoDeleteTimeChanged -> action.let { copy(defaultMessageAutoDeleteTime = it.time) }
+
+    is PrivacyAction.CloseFriendsChanged -> action.let { copy(closeFriendIds = it.userIds) }
+
+    is SessionsAction.Loaded -> action.let { copy(sessions = it.sessions) }
+
+    is SessionsAction.Terminated -> action.let { terminated ->
         editingSessions { sessions.filter { it.id != terminated.sessionId } }
     }
-    on<SessionsAction.OthersTerminated> { editingSessions { sessions.filter(Session::isCurrent) } }
-    on<SessionsAction.Confirmed> { editingSession(it.sessionId) { copy(isUnconfirmed = false) } }
-    on<SessionsAction.CallsToggled> { toggled ->
+
+    is SessionsAction.OthersTerminated -> action.let { editingSessions { sessions.filter(Session::isCurrent) } }
+
+    is SessionsAction.Confirmed -> action.let { editingSession(it.sessionId) { copy(isUnconfirmed = false) } }
+
+    is SessionsAction.CallsToggled -> action.let { toggled ->
         editingSession(toggled.sessionId) { copy(canAcceptCalls = toggled.canAcceptCalls) }
     }
-    on<SessionsAction.SecretChatsToggled> { toggled ->
+
+    is SessionsAction.SecretChatsToggled -> action.let { toggled ->
         editingSession(toggled.sessionId) { copy(canAcceptSecretChats = toggled.canAcceptSecretChats) }
     }
-    on<SessionsAction.InactiveTtlSet> { set ->
+
+    is SessionsAction.InactiveTtlSet -> action.let { set ->
         copy(sessions = sessions?.copy(inactiveSessionTtlDays = set.inactiveSessionTtlDays))
     }
 
-    on<WebsitesAction.Loaded> { copy(websites = it.websites) }
-    on<WebsitesAction.Disconnected> { gone ->
+    is WebsitesAction.Loaded -> action.let { copy(websites = it.websites) }
+
+    is WebsitesAction.Disconnected -> action.let { gone ->
         copy(
             websites = websites?.copy(
                 websites = websites.websites.filter {
@@ -46,7 +65,10 @@ internal val PrivacyReducer = reducer(AccountState::privacy, { copy(privacy = it
             ),
         )
     }
-    on<WebsitesAction.AllDisconnected> { copy(websites = websites?.copy(websites = [])) }
+
+    is WebsitesAction.AllDisconnected -> action.let { copy(websites = websites?.copy(websites = [])) }
+
+    else -> this
 }
 
 private fun PrivacyState.editingSessions(transform: Sessions.() -> List<Session>): PrivacyState =

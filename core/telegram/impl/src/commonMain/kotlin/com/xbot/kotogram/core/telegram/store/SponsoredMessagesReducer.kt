@@ -1,22 +1,34 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.SponsoredMessages
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 
-internal val SponsoredMessagesReducer = reducer(AccountState::sponsoredMessages, { copy(sponsoredMessages = it) }) {
-    on<SponsoredMessagesAction.Loaded> { putting(it.chatId, it.messages) }
-    on<SponsoredMessagesAction.Reported> { reported ->
-        val found = this[reported.chatId]
-        if (found ==
-            null
-        ) this else putting(
-            reported.chatId,
-            found.copy(
-                messages = found.messages.filter {
-                    it.messageId !=
-                        reported.messageId
-                },
-            ),
-        )
-    }
-    on<SponsoredMessagesAction.AdsHidden> { persistentMapOf() }
+internal fun AccountState.reduceSponsoredMessages(action: Any): AccountState {
+    val reduced = sponsoredMessages.reduce(action)
+    return if (reduced === sponsoredMessages) this else copy(sponsoredMessages = reduced)
 }
+
+private fun PersistentMap<Long, SponsoredMessages>.reduce(action: Any): PersistentMap<Long, SponsoredMessages> =
+    when (action) {
+        is SponsoredMessagesAction.Loaded -> action.let { putting(it.chatId, it.messages) }
+
+        is SponsoredMessagesAction.Reported -> action.let { reported ->
+            val found = this[reported.chatId]
+            if (found ==
+                null
+            ) this else putting(
+                reported.chatId,
+                found.copy(
+                    messages = found.messages.filter {
+                        it.messageId !=
+                            reported.messageId
+                    },
+                ),
+            )
+        }
+
+        is SponsoredMessagesAction.AdsHidden -> action.let { persistentMapOf() }
+
+        else -> this
+    }

@@ -16,27 +16,34 @@ import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.api.UpdateStoryStealthMode
 
 // Adapted from TelegramCore's PendingStoryManager: TDLib sends a story being posted as an update before its upload.
-internal val StoriesReducer = reducer(AccountState::stories, { copy(stories = it) }) {
+internal fun AccountState.reduceStories(action: Any): AccountState {
+    val reduced = stories.reduce(action)
+    return if (reduced === stories) this else copy(stories = reduced)
+}
+
+private fun StoriesState.reduce(action: Any): StoriesState = when (action) {
     // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
-    on<StoryLoaded> { if (it.story.fullId in stories) this else withStory(it.story) }
+    is StoryLoaded -> action.let { if (it.story.fullId in stories) this else withStory(it.story) }
 
-    on<UpdateStory> { withStory(it.story) }
+    is UpdateStory -> action.let { withStory(it.story) }
 
-    on<UpdateStoryDeleted> { without(StoryFullId(it.storyPosterChatId, it.storyId)) }
+    is UpdateStoryDeleted -> action.let { without(StoryFullId(it.storyPosterChatId, it.storyId)) }
 
-    on<UpdateStoryPostSucceeded> { update ->
+    is UpdateStoryPostSucceeded -> action.let { update ->
         without(StoryFullId(update.story.posterChatId, update.oldStoryId)).withStory(update.story)
     }
 
-    on<UpdateStoryPostFailed> { without(it.story.fullId) }
+    is UpdateStoryPostFailed -> action.let { without(it.story.fullId) }
 
-    on<UpdateStoryStealthMode> { update ->
+    is UpdateStoryStealthMode -> action.let { update ->
         copy(
             stealthMode = StoryStealthMode(update.activeUntilDate, update.cooldownUntilDate),
         )
     }
 
-    on<UpdateFile> { withUpload(it) }
+    is UpdateFile -> action.let { withUpload(it) }
+
+    else -> this
 }
 
 private fun StoriesState.withStory(story: Story): StoriesState {

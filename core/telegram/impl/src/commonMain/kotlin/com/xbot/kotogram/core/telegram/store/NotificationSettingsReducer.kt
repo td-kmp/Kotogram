@@ -5,12 +5,16 @@ import io.xbot.tdlib.api.UpdateSavedNotificationSounds
 import io.xbot.tdlib.api.UpdateScopeNotificationSettings
 import kotlinx.collections.immutable.toPersistentList
 
-internal val NotificationSettingsReducer = accountReducer {
-    on<UpdateScopeNotificationSettings> {
+internal fun AccountState.reduceNotificationSettings(action: Any): AccountState = when (action) {
+    is UpdateScopeNotificationSettings -> action.let {
         copy(scopeNotificationSettings = scopeNotificationSettings.putting(it.scope, it.notificationSettings))
     }
 
-    on<UpdateReactionNotificationSettings> { copy(reactionNotificationSettings = it.notificationSettings) }
+    is UpdateReactionNotificationSettings -> action.let { copy(reactionNotificationSettings = it.notificationSettings) }
 
-    on<UpdateSavedNotificationSounds> { copy(savedNotificationSoundIds = it.notificationSoundIds.toPersistentList()) }
+    is UpdateSavedNotificationSounds -> action.let {
+        copy(savedNotificationSoundIds = it.notificationSoundIds.toPersistentList())
+    }
+
+    else -> this
 }

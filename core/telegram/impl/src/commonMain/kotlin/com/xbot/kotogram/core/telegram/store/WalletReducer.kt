@@ -6,10 +6,15 @@ import io.xbot.tdlib.api.UpdateTonWalletGaslessTransfersInfo
 import io.xbot.tdlib.api.UpdateTonWalletState
 import io.xbot.tdlib.api.UpdateTonWalletTonConnectSession
 
-internal val WalletReducer = reducer(AccountState::wallet, { copy(wallet = it) }) {
-    on<TonConnectAction.SessionsLoaded> { copy(tonConnectSessions = it.sessions) }
+internal fun AccountState.reduceWallet(action: Any): AccountState {
+    val reduced = wallet.reduce(action)
+    return if (reduced === wallet) this else copy(wallet = reduced)
+}
 
-    on<TonConnectAction.SessionDisconnected> { gone ->
+private fun WalletState.reduce(action: Any): WalletState = when (action) {
+    is TonConnectAction.SessionsLoaded -> action.let { copy(tonConnectSessions = it.sessions) }
+
+    is TonConnectAction.SessionDisconnected -> action.let { gone ->
         copy(
             tonConnectSessions = tonConnectSessions?.filter {
                 it.id !=
@@ -18,11 +23,13 @@ internal val WalletReducer = reducer(AccountState::wallet, { copy(wallet = it) }
         )
     }
 
-    on<UpdateTonWalletState> { copy(tonWalletState = it.state) }
+    is UpdateTonWalletState -> action.let { copy(tonWalletState = it.state) }
 
-    on<UpdateTonWalletGaslessTransfersInfo> { copy(gaslessTransfersInfo = it.info) }
+    is UpdateTonWalletGaslessTransfersInfo -> action.let { copy(gaslessTransfersInfo = it.info) }
 
-    on<UpdateTonWalletTonConnectSession> { withSession(it.session) }
+    is UpdateTonWalletTonConnectSession -> action.let { withSession(it.session) }
+
+    else -> this
 }
 
 private fun WalletState.withSession(session: TonConnectSession): WalletState {

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package com.xbot.kotogram.core.telegram.store
 
 import co.touchlab.kermit.Logger
@@ -12,7 +10,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.xbot.tdlib.client.TdClient
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +22,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.update
-import kotlin.reflect.KClass
 
 // Adapted from Redux's store and TelegramCore's AccountStateManager: every change of the account is an action.
 @ExposeImplBinding
@@ -73,49 +66,41 @@ class AccountStore(
         internal fun reduce(
             state: AccountState,
             action: Any,
-        ): AccountState = routesOf(action).fold(state) { reduced, route -> route(reduced, action) }
+        ): AccountState = REDUCERS.fold(state) { reduced, reduce -> reduced.reduce(action) }
 
-        private val routes = AtomicReference(persistentMapOf<KClass<*>, List<(AccountState, Any) -> AccountState>>())
-
-        // Adapted from redux-kotlin's routed reducers: an action reaches only the cases of its type, found once a type.
-        private fun routesOf(action: Any): List<(AccountState, Any) -> AccountState> =
-            routes.load()[action::class] ?: REDUCERS
-                .flatMap { reducer -> reducer.routes.filterKeys { it.isInstance(action) }.values }
-                .also { found -> routes.update { it.putting(action::class, found) } }
-
-        private val REDUCERS: List<Reducer<*>> = [
-            PeersReducer,
-            ChatSearchReducer,
-            SponsoredMessagesReducer,
-            ChatListsReducer,
-            ChatsReducer,
-            ForumTopicsReducer,
-            ChatActivitiesReducer,
-            ActiveStoriesReducer,
-            NotificationSettingsReducer,
-            NotificationsReducer,
-            StickersReducer,
-            LiveLocationsReducer,
-            ContactsReducer,
-            ReactionsReducer,
-            SpeechRecognitionReducer,
-            OnlineMemberCountsReducer,
-            PaymentsReducer,
-            AccountDataReducer,
-            PrivacyReducer,
-            ThemesReducer,
-            StoriesReducer,
-            StoryListsReducer,
-            WebAppsReducer,
-            BotsReducer,
-            AiComposeReducer,
-            CallsReducer,
-            GroupCallsReducer,
-            NoticesReducer,
-            WalletReducer,
-            OptionsReducer,
-            PendingMessagesReducer,
-            ConnectionStateReducer,
+        private val REDUCERS: List<AccountState.(Any) -> AccountState> = [
+            AccountState::reducePeers,
+            AccountState::reduceChatSearch,
+            AccountState::reduceSponsoredMessages,
+            AccountState::reduceChatLists,
+            AccountState::reduceChats,
+            AccountState::reduceForumTopics,
+            AccountState::reduceChatActivities,
+            AccountState::reduceActiveStories,
+            AccountState::reduceNotificationSettings,
+            AccountState::reduceNotifications,
+            AccountState::reduceStickers,
+            AccountState::reduceLiveLocations,
+            AccountState::reduceContacts,
+            AccountState::reduceReactions,
+            AccountState::reduceSpeechRecognition,
+            AccountState::reduceOnlineMemberCounts,
+            AccountState::reducePayments,
+            AccountState::reduceAccountData,
+            AccountState::reducePrivacy,
+            AccountState::reduceThemes,
+            AccountState::reduceStories,
+            AccountState::reduceStoryLists,
+            AccountState::reduceWebApps,
+            AccountState::reduceBots,
+            AccountState::reduceAiCompose,
+            AccountState::reduceCalls,
+            AccountState::reduceGroupCalls,
+            AccountState::reduceNotices,
+            AccountState::reduceWallet,
+            AccountState::reduceOptions,
+            AccountState::reducePendingMessages,
+            AccountState::reduceConnectionState,
         ]
     }
 }

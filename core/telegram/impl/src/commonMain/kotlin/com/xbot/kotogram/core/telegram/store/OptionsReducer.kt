@@ -5,8 +5,13 @@ import io.xbot.tdlib.api.OptionValueInteger
 import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.UpdateOption
 
-internal val OptionsReducer = reducer(AccountState::options, { copy(options = it) }) {
-    on<UpdateOption> { update ->
+internal fun AccountState.reduceOptions(action: Any): AccountState {
+    val reduced = options.reduce(action)
+    return if (reduced === options) this else copy(options = reduced)
+}
+
+private fun AccountOptions.reduce(action: Any): AccountOptions = when (action) {
+    is UpdateOption -> action.let { update ->
         val value = (update.value as? OptionValueInteger)?.value ?: 0L
         when (update.name) {
             "my_id" -> copy(myUserId = value)
@@ -26,4 +31,6 @@ internal val OptionsReducer = reducer(AccountState::options, { copy(options = it
             else -> this
         }
     }
+
+    else -> this
 }

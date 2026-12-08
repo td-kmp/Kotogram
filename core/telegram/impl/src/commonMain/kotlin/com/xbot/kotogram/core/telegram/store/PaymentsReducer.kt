@@ -7,30 +7,43 @@ import io.xbot.tdlib.api.UpdateActiveGiftAuctions
 import io.xbot.tdlib.api.UpdateGiftAuctionState
 import io.xbot.tdlib.api.UpdateOwnedStarCount
 
-internal val PaymentsReducer = reducer(AccountState::payments, { copy(payments = it) }) {
-    on<UpdateOwnedStarCount> { copy(ownedStarCount = it.starAmount) }
+internal fun AccountState.reducePayments(action: Any): AccountState {
+    val reduced = payments.reduce(action)
+    return if (reduced === payments) this else copy(payments = reduced)
+}
 
-    on<UpdateGiftAuctionState> { update ->
+private fun PaymentsState.reduce(action: Any): PaymentsState = when (action) {
+    is UpdateOwnedStarCount -> action.let { copy(ownedStarCount = it.starAmount) }
+
+    is UpdateGiftAuctionState -> action.let { update ->
         copy(
             giftAuctionStates = giftAuctionStates.putting(update.state.gift.id, update.state),
         )
     }
 
-    on<PaymentsAction.GiftAuctionLoaded> {
+    is PaymentsAction.GiftAuctionLoaded -> action.let {
         copy(giftAuctionStates = giftAuctionStates.putting(it.state.gift.id, it.state))
     }
 
-    on<PaymentsAction.AvailableGiftsLoaded> { copy(availableGifts = it.gifts) }
+    is PaymentsAction.AvailableGiftsLoaded -> action.let { copy(availableGifts = it.gifts) }
 
-    on<GiftCollectionsAction.Loaded> { editingCollections(it.ownerId) { _ -> it.collections } }
-    on<GiftCollectionsAction.Created> { created -> editingCollections(created.ownerId) { it + created.collection } }
-    on<GiftCollectionsAction.Reordered> { reordered ->
+    is GiftCollectionsAction.Loaded -> action.let { editingCollections(it.ownerId) { _ -> it.collections } }
+
+    is GiftCollectionsAction.Created -> action.let { created ->
+        editingCollections(created.ownerId) {
+            it +
+                created.collection
+        }
+    }
+
+    is GiftCollectionsAction.Reordered -> action.let { reordered ->
         editingCollections(reordered.ownerId) { collections ->
             val ordered = reordered.collectionIds.mapNotNull { id -> collections.firstOrNull { it.id == id } }
             ordered + collections.filter { it.id !in reordered.collectionIds }
         }
     }
-    on<GiftCollectionsAction.Deleted> { deleted ->
+
+    is GiftCollectionsAction.Deleted -> action.let { deleted ->
         editingCollections(deleted.ownerId) { list ->
             list.filter {
                 it.id !=
@@ -38,7 +51,8 @@ internal val PaymentsReducer = reducer(AccountState::payments, { copy(payments =
             }
         }
     }
-    on<GiftCollectionsAction.Replaced> { replaced ->
+
+    is GiftCollectionsAction.Replaced -> action.let { replaced ->
         editingCollections(replaced.ownerId) { list ->
             list.map {
                 if (it.id ==
@@ -48,12 +62,14 @@ internal val PaymentsReducer = reducer(AccountState::payments, { copy(payments =
         }
     }
 
-    on<UpdateActiveGiftAuctions> { update ->
+    is UpdateActiveGiftAuctions -> action.let { update ->
         copy(
             giftAuctionStates = giftAuctionStates.puttingAll(update.states.associateBy { it.gift.id }),
             activeGiftAuctions = update.states,
         )
     }
+
+    else -> this
 }
 
 private fun PaymentsState.editingCollections(

@@ -5,10 +5,15 @@ import io.xbot.tdlib.api.UpdateDefaultBackground
 import io.xbot.tdlib.api.UpdateEmojiChatThemes
 import kotlinx.collections.immutable.toPersistentMap
 
-internal val ThemesReducer = reducer(AccountState::themes, { copy(themes = it) }) {
-    on<UpdateEmojiChatThemes> { copy(emojiChatThemes = it.chatThemes) }
+internal fun AccountState.reduceThemes(action: Any): AccountState {
+    val reduced = themes.reduce(action)
+    return if (reduced === themes) this else copy(themes = reduced)
+}
 
-    on<UpdateDefaultBackground> { update ->
+private fun ThemesState.reduce(action: Any): ThemesState = when (action) {
+    is UpdateEmojiChatThemes -> action.let { copy(emojiChatThemes = it.chatThemes) }
+
+    is UpdateDefaultBackground -> action.let { update ->
         val defaults = defaultBackgrounds
         copy(
             defaultBackgrounds = if (update.forDarkTheme) {
@@ -19,10 +24,11 @@ internal val ThemesReducer = reducer(AccountState::themes, { copy(themes = it) }
         )
     }
 
-    on<ThemesAction.InstalledBackgroundsLoaded> {
+    is ThemesAction.InstalledBackgroundsLoaded -> action.let {
         copy(installedBackgrounds = installedBackgrounds.putting(it.forDarkTheme, it.backgrounds))
     }
-    on<ThemesAction.InstalledBackgroundRemoved> { removed ->
+
+    is ThemesAction.InstalledBackgroundRemoved -> action.let { removed ->
         copy(
             installedBackgrounds = installedBackgrounds.mapValues { entry ->
                 entry.value.filter {
@@ -33,4 +39,6 @@ internal val ThemesReducer = reducer(AccountState::themes, { copy(themes = it) }
                 .toPersistentMap(),
         )
     }
+
+    else -> this
 }

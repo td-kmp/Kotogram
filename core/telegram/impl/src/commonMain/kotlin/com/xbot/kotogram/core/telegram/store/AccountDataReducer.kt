@@ -5,22 +5,34 @@ import io.xbot.tdlib.api.UpdateAccentColors
 import io.xbot.tdlib.api.UpdateProfileAccentColors
 import io.xbot.tdlib.api.UpdateTermsOfService
 
-internal val AccountDataReducer = reducer(AccountState::accountData, { copy(accountData = it) }) {
-    on<UpdateAccentColors> { copy(accentColors = it) }
+internal fun AccountState.reduceAccountData(action: Any): AccountState {
+    val reduced = accountData.reduce(action)
+    return if (reduced === accountData) this else copy(accountData = reduced)
+}
 
-    on<UpdateProfileAccentColors> { copy(profileAccentColors = it) }
+private fun AccountDataState.reduce(action: Any): AccountDataState = when (action) {
+    is UpdateAccentColors -> action.let { copy(accentColors = it) }
 
-    on<UpdateTermsOfService> { copy(termsOfService = it) }
+    is UpdateProfileAccentColors -> action.let { copy(profileAccentColors = it) }
 
-    on<AccountDataAction.DefaultEmojiStatusesLoaded> { copy(defaultEmojiStatusIds = it.customEmojiIds) }
-    on<AccountDataAction.ThemedEmojiStatusesLoaded> { copy(themedEmojiStatusIds = it.customEmojiIds) }
-    on<AccountDataAction.RecentEmojiStatusesLoaded> { copy(recentEmojiStatuses = it.emojiStatuses) }
+    is UpdateTermsOfService -> action.let { copy(termsOfService = it) }
+
+    is AccountDataAction.DefaultEmojiStatusesLoaded -> action.let { copy(defaultEmojiStatusIds = it.customEmojiIds) }
+
+    is AccountDataAction.ThemedEmojiStatusesLoaded -> action.let { copy(themedEmojiStatusIds = it.customEmojiIds) }
+
+    is AccountDataAction.RecentEmojiStatusesLoaded -> action.let { copy(recentEmojiStatuses = it.emojiStatuses) }
+
     // Adapted from TelegramCore's RecentEmojiStatuses: a set status goes first, once per kind.
-    on<AccountDataAction.EmojiStatusSet> { set ->
+    is AccountDataAction.EmojiStatusSet -> action.let { set ->
         copy(recentEmojiStatuses = [set.emojiStatus] + recentEmojiStatuses.filter { it.type != set.emojiStatus.type })
     }
-    on<AccountDataAction.RecentEmojiStatusesCleared> { copy(recentEmojiStatuses = []) }
-    on<AccountDataAction.TermsOfServiceAccepted> { accepted ->
+
+    is AccountDataAction.RecentEmojiStatusesCleared -> action.let { copy(recentEmojiStatuses = []) }
+
+    is AccountDataAction.TermsOfServiceAccepted -> action.let { accepted ->
         if (termsOfService?.termsOfServiceId == accepted.termsOfServiceId) copy(termsOfService = null) else this
     }
+
+    else -> this
 }

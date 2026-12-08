@@ -9,8 +9,13 @@ import io.xbot.tdlib.api.UpdateNotificationGroup
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 
-internal val NotificationsReducer = reducer(AccountState::notifications, { copy(notifications = it) }) {
-    on<UpdateActiveNotifications> { update ->
+internal fun AccountState.reduceNotifications(action: Any): AccountState {
+    val reduced = notifications.reduce(action)
+    return if (reduced === notifications) this else copy(notifications = reduced)
+}
+
+private fun NotificationsState.reduce(action: Any): NotificationsState = when (action) {
+    is UpdateActiveNotifications -> action.let { update ->
         copy(
             groups = update.groups.associateBy { it.id }.toPersistentMap(),
             restoredNotificationIds = update.groups
@@ -19,15 +24,17 @@ internal val NotificationsReducer = reducer(AccountState::notifications, { copy(
         )
     }
 
-    on<UpdateNotificationGroup> { withGroup(it) }
+    is UpdateNotificationGroup -> action.let { withGroup(it) }
 
-    on<UpdateNotification> { withNotification(it) }
+    is UpdateNotification -> action.let { withNotification(it) }
 
-    on<UpdateHavePendingNotifications> { update ->
+    is UpdateHavePendingNotifications -> action.let { update ->
         copy(
             havePendingNotifications = update.haveDelayedNotifications || update.haveUnreceivedNotifications,
         )
     }
+
+    else -> this
 }
 
 private fun NotificationsState.withGroup(update: UpdateNotificationGroup): NotificationsState {

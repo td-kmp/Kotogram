@@ -9,20 +9,29 @@ import io.xbot.tdlib.api.UpdateNewChat
 import io.xbot.tdlib.api.UpdateUnreadChatCount
 import io.xbot.tdlib.api.UpdateUnreadMessageCount
 
-internal val ChatListsReducer = reducer(AccountState::chatLists, { copy(chatLists = it) }) {
-    on<UpdateNewChat> { placing(it.chat.id, it.chat.positions) }
+internal fun AccountState.reduceChatLists(action: Any): AccountState {
+    val reduced = chatLists.reduce(action)
+    return if (reduced === chatLists) this else copy(chatLists = reduced)
+}
 
-    on<UpdateChatPosition> { placing(it.chatId, it.position) }
+private fun ChatListsState.reduce(action: Any): ChatListsState = when (action) {
+    is UpdateNewChat -> action.let { placing(it.chat.id, it.chat.positions) }
 
-    on<UpdateChatLastMessage> { placing(it.chatId, it.positions) }
+    is UpdateChatPosition -> action.let { placing(it.chatId, it.position) }
 
-    on<UpdateChatDraftMessage> { placing(it.chatId, it.positions) }
+    is UpdateChatLastMessage -> action.let { placing(it.chatId, it.positions) }
 
-    on<UpdateChatFolders> { copy(folders = it) }
+    is UpdateChatDraftMessage -> action.let { placing(it.chatId, it.positions) }
 
-    on<UpdateUnreadChatCount> { copy(unreadChatCounts = unreadChatCounts.putting(it.chatList, it)) }
+    is UpdateChatFolders -> action.let { copy(folders = it) }
 
-    on<UpdateUnreadMessageCount> { copy(unreadMessageCounts = unreadMessageCounts.putting(it.chatList, it)) }
+    is UpdateUnreadChatCount -> action.let { copy(unreadChatCounts = unreadChatCounts.putting(it.chatList, it)) }
+
+    is UpdateUnreadMessageCount -> action.let {
+        copy(unreadMessageCounts = unreadMessageCounts.putting(it.chatList, it))
+    }
+
+    else -> this
 }
 
 // Adapted from TDLib's updateChatLastMessage: positions it doesn't list any more are lists the chat left.

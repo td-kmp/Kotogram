@@ -16,29 +16,35 @@ import io.xbot.tdlib.api.UpdateNewGroupCallMessage
 import kotlinx.collections.immutable.persistentMapOf
 
 // Adapted from TelegramCore's GroupCallParticipantsContext: the call, its participants and messages follow TDLib.
-internal val GroupCallsReducer = reducer(AccountState::groupCalls, { copy(groupCalls = it) }) {
+internal fun AccountState.reduceGroupCalls(action: Any): AccountState {
+    val reduced = groupCalls.reduce(action)
+    return if (reduced === groupCalls) this else copy(groupCalls = reduced)
+}
+
+@Suppress("CyclomaticComplexMethod")
+private fun GroupCallsState.reduce(action: Any): GroupCallsState = when (action) {
     // Workaround: TDLib answers getGroupCall and getLiveStoryTopDonors without an update, so an answer is kept unless one came.
-    on<GroupCallsAction.CallLoaded> {
+    is GroupCallsAction.CallLoaded -> action.let {
         if (it.groupCallId in
             calls
         ) this else copy(calls = calls.putting(it.groupCallId, it.call))
     }
 
-    on<GroupCallsAction.TopDonorsLoaded> {
+    is GroupCallsAction.TopDonorsLoaded -> action.let {
         if (it.groupCallId in topDonors) this else copy(topDonors = topDonors.putting(it.groupCallId, it.donors))
     }
 
-    on<UpdateGroupCall> { copy(calls = calls.putting(it.groupCall.id, it.groupCall)) }
+    is UpdateGroupCall -> action.let { copy(calls = calls.putting(it.groupCall.id, it.groupCall)) }
 
-    on<UpdateGroupCallParticipant> { withParticipant(it.groupCallId, it.participant) }
+    is UpdateGroupCallParticipant -> action.let { withParticipant(it.groupCallId, it.participant) }
 
-    on<UpdateGroupCallParticipants> { update ->
+    is UpdateGroupCallParticipants -> action.let { update ->
         copy(
             participantUserIds = participantUserIds.putting(update.groupCallId, update.participantUserIds),
         )
     }
 
-    on<UpdateGroupCallVerificationState> { update ->
+    is UpdateGroupCallVerificationState -> action.let { update ->
         copy(
             verificationStates = verificationStates.putting(
                 update.groupCallId,
@@ -47,31 +53,33 @@ internal val GroupCallsReducer = reducer(AccountState::groupCalls, { copy(groupC
         )
     }
 
-    on<UpdateNewGroupCallMessage> { update ->
+    is UpdateNewGroupCallMessage -> action.let { update ->
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.message.messageId } + update.message
         }
     }
 
-    on<UpdateGroupCallMessagesDeleted> { update ->
+    is UpdateGroupCallMessagesDeleted -> action.let { update ->
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId !in update.messageIds }
         }
     }
 
-    on<UpdateGroupCallMessageSendFailed> { update ->
+    is UpdateGroupCallMessageSendFailed -> action.let { update ->
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.messageId }
         }
     }
 
-    on<UpdateGroupCallMessageLevels> { copy(messageLevels = it.levels) }
+    is UpdateGroupCallMessageLevels -> action.let { copy(messageLevels = it.levels) }
 
-    on<UpdateLiveStoryTopDonors> { update ->
+    is UpdateLiveStoryTopDonors -> action.let { update ->
         copy(
             topDonors = topDonors.putting(update.groupCallId, update.donors),
         )
     }
+
+    else -> this
 }
 
 // Copied from TDLib's groupCallParticipant.order: an empty order takes the participant out of the list.
