@@ -1,10 +1,10 @@
-# Handoff (2026-12-08)
+# Handoff (2026-12-09)
 
 For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). This file is status: replace it when it goes stale.
 
 ## Where things stand
 
-**2026-12-08: KTG-13, the architecture rework**, on branch `refactoring/KTG-13-architecture`. It is not pushed, and the PR is still to come. The design and the log of every step are in [design/architecture-rework.md](design/architecture-rework.md) §13. The KTG-12 notes below describe the parts KTG-13 replaced.
+**2026-12-08: KTG-13, the architecture rework**, on branch `refactoring/KTG-13-architecture`. It was pushed on 2026-12-09 without a PR, for the developer to go on from another machine (its setup is in KTG-9's notes below). The design and the log of every step are in [design/architecture-rework.md](design/architecture-rework.md) §13. The KTG-12 notes below describe the parts KTG-13 replaced.
 - **DI is Metro** (`47ba269`): an `AppGraph` per platform, an `AccountGraph` extension per TDLib client with sign-in in it, metrox ViewModels, and NiA-style entries functions. Koin is gone.
 - **Order** (`25372c4`): updates are applied inline on tdlib-kmp's receive loop, so every earlier update is in the state when `send` returns (G2).
 - **The store has no action log** (`aa7c519`, `6a13aaa`):
@@ -25,14 +25,18 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - The log-out token is `options.authenticationToken`, so `FutureLoginTokens` is gone.
   - Deviations from the draft are logged in §13: an existing user's new session sends `LogOut`, `Account` keeps its user id, and `ManagedOperation` keeps its name.
 - **After a run on the developer's own data** (§13):
-  - The log-out follows TDLib. A record is marked only on TDLib's `LoggingOut`, and a mark TDLib contradicts with `Ready` is dropped. A stale mark from a build before KTG-11's close fix had logged a valid session out.
+  - The log-out follows TDLib (`8249897`). A record is marked only on TDLib's `LoggingOut`, and a mark TDLib contradicts with `Ready` is dropped. A stale mark from a build before KTG-11's close fix had logged a valid session out.
   - Compottie no longer crashes the chat list after a fresh sign-in (`5de8adf`).
 - **Measured and left:** the reducers' fold costs 1.4–2.2 µs per update on the JVM, against 0.71 µs for the old route table. A router `when` wins it back if wasm or a phone shows a problem.
 - **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay).
 - **Checked:** every target compiles. The JVM tests pass: impl 278, components 42, shared 6 (with `AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, navigation 5, media 3. spotless and detekt are clean.
   - The desktop app (`run-desktop`, no sign-in) started into the QR sign-in, stopped through its shutdown hook, and resumed the same sign-in in the same directory on the next start.
   - Not run: switching and adding accounts by hand (they need signed-in accounts), Android, iOS and the web as apps.
-- **Next:** push and the PR, when the developer asks. The next task number is KTG-14.
+- **Open:**
+  - Compottie's cache keeps 10 animations, as its own default does, so a chat list with more animated emoji parses again those that scroll back. Not measured.
+  - A sign-in cancelled just as TDLib reports `Ready` gets `Destroy` (`Accounts.close`), which leaves its session on the server. Rare and not handled.
+  - Not decided: reporting Compottie's snapshot problem upstream.
+- **Next:** the PR, when the developer asks. The next task number is KTG-14.
 
 **2026-12-07: KTG-12, `core:telegram` after its review**, three passes, merged into `main`
 ([PR #6](https://github.com/td-kmp/Kotogram/pull/6)):
