@@ -18,10 +18,18 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Registry recovery** (`0a84afb`): a damaged registry no longer deletes accounts. Unnamed directories are opened and adopted or deleted by what TDLib says.
 - **Push registration** is `DeviceTokenRegistration` (`d6ef3cc`).
 - **Orbit is gone** (`5a12c19`): plain ViewModels with `StateFlow` and `stateIn`.
-- **Left in KTG-13, for the developer to decide:** §3's structural part. `Accounts` in place of `SharedAccountContext`, `TdlibInstances` and `ManagedCleanupAccounts`, and the registry's pure functions in place of `AccountManagerModifier`. It rewrites working, tested code for structure only.
+- **Accounts** (`1ee44fa`, §3's structural part, done at the developer's call):
+  - `Accounts` replaces `SharedAccountContext`, `TdlibInstances` and `ManagedCleanupAccounts`. Its state is confined to one dispatcher of parallelism 1.
+  - The registry is `DataStore<AccountRecords>` with pure transforms (`extensions/AccountRecordsExt.kt`), so `AccountManager` is gone.
+  - A graph starts itself with `@OnGraphInit` (`AccountStartup`, `AccountDatabase`).
+  - The log-out token is `options.authenticationToken`, so `FutureLoginTokens` is gone.
+  - Deviations from the draft are logged in §13: an existing user's new session sends `LogOut`, `Account` keeps its user id, and `ManagedOperation` keeps its name.
 - **Measured and left:** the reducers' fold costs 1.4–2.2 µs per update on the JVM, against 0.71 µs for the old route table. A router `when` wins it back if wasm or a phone shows a problem.
 - **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay).
-- **Not run:** the apps by hand. Every target compiles, and impl's 266, shared's 6 and auth's 88 tests pass.
+- **Checked:** every target compiles. The JVM tests pass: impl 274, shared 6 (with `AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, navigation 5, media 3. spotless and detekt are clean.
+  - The desktop app (`run-desktop`, no sign-in) started into the QR sign-in, stopped through its shutdown hook, and resumed the same sign-in in the same directory on the next start.
+  - Not run: switching and adding accounts by hand (they need signed-in accounts), Android, iOS and the web as apps.
+- **Next:** push and the PR, when the developer asks. The next task number is KTG-14.
 
 **2026-12-07: KTG-12, `core:telegram` after its review**, three passes, merged into `main`
 ([PR #6](https://github.com/td-kmp/Kotogram/pull/6)):
