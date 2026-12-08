@@ -133,20 +133,21 @@ private fun AccountContent(account: AccountGraph) = key(account.id) {
 
 - **Reconcile.** One coroutine reconciles `registry.data` with the open graphs. It opens a graph for every record and for the sign-in id, and closes the graphs whose ids are gone (§3.4).
   - Its state, the followers and the closes run on `Dispatchers.Default.limitedParallelism(1)`. That is Kotlin's thread confinement, so it needs no Mutex.
-  - A graph for a record already marked logged out finishes the log-out.
+  - It begins a sign-in when no account runs, but not before TDLib has reported `LoggingOut` or `Closed` for every record marked logged out. A mark TDLib contradicts must not put a sign-in over the account it hid.
 - **Publish.** It publishes `StateFlow<ActiveAccounts>`: `primary` and `accounts` are `Account`s, each a graph and its user id, and `signIn` is a graph. This is internal. `Accounts` also implements `AccountRepository`, and `activeAccounts` maps the published value to the public `ActiveAccountsWithInfo`.
   - A user id is the graph's for its whole life: a TDLib instance never changes its user.
 - **Follow.** It follows each graph's `authorizationState` and writes only the registry:
   - `Ready`: a sign-in → `signedIn`;
-  - `Ready`: a record marked logged out → `LogOut` again;
-  - a login step for a record (logged out while the app wasn't running, or a refused key) → `loggedOut`, then `Destroy`;
-  - `LoggingOut` → `loggedOut`;
-  - `Closed` after a log-out → `removed`, with the log-out's login token. Then the graph closes and the directory is deleted.
+  - `Ready`: a record marked logged out → `stillSignedIn`, with a warning. TDLib is the truth; a stale mark once logged a valid session out (§13);
+  - a login step for a record (logged out while the app wasn't running, or a refused key) → `removed`, and the graph is destroyed;
+  - `LoggingOut` → `loggedOut`. Only TDLib's word marks a record;
+  - `Closed` after `LoggingOut` → `removed`, with the log-out's login token. Then the graph closes and the directory is deleted.
   - The token is `options.authenticationToken` in the store. The store has applied it inline before the client reports `Closed`.
-- **Commands.** `beginNewAuth`, `cancelNewAuth`, `restartAuth`, `switchToAccount` and `logoutFromAccount` are registry transforms. `logoutFromAccount` also sends `LogOut` to the client.
+- **Commands.** `beginNewAuth`, `cancelNewAuth`, `restartAuth` and `switchToAccount` are registry transforms.
+  - `logoutFromAccount` sends `LogOut` and returns once TDLib reports `LoggingOut`; the follower marks the record. TDLib's `log_out` stores the log-out and reports it at once, but answers only after the server.
 - **Transforms.** They live in `extensions/AccountRecordsExt.kt`:
   - `withSignIn`, `withNewSignIn`, `withoutSignIn`, `withCurrent`;
-  - `signedIn`, `alreadySignedIn`, `adopted`, `loggedOut`, `removed`, `withLoginToken`.
+  - `signedIn`, `alreadySignedIn`, `adopted`, `loggedOut`, `stillSignedIn`, `removed`, `withLoginToken`.
 - **Push registration** becomes `DeviceTokenRegistration`, an app-scoped follower of `ActiveAccounts` and `PushTokenSource`.
 
 ### 3.3 Sign-in
@@ -154,7 +155,7 @@ private fun AccountContent(account: AccountGraph) = key(account.id) {
 - A sign-in is an ordinary `AccountGraph`. The shell picks its screens from `authorizationState`.
 - Followers run in it too, as today. Today a sign-in instance already starts every `AccountScope` operation. A follower that sends requests waits for `AuthorizationStateReady`, as `ChatListFill` and `ManagedContacts` already do.
 - On `Ready`, the registry promotes the same graph. The auth subtree leaves, and its ViewModels are cleared.
-- If the user is already signed in on this device, the app switches to the existing account. The new client sends `LogOut`, as Telegram X does: `Destroy` would leave the new session alive on the server. Its record is marked logged out until TDLib closes; then its graph closes and its directory is deleted.
+- If the user is already signed in on this device, the app switches to the existing account. The new client sends `LogOut`, as Telegram X does: `Destroy` would leave the new session alive on the server. Once TDLib reports `LoggingOut`, its record is written marked logged out; when TDLib closes, its graph closes and its directory is deleted.
 - `cancelNewAuth` clears the sign-in id: the graph closes and its directory is deleted. `restartAuth` does the same, then sets a new id.
 - A sign-in survives process death: the registry keeps its id, and TDLib keeps its state.
 - `beginNewAuth` checks the account limit through `isPremium`, a `StateFlow<Boolean>` accessor on each graph.
@@ -171,10 +172,11 @@ A closed Metro graph still serves requests (Metro's docs: "Post-close graph usag
 - **Step 2 holds.** Nav3's `ViewModelStoreNavEntryDecorator` keeps entries' ViewModels in `rememberViewModelStoreProvider`. That provider is "automatically disposed of when the composable leaves the composition" and survives configuration changes (androidx `RememberViewModelStoreProvider.kt`). So the decorator must be remembered inside `key(account.id)`.
 - **Quitting the app.** `Accounts.closeAll()`, called today from the desktop's shutdown hook (`StartKoin.kt:40`), closes every client and then every graph.
 - **Switching the primary account.** This disposes only the old account's screens. Its graph stays open, and its followers keep running, for notifications.
+- **A log-out under way is never cut short.** A graph that goes while TDLib is logging out gets no `Destroy`: TDLib destroys the files itself once the server has ended the session (`AuthManager::on_log_out_result`), and `Destroy` would leave the session alive there. Its directory is deleted after `Closed`.
 
 ### 3.5 Failures
 
-- **`Closed` without a log-out.** This happens when the web worker dies, or `receive` fails and tdlib-kmp closes every client. `options.loggedOut` is false then. `Accounts` closes the graph and keeps the record, and the account reopens on the next start. Only `Closed` after `LoggingOut`, or for a record marked logged out, removes the record and deletes the directory.
+- **`Closed` without a log-out.** This happens when the web worker dies, or `receive` fails and tdlib-kmp closes every client. `options.loggedOut` is false then. `Accounts` closes the graph and keeps the record, and the account reopens on the next start. Only `Closed` after `LoggingOut` removes the record and deletes the directory; a log-out mark alone never does.
 - **Follower failures.** The account's `CoroutineScope` gets a `CoroutineExceptionHandler` (decided 2026-12-08):
   - in release builds it logs, and under the `SupervisorJob` one failing follower stops neither the others nor the app;
   - in debug builds it rethrows, so a failure isn't missed.
@@ -703,6 +705,20 @@ A bridge in both directions would have cost more than the move itself: app singl
   - `AccountsTest`, 25 cases. New ones: a finished sign-in keeps its graph, switching, `Closed` without a log-out keeps the record and files, a restarted sign-in destroys the old one.
   - The checks that files were deleted now write a database file first. The fake TDLib creates no directories, so before this those checks passed whatever happened.
   - `AccountsTest` and the network and notification tests passed three runs in a row.
+
+**After the developer's run on their own data (2026-12-08).**
+- **The log-out follows TDLib** (the developer's call). An account was logged out 110 ms after start.
+  - Its record carried a `LoggedOut` mark from a build before KTG-11's close fix (`e62c0d5`), and `Accounts` finished the log-out the mark asked for.
+  - TDLib logged "Logging out by user request", which only a client's `logOut` produces (`AuthManager::log_out`).
+- **Now:**
+  - a record is marked only when TDLib reports `LoggingOut`; `logoutFromAccount` and an existing user's new session send `LogOut` first and wait for that;
+  - a mark TDLib contradicts with `Ready` is dropped (`stillSignedIn`), and the account stays;
+  - `Closed` removes a record only after `LoggingOut` (`options.loggedOut`); a login step removes it at once;
+  - a graph that goes while TDLib is logging out gets no `Destroy` (§3.4).
+  - Tests: three new cases in `AccountsTest`, each failing on the previous code; `stillSignedIn` has its own.
+- **Compottie crashed the chat list after a fresh sign-in** (`5de8adf`).
+  - It parses an animation on its IO dispatcher, then hands it out of its cache synchronously, so a composition whose snapshot came first read state made after it.
+  - `LottieImage` now passes `SnapshotLottieCache`, which publishes animations in a `SnapshotStateMap`. Compottie 2.4.0 has the same code.
 
 **Step 6 (UI): done.** Orbit is gone from the catalog, the builds and the 12 ViewModels.
 - **Auth screens (9).** Commands and TDLib's authorization state both write the state, so it is a `StateFlow` with an explicit backing field. The work Orbit started on create runs in `init`.

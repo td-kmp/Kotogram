@@ -62,6 +62,16 @@ class AccountRecordsExtTest {
     }
 
     @Test
+    fun aLogOutMarkTdlibContradictsGoesAndTheAccountIsCurrentWithoutAnother() {
+        val marked = AccountRecords(records = [first]).loggedOut(first.id)
+
+        val result = marked.stillSignedIn(first.id)
+
+        assertEquals([first], result.records)
+        assertEquals(first.id, result.currentId)
+    }
+
+    @Test
     fun aRemovedCurrentAccountHandsCurrentOn() {
         val second = AccountRecord(AccountRecordId(2), [AccountRecordAttribute.SortOrder(2)])
 

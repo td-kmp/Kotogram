@@ -4,17 +4,19 @@ import androidx.datastore.core.DataStore
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.alreadySignedIn
 import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.extensions.destroy
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
+import com.xbot.kotogram.core.telegram.extensions.logOut
 import com.xbot.kotogram.core.telegram.extensions.loggedOut
 import com.xbot.kotogram.core.telegram.extensions.removed
-import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.running
 import com.xbot.kotogram.core.telegram.extensions.signedIn
+import com.xbot.kotogram.core.telegram.extensions.stillSignedIn
 import com.xbot.kotogram.core.telegram.extensions.unusedId
 import com.xbot.kotogram.core.telegram.extensions.withCurrent
 import com.xbot.kotogram.core.telegram.extensions.withLoginToken
@@ -31,8 +33,6 @@ import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.AuthorizationStateLoggingOut
-import io.xbot.tdlib.api.Destroy
-import io.xbot.tdlib.api.LogOut
 import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,8 +140,7 @@ class Accounts(
 
     override suspend fun logoutFromAccount(id: AccountRecordId): Either<AccountError, Unit> {
         val account = active.value.accounts.firstOrNull { it.id == id } ?: return AccountError.NotFound.left()
-        registry.updateData { it.loggedOut(id) }
-        account.graph.coroutineScope.launch { account.graph.client.request(LogOut) }
+        account.graph.logOut()
         return Unit.right()
     }
 
@@ -154,9 +153,7 @@ class Accounts(
         }
         publish()
         gone.forEach(::close)
-        if (records.running.isEmpty() && records.currentAuth == null) {
-            scope.launch { registry.updateData { if (it.running.isEmpty()) it.withNewSignIn() else it } }
-        }
+        beginSignInIfNone()
     }
 
     private fun follow(graph: AccountGraph): OpenAccount {
@@ -175,10 +172,7 @@ class Accounts(
         when {
             state.isSignedIn -> onSignedIn(entry)
 
-            state.isLoginStep && record != null -> {
-                registry.updateData { it.loggedOut(id) }
-                entry.graph.client.request(Destroy)
-            }
+            state.isLoginStep && record != null -> registry.updateData { it.removed(id) }
 
             state is AuthorizationStateLoggingOut -> registry.updateData {
                 if (it.currentAuth?.id == id) it.withoutSignIn() else it.loggedOut(id)
@@ -186,6 +180,7 @@ class Accounts(
 
             state is AuthorizationStateClosed -> onClosed(entry, record)
         }
+        beginSignInIfNone()
     }
 
     private suspend fun onSignedIn(entry: OpenAccount) {
@@ -196,9 +191,11 @@ class Accounts(
         when {
             current.currentAuth?.id == graph.id -> promote(entry, userId, current)
 
-            record?.isLoggedOut == true -> graph.client.request(LogOut)
-
             record != null -> {
+                if (record.isLoggedOut) {
+                    Logger.w { "Account ${graph.id.value} was marked logged out, but TDLib is signed in, so it stays" }
+                    registry.updateData { it.stillSignedIn(graph.id) }
+                }
                 entry.account = Account(graph, userId)
                 publish()
             }
@@ -213,7 +210,7 @@ class Accounts(
         val id = entry.graph.id
         val running = current.running.mapTo(HashSet(), AccountRecord::id)
         val existing = opened.values.firstOrNull { it.account?.userId == userId && it.graph.id in running }
-        if (existing == null) entry.account = Account(entry.graph, userId)
+        if (existing == null) entry.account = Account(entry.graph, userId) else entry.graph.logOut()
         registry.updateData {
             when {
                 it.currentAuth?.id != id -> it
@@ -221,7 +218,6 @@ class Accounts(
                 else -> it.alreadySignedIn(id, existing.graph.id)
             }
         }
-        if (existing != null) entry.graph.client.request(LogOut)
     }
 
     private suspend fun onClosed(
@@ -229,13 +225,24 @@ class Accounts(
         record: AccountRecord?,
     ) {
         val options = entry.graph.store.state.value.options
-        if (record != null && (record.isLoggedOut || options.loggedOut)) {
+        if (record != null && options.loggedOut) {
             registry.updateData { it.withLoginToken(options.authenticationToken).removed(entry.graph.id) }
         } else {
             entry.account = null
             entry.isClosed = true
             publish()
             entry.graph.close()
+        }
+    }
+
+    private fun beginSignInIfNone() {
+        val records = records ?: return
+        val isLogOutUnconfirmed = records.records.any { record ->
+            val state = opened[record.id]?.graph?.authorizationState?.value
+            record.isLoggedOut && state !is AuthorizationStateLoggingOut && state !is AuthorizationStateClosed
+        }
+        if (records.running.isEmpty() && records.currentAuth == null && !isLogOutUnconfirmed) {
+            scope.launch { registry.updateData { if (it.running.isEmpty()) it.withNewSignIn() else it } }
         }
     }
 

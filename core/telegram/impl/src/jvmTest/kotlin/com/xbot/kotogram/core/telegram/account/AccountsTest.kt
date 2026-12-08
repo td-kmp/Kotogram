@@ -10,7 +10,9 @@ import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.OptionValueBoolean
 import io.xbot.tdlib.api.SetOption
 import io.xbot.tdlib.api.SetTdlibParameters
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.file.Files
@@ -244,6 +246,54 @@ class AccountsTest {
             registry.data.first { it.records.isEmpty() }
             awaitAuth()
         }
+    }
+
+    @Test
+    fun aLogOutMarkTdlibContradictsGoesAndTheAccountStays() {
+        val id = AccountRecordId(7)
+        val record = AccountRecord(id, [AccountRecordAttribute.SortOrder(1), AccountRecordAttribute.LoggedOut])
+        tdLib.sessions["${directoryOf(id)}/db"] = FakeTdLib.Session(userId = 42, isPremium = false)
+
+        runtime(before = { copy(records = [record]) }) {
+            val active = accounts.active.first { it.primary != null }
+
+            assertEquals(id, active.primary?.id)
+            assertNull(active.signIn)
+            assertEquals([AccountRecord(id, [AccountRecordAttribute.SortOrder(1)])], registry.data.first().records)
+            assertTrue(tdLib.requestsOf(clientOf(id)).none { it is LogOut })
+        }
+    }
+
+    @Test
+    fun anAccountIsMarkedLoggedOutOnlyOnceTdlibLogsItOut() = runtime {
+        val account = signIn(userId = 1)
+        val client = clientOf(account.id)
+        tdLib.stalledLogOuts += client
+
+        coroutineScope {
+            val logOut = launch { accounts.logoutFromAccount(account.id) }
+            awaitCondition { tdLib.requestsOf(client).any { it is LogOut } }
+
+            assertFalse(registry.data.first().records.single().isLoggedOut)
+            assertEquals(account.id, accounts.active.value.primary?.id)
+            logOut.cancel()
+        }
+    }
+
+    @Test
+    fun aLogOutUnderWayIsLeftToFinishBeforeItsFilesGo() = runtime {
+        val auth = awaitAuth()
+        val client = clientOf(auth.id)
+        databaseFileOf(auth.id)
+        tdLib.pendingLogOuts += client
+
+        tdLib.endRemotely(client)
+        accounts.active.first { it.signIn != null && it.signIn != auth }
+        assertTrue(File(directoryOf(auth.id)).exists())
+
+        tdLib.finishLogOut(client)
+        awaitCondition { !File(directoryOf(auth.id)).exists() }
+        assertTrue(tdLib.requestsOf(client).none { it is Destroy })
     }
 
     @Test

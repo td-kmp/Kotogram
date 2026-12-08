@@ -24,9 +24,12 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - A graph starts itself with `@OnGraphInit` (`AccountStartup`, `AccountDatabase`).
   - The log-out token is `options.authenticationToken`, so `FutureLoginTokens` is gone.
   - Deviations from the draft are logged in §13: an existing user's new session sends `LogOut`, `Account` keeps its user id, and `ManagedOperation` keeps its name.
+- **After a run on the developer's own data** (§13):
+  - The log-out follows TDLib. A record is marked only on TDLib's `LoggingOut`, and a mark TDLib contradicts with `Ready` is dropped. A stale mark from a build before KTG-11's close fix had logged a valid session out.
+  - Compottie no longer crashes the chat list after a fresh sign-in (`5de8adf`).
 - **Measured and left:** the reducers' fold costs 1.4–2.2 µs per update on the JVM, against 0.71 µs for the old route table. A router `when` wins it back if wasm or a phone shows a problem.
 - **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay).
-- **Checked:** every target compiles. The JVM tests pass: impl 274, shared 6 (with `AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, navigation 5, media 3. spotless and detekt are clean.
+- **Checked:** every target compiles. The JVM tests pass: impl 278, components 42, shared 6 (with `AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, navigation 5, media 3. spotless and detekt are clean.
   - The desktop app (`run-desktop`, no sign-in) started into the QR sign-in, stopped through its shutdown hook, and resumed the same sign-in in the same directory on the next start.
   - Not run: switching and adding accounts by hand (they need signed-in accounts), Android, iOS and the web as apps.
 - **Next:** push and the PR, when the developer asks. The next task number is KTG-14.

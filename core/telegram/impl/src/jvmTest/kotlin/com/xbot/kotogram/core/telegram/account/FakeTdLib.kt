@@ -113,6 +113,11 @@ internal class FakeTdLib : TdLib {
 
     val unfinishedLogOuts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    val stalledLogOuts: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    // Adapted from TDLib's AuthManager::log_out: LoggingOut comes at once, Closed once the server has answered.
+    val pendingLogOuts: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
     val openFailures = ConcurrentHashMap<String, ConcurrentLinkedQueue<Error>>()
 
     val heldDirectories: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -173,6 +178,11 @@ internal class FakeTdLib : TdLib {
 
     fun endRemotely(clientId: Int) = logOut(clientId)
 
+    fun finishLogOut(clientId: Int) {
+        pendingLogOuts -= clientId
+        close(clientId, destroy = true)
+    }
+
     fun release(databaseDirectory: String) {
         heldDirectories -= databaseDirectory
         heldClients.remove(databaseDirectory)?.let { open(it, databaseDirectory) }
@@ -232,7 +242,7 @@ internal class FakeTdLib : TdLib {
         when (function) {
             is CancelDownloadFile -> finishDownloads(function.fileId, file = null)
             is SetTdlibParameters -> if (openFailure == null) open(clientId, function.databaseDirectory)
-            is LogOut -> logOut(clientId)
+            is LogOut -> if (clientId !in stalledLogOuts) logOut(clientId)
             is Destroy -> close(clientId, destroy = true)
             is Close -> close(clientId, destroy = false)
             else -> Unit
@@ -475,7 +485,7 @@ internal class FakeTdLib : TdLib {
             sessions.remove(it)
             unfinishedLogOuts.remove(it)
         }
-        close(clientId, destroy = true)
+        if (clientId !in pendingLogOuts) close(clientId, destroy = true)
     }
 
     private fun close(

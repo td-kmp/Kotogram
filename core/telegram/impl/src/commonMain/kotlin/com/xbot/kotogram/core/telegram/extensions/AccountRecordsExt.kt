@@ -48,6 +48,13 @@ internal fun AccountRecords.loggedOut(id: AccountRecordId): AccountRecords {
     return withRecord(record.copy(attributes = record.attributes + AccountRecordAttribute.LoggedOut)).withoutCurrent(id)
 }
 
+internal fun AccountRecords.stillSignedIn(id: AccountRecordId): AccountRecords {
+    val record = records.firstOrNull { it.id == id }
+    if (record == null || !record.isLoggedOut) return this
+    return withRecord(record.copy(attributes = record.attributes - AccountRecordAttribute.LoggedOut))
+        .copy(currentId = currentId ?: id)
+}
+
 internal fun AccountRecords.removed(id: AccountRecordId): AccountRecords =
     copy(records = records.filterNot { it.id == id }).withoutCurrent(id)
 
