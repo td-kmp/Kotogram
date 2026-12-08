@@ -1,6 +1,6 @@
 # Architecture rework (KTG-13)
 
-Draft of 2026-12-08, reviewed in ten passes (§12) and awaiting the developer's approval. Nothing is implemented yet.
+Approved and implemented on 2026-12-08, apart from §3's structural part, on branch `refactoring/KTG-13-architecture`. §13 logs every step and where the implementation departs from the draft. The draft was reviewed in ten passes (§12).
 
 The developer chose it on 2026-12-08 from three independent reviews: Google's Android guidance with Now in Android, clients over a native SDK (Telegram X, Unigram, Element X), and production KMP apps. Once implemented, it replaces:
 

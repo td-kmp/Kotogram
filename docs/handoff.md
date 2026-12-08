@@ -1,8 +1,27 @@
-# Handoff (2026-12-07)
+# Handoff (2026-12-08)
 
 For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). This file is status: replace it when it goes stale.
 
 ## Where things stand
+
+**2026-12-08: KTG-13, the architecture rework**, on branch `refactoring/KTG-13-architecture`. It is not pushed, and the PR is still to come. The design and the log of every step are in [design/architecture-rework.md](design/architecture-rework.md) §13. The KTG-12 notes below describe the parts KTG-13 replaced.
+- **DI is Metro** (`47ba269`): an `AppGraph` per platform, an `AccountGraph` extension per TDLib client with sign-in in it, metrox ViewModels, and NiA-style entries functions. Koin is gone.
+- **Order** (`25372c4`): updates are applied inline on tdlib-kmp's receive loop, so every earlier update is in the state when `send` returns (G2).
+- **The store has no action log** (`aa7c519`, `6a13aaa`):
+  - reducers are `when`s folded in a fixed order;
+  - own writes are named transforms of a slice in its reducer file, applied with `store.update`;
+  - followers read `updatesOf`, or `client.updates` where they need TDLib's order across classes;
+  - pending events are acknowledged state.
+- **Asked values** (`7cde00a`) come through `cached` as `Flow<Loadable<T>>`. Answers fill pushed values only when absent (G3).
+- **Lists live in the store** (`90ee7e1`): `ListSlot` maps in typed slice fields while a `PagedContext`'s flows are collected. Paginator is gone. The chat list's order is built from the last read with one move (`f718a9a`, measured).
+- **The download manager's state** is a `files` slice (`4abe6db`).
+- **Registry recovery** (`0a84afb`): a damaged registry no longer deletes accounts. Unnamed directories are opened and adopted or deleted by what TDLib says.
+- **Push registration** is `DeviceTokenRegistration` (`d6ef3cc`).
+- **Orbit is gone** (`5a12c19`): plain ViewModels with `StateFlow` and `stateIn`.
+- **Left in KTG-13, for the developer to decide:** §3's structural part. `Accounts` in place of `SharedAccountContext`, `TdlibInstances` and `ManagedCleanupAccounts`, and the registry's pure functions in place of `AccountManagerModifier`. It rewrites working, tested code for structure only.
+- **Measured and left:** the reducers' fold costs 1.4–2.2 µs per update on the JVM, against 0.71 µs for the old route table. A router `when` wins it back if wasm or a phone shows a problem.
+- **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay).
+- **Not run:** the apps by hand. Every target compiles, and impl's 266, shared's 6 and auth's 88 tests pass.
 
 **2026-12-07: KTG-12, `core:telegram` after its review**, three passes, merged into `main`
 ([PR #6](https://github.com/td-kmp/Kotogram/pull/6)):
@@ -886,6 +905,7 @@ Waiting on the developer: **D3, push.** Log in at my.telegram.org and check whet
 
 ## Next steps, in order
 
+0. KTG-13: the developer decides on §3's structural part. Then the desktop app through start, switching and adding an account (`run-desktop`, without signing in), push, and a PR. The next task number is KTG-14.
 1. The online status and the network type ([research/online-status.md](research/online-status.md)): `online` true while the app is in front, for the account on display, and `setNetworkType` on every change of the network. Then check on the phone that the list is fresh right after the background.
 2. Spoiler dust on the phone (release build): a resting list with a spoiler in view, on 120 Hz. `top -H` for the threads, `dumpsys gfxinfo` for the frames and `debug.hwui.show_dirty_regions` for the frame's damage, against the emulator's numbers in [research/spoiler-dust-rendering.md](research/spoiler-dust-rendering.md). Then the same question on the iPhone: what a frame of the chat list costs with dust in view decides whether `CAEmitterLayer` is worth a resting layer of its own.
 3. Read and commit the working tree (above): the photo picker's Image I/O, `appkit`'s new shape, `OverlayView` and `IosNavTransitions`, `Checkbox` and `Switch`, the colour roles, the iOS option picker and `TopBar` with Haze. Then: let the chat list scroll under its bar (`rememberTopBarScrollBehavior`), measure AppKit's toolbar for the laptop bar, and look at the desktop catalog's bar.

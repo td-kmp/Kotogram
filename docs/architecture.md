@@ -1,11 +1,8 @@
 # Kotogram — Architecture
 
-Status: **accepted.** Accounts and their Koin scopes are in [design/multiaccount.md](design/multiaccount.md). It fixes the module layout, DI, navigation and naming rules that every
-feature follows. The naming and navigation rules are borrowed from the user's AnilibriaRefresh project (`AGENTS.md`,
-`shared-ui/navigation`) and adapted to Kotogram.
+Status: **accepted**, with DI, the store, lists and ViewModels reworked in KTG-13 ([design/architecture-rework.md](design/architecture-rework.md)). Accounts are in [design/multiaccount.md](design/multiaccount.md), TDLib's gateway in [design/telegram-core.md](design/telegram-core.md). The naming and navigation rules are borrowed from the user's AnilibriaRefresh project (`AGENTS.md`, `shared-ui/navigation`) and Now in Android, adapted to Kotogram.
 
-Stack: Kotlin 2.4.20, CMP 1.12.1, Koin 4.2.2 (DSL), Navigation 3 (runtime 1.2.0, JetBrains `navigation3-ui`
-1.2.0-rc01), Orbit MVI 12, TDLib via `tdlib-kmp`. Targets: Android, iOS, JVM desktop, web (`wasmJs`).
+Stack: Kotlin 2.5, CMP 1.13.0, Metro 1.6.1, Navigation 3, TDLib via `tdlib-kmp`. Targets: Android, iOS, JVM desktop, web (`wasmJs`).
 
 Legend: **[V]** verified against sources (library sources and docs, reference projects). **[U]** unverified, check before relying on it.
 
@@ -13,26 +10,11 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 
 ## 0. Decisions (TL;DR)
 
-> **2026-12-05: `core:telegram` replaces `core:account` and, area by area, every feature's `domain` and `data`**
-> ([design/telegram-core.md](design/telegram-core.md), which lists the stages done; each has its research in
-> [research/core-telegram](research/core-telegram)). Where this file still names
-> `core:account`, `AccountManager` or `AccountUpdates`, read `core:telegram`, `SharedAccountContext` and
-> `ManagedOperation`; the sections are rewritten as their areas move.
-
-1. **A feature has four modules**: `api` (navigation keys and `navigateTo…` extensions), `domain` (its repository
-   interfaces and types), `data` and `impl` (screens, ViewModels, navigation). A feature owns its entity. Another feature
-   may use its `api` and `domain`, never its `data` or `impl`.
-2. **One assembly point**, `:shared`: `initKoin`, the root `NavDisplay` and the iOS
-   framework. The platform shells `:android-app`, `:jvm-app` and `:web-app` only start Koin and host the UI.
-3. **DI is Koin's DSL.** `module { scope(AccountScope) { … } }`, one per module. A client declared in a scope at runtime
-   can't pass the compiler plugin's compile safety, so there is no plugin and no annotations. `KoinGraphTest` resolves
-   every definition of an account on real TDLib instead.
-4. **Each Telegram account is a Koin scope** owned by `AccountManager`, with its own `TdClient`, on one shared `TdLib`. All
-   accounts run at once and the UI shows one. See [design/multiaccount.md](design/multiaccount.md).
-5. **Navigation is Navigation 3 with Koin's `navigation<Route>`, as in AnilibriaRefresh**: each feature's
-   `impl` module registers its keys with `polymorphic<NavKey>` and its screens with `navigation<Route> { … }`,
-   and `shared` builds the graph with `koinEntryProvider()`. One `Navigator` (`LocalNavigator`) per account
-   keeps a saved back stack.
+1. **`core:telegram` is the only way to TDLib** ([design/telegram-core.md](design/telegram-core.md)). Its `api` has the repository interfaces, its `impl` the repositories, the store and the accounts. A feature is screens only: `api` (navigation keys and `navigateTo…` extensions) and `impl` (screens, ViewModels, navigation entries). `impl` sees other features only through their `api`.
+2. **One assembly point**, `:shared`: the platform `AppGraph`s, the root `NavDisplay` and the iOS framework. The platform shells `:android-app`, `:jvm-app` and `:web-app` only create the graph and host the UI.
+3. **DI is Metro.** Annotations and a compiler plugin check the graph at compile time (§2).
+4. **Each Telegram account is an `AccountGraph`**, a Metro graph extension with its own `TdClient` on one shared `TdLib`. Sign-in is an account graph too. All accounts run at once, and the UI shows one. See [design/multiaccount.md](design/multiaccount.md).
+5. **Navigation is Navigation 3, as in Now in Android**: each feature's `impl` has `fun EntryProviderScope<NavKey>.xEntries()` and a `SerializersModule` of its keys, and `shared` lists them. One `Navigator` (`LocalNavigator`) per account keeps a saved back stack.
 6. **Naming follows AnilibriaRefresh**:
    - `XRoute` is a navigation key;
    - `XScreen` is the stateful composable, `XScreenContent` the stateless one;
@@ -49,11 +31,11 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 :jvm-app                     Desktop shell: main(), Nucleus window
 :web-app                     Web shell: main(), ComposeViewport, index.html
 :catalog-app                 Desktop catalog of core:designsystem, Roborazzi screenshot tests
-:shared                      ASSEMBLY POINT: initKoin, root App composable with the account scopes, iOS framework
+:shared                      ASSEMBLY POINT: the platform AppGraphs, root App composable with the account graphs, iOS framework
 ios-app/                     Xcode project, thin Swift host (not a Gradle module)
 
-:core:telegram:api           what features see: repositories' interfaces, AccountScope, UnauthorizedAccountScope, TelegramError
-:core:telegram:impl          the only module with TdClient: account records, TDLib instances, SharedAccountContext, managed operations, platform storage, web worker; no UI
+:core:telegram:api           what features see: repositories' interfaces, AccountScope, LoadedList, PagedContext, Loadable, TelegramError
+:core:telegram:impl          the only module with TdClient: account records, TDLib instances, the account graph and store, managed operations, platform storage, web worker; no UI
 :core:navigation:api         NavKey, Navigator, LocalNavigator, navigation helpers
 :core:navigation:impl        rememberNavigator, NavigationState, deep links
 :core:designsystem:theme     KotogramTheme and every token, media queries, styles, transitions, previews, desktop window
@@ -65,67 +47,45 @@ ios-app/                     Xcode project, thin Swift host (not a Gradle module
 :core:media                  the image pipeline after iOS's PhotoResources: Coil over core:telegram:api's files, each account's ImageLoader
 
 :feature:<name>:api
-:feature:<name>:domain
-:feature:<name>:data
 :feature:<name>:impl
 ```
 
-`core:account` exposes TDLib's generated classes through `api(libs.tdlib.client)`, which are the domain model everywhere.
-Its source sets split on where TDLib runs: `nonWebMain` (in the process) and `webMain` (in a Web Worker,
-`core/account/worker`).
+`core:telegram:api` exposes TDLib's generated classes through `api(libs.tdlib.client)`, which are the domain model everywhere.
+`core:telegram:impl`'s source sets split on where TDLib runs: `nonWebMain` (in the process) and `webMain` (in a Web Worker).
+
 
 ### 1.1 Dependency rules
 
 | Module | May depend on | Must not contain |
 |---|---|---|
-| `core:telegram:api` | `tdlib-client` (the DTOs), Arrow, coroutines, Koin | Compose, `io.xbot.tdlib.client.*` |
-| `core:telegram:impl` | `core:telegram:api`, `tdlib-client`, Koin, DataStore | Compose, anything feature-specific |
-| `core:media` | `core:telegram:api`, Coil's core, Koin, Okio | Compose, `io.xbot.tdlib.client.*` |
+| `core:telegram:api` | `tdlib-client` (the DTOs), Arrow, coroutines, Metro's runtime | Compose, `io.xbot.tdlib.client.*` |
+| `core:telegram:impl` | `core:telegram:api`, `tdlib-client`, Metro, DataStore | Compose, anything feature-specific |
+| `core:media` | `core:telegram:api`, Coil's core, Metro, Okio | Compose, `io.xbot.tdlib.client.*` |
 | `feature:x:api` | `core:navigation:api`, serialization | screens, ViewModels, logic |
-| `feature:x:domain` | `tdlib-client` (the DTOs), other features' `domain`, coroutines, Arrow | `core:account`, Compose, `io.xbot.tdlib.client.*` |
-| `feature:x:data` | its `domain`, `core:account`, Koin, `core:platform:*` in its platform source sets | Compose, ViewModels |
-| `feature:x:impl` | its `api` and `domain`, other features' `api` and `domain`, `core:designsystem:components` and `:icons`, `core:resources`, `core:navigation:api`, `core:account` for `AccountScope` and `AppCoroutineScope` in `di` | any `data`, other `impl`, `io.xbot.tdlib.client.*` |
+| `feature:x:impl` | its `api`, other features' `api`, `core:telegram:api`, `core:designsystem:components` and `:icons`, `core:resources`, `core:navigation:api` | other `impl`, `core:telegram:impl`, `io.xbot.tdlib.client.*` |
 | other `core:*` | other `core:*`, no cycles | anything feature-specific |
 | `shared` | everything | business logic |
 | `android-app`, `jvm-app`, `web-app` | `shared` | DI declarations, UI |
 | `catalog-app` | `core:designsystem:components` and `:icons` | features, `shared`, TDLib |
 
-- `impl` never sees `data`. They meet only in the Koin graph started by `shared`. A detekt `ForbiddenImport` keeps `io.xbot.tdlib.client.*` out of `domain` and `impl`.
-- A feature owns its entity: `feature:chats` owns chats for everyone. Nothing flows into core just because two features want it.
+- A feature's `impl` sees `core:telegram:api` only. They meet in the Metro graph `shared` creates. A detekt `ForbiddenImport` keeps `io.xbot.tdlib.client.*` out of everything but `core:telegram:impl`.
+- A feature is screens only (decided 2026-12-05): its data is in `core:telegram`, as iOS's UI modules leave theirs in TelegramCore.
 
 ---
 
-## 2. Dependency injection (Koin)
+## 2. Dependency injection (Metro)
 
-- `shared`'s `initKoin(config)` calls `startKoin` with `accountsModule` and every feature's module, then `config`, so a shell or a test can override definitions, and then `AccountManager.start()`.
-- **One `val <feature><Layer>Module` per module**, in its `di` package:
+The design and what the move taught are in [design/architecture-rework.md](design/architecture-rework.md) §2 and §13 (M1–M7).
 
-```kotlin
-// feature:chats:data
-val chatsDataModule = module {
-    scope(AccountScope) {
-        scopedOf(::ChatStore) { bind<AccountUpdates>() }
-        scopedOf(::DefaultChatRepository) { bind<ChatRepository>() }
-    }
-}
-
-// feature:chats:impl
-val chatsImplModule = module {
-    scope(AccountScope) {
-        viewModelOf(::ChatListViewModel)
-        viewModel { parameters -> ChatViewModel(parameters.get(), get()) }
-    }
-}
-```
-
-- **Everything bound to one account goes in `scope(AccountScope)`**: repositories, caches, ViewModels. It sees the account's `TdClient` and `AccountContext`, declared by the manager, and anything from the root. The root doesn't see it.
-- **A cache or counter that follows updates binds `AccountUpdates`**: the manager creates it before the client's first request, because updates have no replay.
-- **Options every instance needs bind `TdlibOptions`** in `scope(AccountScope)`: the manager sends their first values before `setTdlibParameters`, which TDLib needs for some of them, and each change after. One option has one owner.
-- **App-wide parts** are root singles: requests that need no particular account go through `AppClient`, app-wide files and preferences through `AppStorage`, and work that outlives screens runs in `get(AppCoroutineScope)`.
-- **Entries resolve ViewModels with plain `koinViewModel()`**, from the account scope `shared` provides with `UnboundKoinScope`. Only inside navigation entries: a store of its own per entry is what keeps accounts apart, because Koin's ViewModel key doesn't include the scope. Elsewhere it needs its own `rememberViewModelStoreOwner()`.
-- **Implementations stay `internal`.** A module's definitions see them, and only the `val` is public.
-- **Platform values** come from `platform*` expect/actual functions in `core:account`'s `di` package.
-- **Nothing checks the graph at compile time.** `KoinGraphTest` resolves every definition of an account. Add a parameter's value there when a new ViewModel takes one.
+- **An `AppGraph` per platform** in `shared` (`createAppGraph`; Android's takes `Context`).
+- **An `AccountGraph` extension per TDLib client** in `core:telegram:impl`, created through `AccountGraph.Factory` and closed with the client.
+- **Classes are `@Inject`**, with `@SingleIn(AppScope::class)` or `@SingleIn(AccountScope::class)`, and contribute themselves: `@ContributesBinding`, `@ContributesIntoSet`, `@ContributesIntoMap`.
+- **What isn't a constructor is `@Provides`** in a `@BindingContainer`, one per area. Platform functions take `PlatformContext`.
+- **Visibility.** `metro.generateContributionProviders=true`, so an implementation behind an interface stays `internal`. A type others inject by its concrete type is public, with `internal` members. A contributed class that is also injected by its own type needs `@ExposeImplBinding`.
+- **ViewModels** are `@ContributesIntoMap(AccountScope::class)` with `@ViewModelKey`, or assisted for a `SavedStateHandle` or arguments. Entries call `metroViewModel()` and `assistedMetroViewModel()`. The shell provides `LocalMetroViewModelFactory` per account.
+- **Startup** that must run with the graph is `@OnGraphInit` on a contributed interface.
+- **Followers of TDLib** are `ManagedOperation`s in the account graph, started when its client is created.
+- Metro checks the graph at compile time. `AppGraphTest` checks what it can't on real TDLib, and impl's tests use `TestAppGraph`.
 
 ---
 
@@ -149,12 +109,7 @@ val LocalNavigator = compositionLocalOf<Navigator> { error("No navigator provide
 Copied in shape from AnilibriaRefresh. `TopLevelNavKey` (tab title and icons) and `ExternalUriNavKey`
 (t.me links opened outside the back stack) are added when the main screen gets tabs and links.
 
-```kotlin
-inline fun <reified T : Any> Module.polymorphic(builder: PolymorphicModuleBuilder<T>.() -> Unit)
-```
-
-Copied from AnilibriaRefresh: each call is one `PolymorphicSerializerConfig`, and `koinNavSerializersModule()`
-in `core:navigation:impl` collects them into the `SerializersModule` that saves the back stack.
+Each feature's `SerializersModule` registers its keys with `polymorphic(NavKey::class)`, and `shared` joins them into the one that saves the back stack.
 
 ### 3.2 A feature
 
@@ -168,32 +123,29 @@ data class ChatRoute(val chatId: Long) : NavKey
 fun Navigator.navigateToChat(chatId: Long) = navigate(ChatRoute(chatId))
 ```
 
-`feature:chats:impl`, `di/ChatsImplModule.kt`:
+`feature:chats:impl`, `navigation/ChatsNavigation.kt`:
 
 ```kotlin
-val chatsImplModule = module {
-    polymorphic<NavKey> {
-        subclass(ChatListRoute::class)
-        subclass(ChatRoute::class)
-    }
-
-    navigation<ChatListRoute> {
+fun EntryProviderScope<NavKey>.chatsEntries() {
+    entry<ChatSearchRoute>(metadata = ListDetailPanes.list()) {
         val navigator = LocalNavigator.current
         val lifecycleOwner = LocalLifecycleOwner.current
-        ChatListScreen(
-            viewModel = koinViewModel(),
-            onChatClick = { chatId -> lifecycleOwner.dropUnlessResumed { navigator.navigateToChat(chatId) }.invoke() }
+        ChatSearchScreen(
+            viewModel = metroViewModel(),
+            onClose = lifecycleOwner.dropUnlessResumed { navigator.navigateBack() },
+            onChatClick = { chatId -> lifecycleOwner.dropUnlessResumed { navigator.navigateToChat(chatId) }.invoke() },
         )
     }
+}
 
-    scope(AccountScope) {
-        viewModelOf(::ChatListViewModel)
+val chatsNavKeys: SerializersModule = SerializersModule {
+    polymorphic(NavKey::class) {
+        subclass(ChatSearchRoute::class)
     }
 }
 ```
 
-`navigation<Route>` is a root singleton, and `koinEntryProvider()` collects every one from the account scope
-`shared` provides, so an entry's `koinViewModel()` resolves from the account.
+`shared` composes the entries (`authEntries()`, `chatsEntries()`, `settingsEntries()`) and the keys (`AccountNavKeys`).
 
 - Other features navigate here **only** through `navigateTo…` extensions from `api`.
 - **Navigation callbacks are wrapped in `dropUnlessResumed`**, so a double tap during a transition
@@ -206,10 +158,9 @@ val chatsImplModule = module {
   `rememberNavBackStack(SavedStateConfiguration { serializersModule = … }, …)`, so it survives
   configuration changes and process death. On iOS and desktop that call **requires** a `SerializersModule`
   registering every `NavKey` subtype, and throws otherwise **[V]**.
-- `koinNavSerializersModule()` builds the `SerializersModule` from every `polymorphic<NavKey>` in Koin. Only keys
-  that can reach the back stack are registered.
+- `AccountNavKeys` joins the features' `SerializersModule`s. Only keys that can reach the back stack are registered.
 - `shared` provides `LocalNavigator` and renders
-  `NavDisplay(backStack = navigator.backStack, onBack = navigator::navigateBack, entryProvider = koinEntryProvider())`,
+  `NavDisplay(backStack = navigator.backStack, onBack = navigator::navigateBack, entryProvider = entryProvider { … })`,
   with `rememberSaveableStateHolderNavEntryDecorator()` and the ViewModel-store entry decorator.
 - **The root is state-driven.** `RootNavigation` shows the active account, and splash, auth and main follow its
   authorization state (`routeOf`). Auth → main replaces the back stack's root with
@@ -229,25 +180,13 @@ val chatsImplModule = module {
 
 ---
 
-## 4. Domain layer
+## 4. Data: `core:telegram`
 
-| Kind | Name | Rules |
-|---|---|---|
-| Model | `Chat`, `AuthorizationState` | TDLib's generated classes (`io.xbot.tdlib.api`), not copies. Own types only for what TDLib doesn't have: `AccountId`, `ChatListEntry`, errors |
-| Repository | `{Noun}Repository` | interface; `Flow` to observe, `suspend` for one-shot calls |
-| Use case | `{Verb}{Noun}UseCase` | concrete `@Factory` class, no interface and no `Default` prefix; `operator fun invoke`; input as a nested `data class Params` when there is more than one value |
-| Error | `{Feature}Error` | mapped from TDLib's `Error` in data |
-
-A ViewModel may call a repository directly. Use cases exist only where they add logic or combine
-repositories.
-
-## 5. Data layer
-
-- `Default{Noun}Repository` is `internal`, in `feature:x:data`, and scoped to the account. Commands go through
-  `TdClient.sendCatching`, reads through a follower's state, such as `ChatStore.state`.
-- There is no mapping layer: TDLib's generated classes are the model.
-- A follower of updates is **one** collector, because TDLib requires in-order processing: `ChatStore` folds everything it
-  needs into one snapshot. Two followers see the updates in order but not in step with each other.
+- **Models** are TDLib's generated classes (`io.xbot.tdlib.api`), not copies. Own types only for what TDLib doesn't have: `AccountRecordId`, `ChatListEntry`, `LoadedList`, `Loadable`, errors.
+- **Repositories** are interfaces in `core:telegram:api`: `Flow` to observe and `suspend` commands that return `Either<…Error, T>`. Implementations are `Default{Noun}Repository` in `core:telegram:impl`, bound in the account graph.
+- **The store** is one `AccountState` per account. TDLib's updates are applied inline on tdlib-kmp's receive loop, and the account's own writes are named transforms of a slice. Followers react to TDLib's events through `updatesOf`. See [design/architecture-rework.md](design/architecture-rework.md) §4–§5.
+- **Lists** iOS keeps as contexts are `PagedContext`s, whose pages live in the store while viewed ([design/architecture-rework.md](design/architecture-rework.md) §6).
+- **A ViewModel calls repositories directly.** There are no use cases.
 
 ---
 
@@ -274,11 +213,11 @@ component/                            # optional: composables shared by 2+ scree
 `:shared` follows the same layout for its own screen: `navigation/SplashRoute.kt`, `screen/splash/SplashScreen.kt`;
 `root/` holds the account host.
 
-- **TDLib work stays where `TdClient` is visible**: `core:account` runs the accounts and owns no subsystem; a feature's `data` owns its entity, an app-wide one too (`feature:language`). What every instance needs reaches it through `TdlibOptions` or an `AccountUpdates` follower, as the language pack's options and updates do. Files are `core:telegram`'s (`FileRepository`, `DownloadsRepository`, [research/core-telegram/06-files.md](research/core-telegram/06-files.md)), and the image pipeline is `core:media`'s, outside it as iOS's `PhotoResources` is outside TelegramCore: each account's Coil `ImageLoader` in the account's scope, whose fetcher takes TDLib's `File` (downloading it through `FileRepository`, then reading it by path, or through `readFilePart` on the web, whose worker owns the files), and `shared` puts the shown account's loader into `core:designsystem:components`' `LocalImageLoader`, which `NetworkImage` reads. As Telegram X: one memory cache for the app with keys prefixed by account (`ImageCache`), which an account's scope clears of its own on close (`clearForAccount`) rather than calling `shutdown()`, which would clear all of it; Coil holds a loader's system callbacks weakly, so a dropped loader is collected. A download started for a view is TDLib's synchronous `downloadFile` and stops when its last view leaves (`CancelDownloadFile`), at Telegram X's image priority 15. Downloads the user asks for go through TDLib's download manager (`DownloadsRepository`), which no view stops. A UI module reads such a part through the feature's `domain` or a port in `core:*` (`LocalizationSource`), never through an adapter in `shared`.
+- **TDLib work stays in `core:telegram:impl`**, the only module that sees `TdClient`. A feature's `impl` reads repositories from `core:telegram:api`.
 - Strings live only in `core:resources`, as in AnilibriaRefresh. State carries text as its `StringResource`; a feature's own types (`AuthError`) get theirs in the feature's `impl` `extensions`, since `core` sees no feature.
 - No `ui/`, `util/` or `utils/` folders. Helpers live next to the screen that uses them.
 - Platform code (`expect`/`actual`) mirrors the same package path in `androidMain`/`iosMain`/`jvmMain`.
-- Everything is `internal` except the Koin module.
+- Everything is `internal` except the entries function and the `SerializersModule`.
 
 ### 6.2 Where a composable lives
 
@@ -312,8 +251,8 @@ private fun PhoneScreenContent(
 ```
 
 - `XScreen` (or `XPane` for an adaptive pane) takes the ViewModel as a required parameter, which the entry
-  resolves with `koinViewModel()`. It collects state and side effects, receives navigation callbacks and
-  never touches the `Navigator` or Koin.
+  resolves with `metroViewModel()`. It collects state, receives navigation callbacks and
+  never touches the `Navigator` or the graph.
 - `XScreenContent` takes `state`, `onAction` and the navigation callbacks. It has no ViewModel and is
   previewable.
 - A screen with nothing to hold (`PremiumPurchaseScreen`, `SplashScreen`) is only a stateless `XScreen` with
@@ -330,29 +269,25 @@ private fun PhoneScreenContent(
   `modifier: Modifier = Modifier`, then optional parameters, then the trailing content lambda.
 - Lazy lists set `key` and `contentType`.
 
-### 6.4 ViewModels (Orbit MVI)
+### 6.4 ViewModels
 
 ```kotlin
-internal class PhoneViewModel(
-    private val authRepository: AuthRepository,
-) : ViewModel(), OrbitContainerHost<PhoneScreenState, PhoneScreenState, PhoneScreenSideEffect> {
-
-    override val container = orbitContainer(initialState = PhoneScreenState()) { … }
-
-    fun onAction(action: PhoneScreenAction) {
-        when (action) {
-            is PhoneScreenAction.OnCountrySelect -> onCountrySelect(action.country)
-            PhoneScreenAction.OnSubmit -> onSubmit()
-        }
-    }
+internal class ChatViewModel(
+    @Assisted chatId: Long,
+    repository: PeerRepository,
+) : ViewModel() {
+    val state: StateFlow<ChatScreenState> = repository.chat(chatId)
+        .map { ChatScreenState(title = it.value?.title.orEmpty()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatScreenState())
 }
 ```
 
-- Its public surface is `container` and a single `fun onAction(action)`.
-- A component with logic of its own gets its own ViewModel, `{Component}ViewModel` with `{Component}State` and `{Component}Action`, in a store of its own: `koinViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())` (lifecycle 2.11), cleared when the component leaves the composition. `AuthScreen` hosts `LanguageSuggestion` so.
-- One-off events (snackbar, a navigation request) are side effects, not state. Use `Nothing` when a
-  screen has none.
-- No Compose types and no `Navigator`, except a screen's `TextFieldState`: the ViewModel owns it in its `SavedStateHandle` (`saveable(TextFieldState.Saver)`, lifecycle-viewmodel-compose; `saved` needs a `KSerializer`, which `TextFieldState` lacks), edits it and follows it with `snapshotFlow` (decided 2026-11-08, `PhoneViewModel.phoneNumber`). A ViewModel of an account is declared in `scope(AccountScope)`.
+- **Its public surface** is `state` and a single `fun onAction(action)`. Screens collect with `collectAsStateWithLifecycle()`.
+- **State that only follows repositories** is `stateIn(viewModelScope, WhileSubscribed(5_000), …)`. State that commands write too is a `StateFlow` with an explicit backing field, and the work that follows repositories runs in `init`, or in a `channelFlow` that `stateIn` collects while the screen does.
+- **Commands** are functions that launch in `viewModelScope`.
+- **Outcomes are state**: an error, or a step done (`PhoneScreenState.isSubmitted`), that the screen acknowledges with a call such as `onSubmitShown()`. There are no side effects.
+- **A component with logic of its own** gets its own ViewModel, `{Component}ViewModel` with `{Component}State` and `{Component}Action`, in a store of its own (`rememberViewModelStoreOwner()`), cleared when the component leaves the composition. `AuthScreen` hosts `LanguageSuggestion` so.
+- **No Compose types and no `Navigator`**, except a screen's `TextFieldState`. The ViewModel owns it in its `SavedStateHandle` (`saveable(TextFieldState.Saver)`), edits it, and follows it with `snapshotFlow` (decided 2026-11-08).
 
 ---
 
@@ -371,10 +306,9 @@ internal class PhoneViewModel(
 | Side effect | `{Screen}ScreenSideEffect` | `PhoneScreenSideEffect.Submitted` |
 | ViewModel | `{Screen}ViewModel` (or `{Feature}ViewModel` when one serves several screens) | `PhoneViewModel` |
 | Navigation callback | `on[Target]Click`: name the target, not the layout role | `onChatClick`, `onQrLoginClick`, `onBackClick` |
-| Use case | `{Verb}{Noun}UseCase` | `ObserveAuthStateUseCase` |
 | Repository | `{Noun}Repository`, impl `Default{Noun}Repository` | `DefaultAuthRepository` |
-| Koin module | `{feature}{Layer}Module` | `authDataModule` |
-| A feature's screens | `navigation<Route>` in `{feature}ImplModule` | `authImplModule` |
+| Binding container | `{Area}Bindings` | `StorageBindings` |
+| A feature's screens | `EntryProviderScope<NavKey>.{feature}Entries()` | `authEntries()` |
 | Scope | a qualifier | `AccountScope` |
 | Boolean state | `is…`, `can…`, `has…` | `isSubmitting`, `canSubmit` |
 
@@ -407,11 +341,9 @@ Current status and open items are in [handoff.md](handoff.md).
 
 ## Sources
 
-- Koin docs (`docs/reference`): `koin-core/scopes.md` (session scope, close, onClose),
-  `koin-core/definitions.md` (onClose), `koin-compose/compose-scopes.md`:
-  https://github.com/InsertKoinIO/koin/tree/main/docs/reference
+- Metro: [dependency graphs and graph extensions](https://github.com/ZacSweers/metro/blob/main/docs/dependency-graphs.md).
+- Now in Android: entries functions and `SerializersModule`s per feature.
 - `androidx.navigation3:navigation3-runtime:1.2.0` sources, `RememberNavBackStack.kt`, `EntryProvider.kt`.
 - `androidx.datastore:datastore-preferences-core:1.3.0-rc01` wasmJs sources, `PreferenceDataStoreFactory.web.kt`, `WebStorage.web.kt`.
-- `koin-compose-navigation3:4.2.2` sources: `navigation<T>` is a root singleton `EntryProviderInstaller`, `koinEntryProvider()` collects them.
-- AnilibriaRefresh: `AGENTS.md`, `shared-ui/navigation/{api,impl}`, `shared-ui/src/.../di/{StartKoin,KoinNavigation}.kt`,
+- AnilibriaRefresh: `AGENTS.md`, `shared-ui/navigation/{api,impl}`,
   `shared-ui/feature/title/{api,impl}`.
