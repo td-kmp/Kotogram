@@ -158,7 +158,7 @@ class SharedAccountContext internal constructor(
                     val userId = self.userId.filterNotNull().first()
                     mutex.withLock {
                         if (id in followed && id !in accounts) {
-                            accounts[id] = Account(instance, userId, self.isPremium)
+                            accounts[id] = Account(instance, userId, self.isPremium, instances.graph(id))
                             publish()
                         }
                     }

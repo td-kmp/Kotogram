@@ -11,6 +11,7 @@ import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
@@ -21,6 +22,9 @@ import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ActiveStoriesLoaded
 import com.xbot.kotogram.core.telegram.store.StoryListsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddStoryAlbumStories
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.CreateStoryAlbum
@@ -62,6 +66,9 @@ import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramCore's StorySubscriptionsContext, PeerExpiringStoryListContext and PeerStoryListContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultStoryListRepository(
     private val store: AccountStore,
     private val instance: TdlibInstance,

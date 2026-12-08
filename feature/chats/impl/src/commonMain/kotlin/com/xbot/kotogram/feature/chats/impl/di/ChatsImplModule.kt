@@ -20,15 +20,14 @@ import com.xbot.kotogram.feature.chats.impl.navigation.ChatsDestination
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatScreen
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatViewModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreen
-import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListViewModel
 import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreen
 import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchViewModel
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.serialization.modules.subclass
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinExperimentalAPI
-import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
-import org.koin.core.parameter.parametersOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.navigation3.navigation
@@ -46,7 +45,7 @@ val chatsImplModule = module {
         val lifecycleOwner = LocalLifecycleOwner.current
         val searchInSuite = LocalNavigationSuite.current.search != null
         ChatListScreen(
-            viewModel = koinViewModel(),
+            viewModel = metroViewModel(),
             list = route.list,
             onFolderSelect = { navigator.navigate(ChatListRoute(it)) },
             onSearchClick = if (searchInSuite) {
@@ -76,7 +75,7 @@ val chatsImplModule = module {
         val navigator = LocalNavigator.current
         val lifecycleOwner = LocalLifecycleOwner.current
         ChatScreen(
-            viewModel = koinViewModel { parametersOf(route.chatId) },
+            viewModel = assistedMetroViewModel<ChatViewModel, ChatViewModel.Factory> { create(route.chatId) },
             onBackClick = lifecycleOwner.dropUnlessResumed { navigator.navigateBack() },
         )
     }
@@ -84,9 +83,7 @@ val chatsImplModule = module {
     scope(AccountScope) {
         scoped { ChatsDestination(get()) } bind NavigationSuiteDestination::class
         scoped { ChatSearchDestination() } bind NavigationSuiteDestination::class
-        viewModelOf(::ChatListViewModel)
         viewModelOf(::ChatSearchViewModel)
-        viewModel { parameters -> ChatViewModel(parameters.get(), get()) }
     }
 }
 

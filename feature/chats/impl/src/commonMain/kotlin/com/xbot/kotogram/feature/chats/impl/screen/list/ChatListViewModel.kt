@@ -2,12 +2,17 @@ package com.xbot.kotogram.feature.chats.impl.screen.list
 
 import androidx.lifecycle.ViewModel
 import com.xbot.kotogram.core.designsystem.component.AvatarShape
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.StoryListRepository
 import com.xbot.kotogram.core.telegram.network.NetworkRepository
 import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
 import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
 import com.xbot.kotogram.feature.chats.impl.extensions.delayedAfterReady
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
 import io.xbot.tdlib.api.ChatListMain
@@ -29,6 +34,9 @@ import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AccountScope::class, binding = binding<ViewModel>())
 internal class ChatListViewModel(
     private val chatListRepository: ChatListRepository,
     private val storyListRepository: StoryListRepository,

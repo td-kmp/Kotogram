@@ -9,7 +9,9 @@ import com.xbot.kotogram.core.telegram.account.AccountScope
 import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.account.UnauthorizedAccountScope
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
 import com.xbot.kotogram.core.telegram.localization.LanguageState
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
@@ -97,12 +99,28 @@ class KoinGraphTest {
                     listOf(AuthRoute, ChatListRoute(), ChatSearchRoute, ChatRoute(chatId = 1)).forEach {
                         screens(it).hashCode()
                     }
+
+                    assertAccountGraphsResolve(koin.get(), auth.instance)
                 } finally {
                     context.closeAll()
                     stopKoin()
                 }
             }
         }
+    }
+    private fun assertAccountGraphsResolve(
+        graphs: AccountGraph.Factory,
+        instance: TdlibInstance,
+    ) {
+        val first = graphs.create(instance)
+        val second = graphs.create(instance)
+        assertEquals(1, first.viewModelProviders.size)
+        assertEquals(1, first.manualAssistedFactoryProviders.size)
+        assertEquals("ChatListViewModel", first.viewModelProviders.values.single()()::class.simpleName)
+        val _ = first.manualAssistedFactoryProviders.values.single()()
+        first.close()
+        assertEquals("ChatListViewModel", second.viewModelProviders.values.single()()::class.simpleName)
+        second.close()
     }
 }
 

@@ -58,6 +58,7 @@ internal val accountModule = module {
             directories = get(),
             encryptionKey = get(),
             koin = getKoin(),
+            accountGraphs = get(),
         )
     }
     single {

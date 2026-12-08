@@ -1,0 +1,552 @@
+# Architecture rework (KTG-13)
+
+Draft of 2026-12-08, reviewed in ten passes (§12) and awaiting the developer's approval. Nothing is implemented yet.
+
+The developer chose it on 2026-12-08 from three independent reviews: Google's Android guidance with Now in Android, clients over a native SDK (Telegram X, Unigram, Element X), and production KMP apps. Once implemented, it replaces:
+
+- the DI and store sections of [architecture.md](../architecture.md);
+- the Store, DI and Repositories rules in CLAUDE.md;
+- the store and context parts of [telegram-core.md](telegram-core.md);
+- the scopes in [multiaccount.md](multiaccount.md).
+
+## 0. Decisions
+
+1. **DI: Metro.** An `AppGraph` per platform and an `AccountGraph` extension per TDLib client. A spike comes first (§10, step 0).
+2. **State: one `AccountState` per account, with no action log.** Own writes are named transforms applied atomically.
+3. **Order:** TDLib's updates are applied inline on tdlib-kmp's receive loop. An answer never overwrites what an update carries.
+4. **Lists:** lists are slices of `AccountState`, dropped when their last viewer leaves. The message history is a window owned by its screen.
+5. **ViewModels:** a plain `ViewModel` with `stateIn(viewModelScope, WhileSubscribed(5_000), …)`. Orbit goes.
+
+Smaller decisions:
+- NiA-style entry functions replace Koin's `navigation<>`;
+- `ApplicationBindings` is split into three interfaces;
+- `BufferedEvents` goes;
+- one `cached` helper replaces `askedView` and `refreshedView`.
+
+## 1. Lifetimes
+
+Three nested lifetimes. Each has exactly one owner, and nothing else creates or ends it.
+
+| Lifetime | Container | Owner | Ends |
+|---|---|---|---|
+| App | `AppGraph` | the platform's entry point | with the process |
+| Account: one TDLib client, signed in or signing in | `AccountGraph` | `Accounts` | log-out, removal, quitting |
+| Screen | a ViewModel in a Nav3 entry | the entry's `ViewModelStore` | the entry pops, or the account's subtree leaves composition |
+
+No timers and no locks. A lifetime ends when its owner says so, in a fixed order (§3.4).
+
+## 2. Dependency injection (Metro)
+
+### 2.1 App graph
+
+The app graph lives in `shared`, one per platform, as in the KotlinConf app (`AndroidAppGraph`, `IosAppGraph`, `JvmAppGraph`, `WebAppGraph`). Each is a `@DependencyGraph(AppScope::class)` whose factory takes the platform's inputs as `@Provides`:
+- Android's `Context`;
+- the three shell interfaces that replace `ApplicationBindings`: `ForegroundSignal`, `WebProxyCarrierHost`, `PushTokenSource`.
+
+It holds:
+- the app `CoroutineScope` (`SupervisorJob` on `Default`) and `TdLib`;
+- the registry `DataStore<AccountRecords>`, the preferences `DataStore<Preferences>`, `AccountDirectories`, `DeviceEncryptionKey`;
+- `Accounts`, `AccountRepository`, `AppClient`;
+- app-wide localization and Coil's `MemoryCache`.
+
+### 2.2 Account graph
+
+The account graph is declared in `core:telegram:impl` and generated in `shared`. Metro's contributed graph extensions do exactly this: `shared` depends on every module that contributes to `AccountScope`, features included.
+
+```kotlin
+@GraphExtension(AccountScope::class)
+interface AccountGraph : CloseableGraph, ViewModelGraph {
+    val id: AccountRecordId
+    val authorizationState: StateFlow<AuthorizationState?>
+    val imageLoader: ImageLoader
+
+    @OnGraphInit fun start(startup: AccountStartup) = startup.start()
+    @OnGraphClose fun stop(shutdown: AccountShutdown) = shutdown.stop()
+
+    @ContributesTo(AppScope::class)
+    @GraphExtension.Factory
+    fun interface Factory {
+        fun create(@Provides id: AccountRecordId, @Provides client: TdClient): AccountGraph
+    }
+}
+```
+
+- **Startup.** Metro runs callbacks in no particular order, so there is one init callback. `AccountStartup` runs its steps in a fixed order:
+  1. the store subscribes;
+  2. the followers subscribe;
+  3. a launched coroutine sends the options and then `setTdlibParameters`.
+
+  Everything subscribes before the first request reaches TDLib.
+- **Shutdown.** `AccountShutdown` cancels the account's `CoroutineScope` and evicts the account's images. Closing TDLib is a suspend call, so `Accounts` does it before `close()`. That keeps every callback non-suspending, without Metro's experimental suspend providers.
+- **Account scope.** The account's `CoroutineScope` is a `@SingleIn(AccountScope::class)` binding qualified with Metro's `@ForScope(AccountScope::class)`. Its job is a child `SupervisorJob` of the app scope's job, and it has the logging exception handler (§3.5).
+- **Repositories:** `@Inject @SingleIn(AccountScope::class) @ContributesBinding(AccountScope::class) internal class DefaultXRepository(…) : XRepository`.
+- **ViewModels:**
+  - `@Inject @ViewModelKey(X::class) @ContributesIntoMap(AccountScope::class) class XViewModel(…)`;
+  - with route arguments: `@AssistedInject`, plus an `@AssistedFactory @ManualViewModelAssistedFactoryKey @ContributesIntoMap(AccountScope::class)` factory, as the KotlinConf app's `SessionViewModel`.
+- **Followers.** Today's `ManagedOperation`s become a `Set<AccountFollower>`, built with `@ContributesIntoSet(AccountScope::class)`. Their `subscribe()` only subscribes and sends no requests.
+  - The followers are `ChatListFill`, `FileDownloads`, `GeneratedFiles`, `GeneratedPhotos`, `ManagedAccountTasks`, `ManagedContacts`, `ManagedForumTopics`, `ManagedLocalizationUpdates`, `ManagedNetworkType`, `ManagedProxySettings`, `ManagedWebProxyCarriers` and `SuggestedLanguagePack`.
+  - `AccountLoggedOut` and `FutureLoginTokens` become fields of `AccountState`.
+  - All of them react to TDLib's updates and none to the app's own actions (checked: every `actionsOf<T>` names an `Update`). So each one moves to `client.updatesOf<T>()` unchanged.
+- **Option owners** are a `Set<TdlibOptions>`: `AccountPresenceManager`, `NotificationOptions`, `LocalizationOptions`.
+- **Sign-in.** What lives in `UnauthorizedAccountScope` today moves into `AccountScope`: the sign-in repository, the auth ViewModels, `SuggestedLanguagePack`. A graph is the same whether or not the user has signed in yet.
+
+What goes: `TdlibInstance`, every `koinScope`, `AppStorage`, `UnauthorizedAccountScope`, `closeAfterScreens`, `KoinGraphTest` (Metro checks the graph at compile time), Koin itself.
+
+Metro details, checked in its sources:
+- **ViewModels.** `ViewModelGraph` is an ordinary interface: `MetroViewModelMultibindings`, three `@Multibinds(allowEmpty = true)` maps keyed by class, plus `metroViewModelFactory`. So a graph extension can implement it, and contributions to `AccountScope` fill its maps.
+- **Compose.** `LocalMetroViewModelFactory` is a `staticCompositionLocalOf`, and `metroViewModel()` reads it. Providing a factory per account's subtree works.
+- **Internal implementations.** Implementations stay `internal` with the `generateContributionProviders` option (docs/aggregation.md).
+- **Scopes.** `AccountScope` becomes a plain `object` in `core:telegram:api`, like KotlinConf's `object YearScope`. `AppScope` is Metro's own.
+- **Platforms.** Aggregation across modules works on every target from Kotlin 2.3.20 (2.3.21 on JS); the project uses 2.5.0. The KotlinConf app runs Metro 1.6.1 with `metrox-viewmodel-compose` on wasmJs.
+- **Callbacks** are kept non-suspending: suspend callbacks need Metro's opt-in suspend providers.
+
+### 2.3 How a screen gets its account
+
+```kotlin
+@Composable
+private fun AccountContent(account: AccountGraph) = key(account.id) {
+    CompositionLocalProvider(
+        LocalMetroViewModelFactory provides account.metroViewModelFactory,
+        LocalImageLoader provides account.imageLoader,
+    ) { AccountNavigation() }
+}
+```
+
+- An entry calls `metroViewModel<X>()`, or `assistedMetroViewModel<X, X.Factory> { create(arg) }`.
+- A ViewModel gets repositories through its constructor and nothing else.
+- **Every ViewModel is account-scoped**, sign-in screens included, because a sign-in has its own graph too.
+  - App objects such as `AccountRepository` reach ViewModels through the extension's inherited bindings: "a graph extension inherits its parent's bindings" (Metro's docs).
+  - No app-level ViewModel exists today. The root reads `accounts.active` and has none.
+- **The root takes its graph explicitly.** The platform entry point creates the `AppGraph` and calls `App(appGraph)`. What today's `App.kt` and `RootNavigation.kt` get from `koinInject` (localization, `SharedAccountContext`) becomes accessors passed down as parameters, not a `CompositionLocal`.
+- Code in `shared` that isn't a screen (desktop notifications) reads typed accessors declared on `AccountGraph`.
+
+## 3. Accounts
+
+### 3.1 Registry
+
+- The registry is the encrypted `DataStore<AccountRecords>`, in today's format.
+- Writes are `updateData` with pure functions on `AccountRecords`: `signedIn(id)`, `loggedOut(id)`, `removed(id)`, `withSignIn(id)`. `AccountManager` and `AccountManagerModifier` go.
+
+### 3.2 `Accounts`
+
+`@Inject @SingleIn(AppScope::class) class Accounts(registry, tdLib, graphs: AccountGraph.Factory, directories, appScope)` takes over from `SharedAccountContext`, `TdlibInstances` and `ManagedCleanupAccounts`.
+
+- **Reconcile.** One coroutine reconciles `registry.data` with the open graphs. Its map lives in that coroutine, so it needs no Mutex. It opens a graph for every running record and for the sign-in id, and closes the graphs whose ids are gone (§3.4).
+- **Publish.** It publishes `StateFlow<ActiveAccounts>`: `primary`, `accounts` and `signIn`, all graphs. This is internal. `AccountRepository.activeAccounts` maps it to the public `ActiveAccountsWithInfo`.
+- **Follow.** It follows each graph's `authorizationState` and writes only the registry:
+  - `Ready` → `signedIn`;
+  - `LoggingOut` → `loggedOut`;
+  - `Closed` after a log-out → `removed`, then the directory is deleted.
+- **Commands.** `beginNewAuth`, `cancelNewAuth`, `switchToAccount` and `logoutFromAccount` are registry transforms, plus `LogOut` sent to the client.
+- **Push registration** becomes `DeviceTokenRegistration`, an app-scoped follower of `ActiveAccounts` and `PushTokenSource`.
+
+### 3.3 Sign-in
+
+- A sign-in is an ordinary `AccountGraph`. The shell picks its screens from `authorizationState`.
+- Followers run in it too, as today. Today a sign-in instance already starts every `AccountScope` operation. A follower that sends requests waits for `AuthorizationStateReady`, as `ChatListFill` and `ManagedContacts` already do.
+- On `Ready`, the registry promotes the same graph. The auth subtree leaves, and its ViewModels are cleared.
+- If the user is already signed in on this device, the new client sends `Destroy`, its graph closes, its directory is deleted, and the app switches to the existing account.
+- `cancelNewAuth` clears the sign-in id: the graph closes and its directory is deleted. `restartAuth` does the same, then sets a new id.
+- A sign-in survives process death: the registry keeps its id, and TDLib keeps its state.
+- `beginNewAuth` checks the account limit through `isPremium`, a `StateFlow<Boolean>` accessor on each graph.
+- There is no second scope and no second store.
+
+### 3.4 Close order
+
+1. `Accounts` publishes `ActiveAccounts` without the account.
+2. Compose disposes the `key(account.id)` subtree, and the entries' ViewModels are cleared.
+3. `Accounts` calls `client.close()` unless TDLib is already closed, then `graph.close()`.
+
+A closed Metro graph still serves requests (Metro's docs: "Post-close graph usage"), so a late read doesn't crash. By this order, though, nothing reads it.
+
+- **Step 2 holds.** Nav3's `ViewModelStoreNavEntryDecorator` keeps entries' ViewModels in `rememberViewModelStoreProvider`. That provider is "automatically disposed of when the composable leaves the composition" and survives configuration changes (androidx `RememberViewModelStoreProvider.kt`). So the decorator must be remembered inside `key(account.id)`.
+- **Quitting the app.** `Accounts.closeAll()`, called today from the desktop's shutdown hook (`StartKoin.kt:40`), closes every client and then every graph.
+- **Switching the primary account.** This disposes only the old account's screens. Its graph stays open, and its followers keep running, for notifications.
+
+### 3.5 Failures
+
+- **`Closed` without a log-out.** This happens when the web worker dies, or `receive` fails and tdlib-kmp closes every client. `options.loggedOut` is false then. `Accounts` closes the graph and keeps the record, and the account reopens on the next start. Only `Closed` after `LoggingOut` removes the record and deletes the directory.
+- **Follower failures.** The account's `CoroutineScope` gets a `CoroutineExceptionHandler` (decided 2026-12-08):
+  - in release builds it logs, and under the `SupervisorJob` one failing follower stops neither the others nor the app;
+  - in debug builds it rethrows, so a failure isn't missed.
+- **A damaged registry deleted every account.** This is today's behaviour, and §3.6 fixes it in KTG-13:
+  - the registry's `ReplaceFileCorruptionHandler` returns an empty `AccountRecords()` (`AccountModule.kt:48`);
+  - then at start `SharedAccountContext.kt:90` deletes every directory the registry doesn't name.
+
+### 3.6 Registry recovery
+
+**Rule.** An account's directory is deleted only after TDLib has opened it and reported that it isn't signed in, or after TDLib refused the device's key (as `TdlibInstances.open` does today, after Postbox). A registry that is missing, unreadable or out of date never deletes anything by itself. The directories on disk are the truth about which accounts exist. The registry adds only their order, the current account, log-out marks and login tokens, which is CLAUDE.md's "derive from TDLib states or files on disk".
+
+**At start**, `Accounts` compares `directories.existing()` with the records and the sign-in id. Each directory the registry doesn't name is opened as a candidate graph. A candidate isn't published:
+- **`Ready`**: the account is adopted. Its record is added after the known ones, and it becomes current if there was none.
+- **Not signed in**: a sign-in that was interrupted, or what a log-out left. The graph closes and the directory is deleted.
+- **TDLib refuses the key** (401 at `setTdlibParameters`): today's rule applies, and the data goes. A lost device key makes the data unreadable anyway.
+- **Any other failure**: the directory stays on disk and the failure is logged.
+
+**Writes** stay atomic. DataStore writes a temporary file and renames it, so a crash in the middle of a write leaves the previous registry. Recovery therefore loses only what the registry alone held: the accounts' order and the stored login tokens.
+
+**How other clients do it:**
+
+| Client | Account list | When the list can't be read |
+|---|---|---|
+| Telegram X (TDLib) | `tdlib_accounts.bin`; a directory is named by its slot (`tdlib`, `tdlib1`, …) | It recreates account 0, whose fixed directory still has its data, and deletes nothing (`TdlibManager.readAccountConfig`) |
+| Unigram (TDLib) | No list: sessions are the numbered directories, and a session is signed in if its settings hold a `UserId` | Nothing to lose. It deletes unauthorized sessions only while an authorized one exists (`LifetimeService.GetSessionsToInitialize`) |
+| plume (TDLib, Kotlin) | `accounts.json`, written through a temporary file and a rename | It keeps only the primary slot, whose paths are fixed. Its KDoc promises the other directories stay, but `removeOrphans` runs unconditionally and deletes them (`Accounts.kt:117`). That is the same bug as ours |
+| Telegram iOS (not TDLib) | AccountManager's records | It deletes `account-*` directories missing from the records (`removeUnusedAccountDirectories`), which is where our cleanup came from |
+
+Telegram X also has a recovery mode after a TDLib crash. Its instances wait until the user resolves the crash (`TdlibManager.inRecoveryMode`). That is out of scope here.
+
+## 4. Store
+
+```kotlin
+@Inject @SingleIn(AccountScope::class)
+internal class AccountStore(
+    private val client: TdClient,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+) {
+    val state: StateFlow<AccountState>
+        field = MutableStateFlow(AccountState())
+
+    fun start() {
+        // Workaround: tdlib-kmp#18. Applied inside the receive loop's tryEmit, before any later answer completes.
+        scope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+            client.updates.collect { update ->
+                runCatching { state.update { it.reduce(update) } }
+                    .onFailure { Logger.e(it) { "${update::class.simpleName} wasn't applied" } }
+            }
+        }
+    }
+
+    fun update(transform: (AccountState) -> AccountState) = state.update(transform)
+}
+```
+
+- **Reducers.** `AccountState.reduce(update)` is a `when` that hands each update to its area. Each area keeps its own `when` in its own file, e.g. `PeersState.reduce(update: Update): PeersState`.
+  - A `when` over classes is a chain of `is` checks, about 160 handled classes. That costs nanoseconds against today's 0.7 µs reduce. Step 2 measures it with the existing cost probe, on the JVM and on wasm.
+- **Each field of `AccountState` has one kind:**
+  - **pushed**: TDLib sends it as updates and expects the app to keep it; only reducers write it;
+  - **requested**: TDLib only answers, so `cached` and commands write it;
+  - **a loaded list** (§6).
+
+  Mixed slices are split by field. In `privacy`, the rules are pushed (`updateUserPrivacySettingRules`), while the read-date and new-chat settings are requested. Step 2 classifies all 33 slices before it moves any write, and G3 follows from the kind.
+- **Own writes** are named transforms of the state, shared with the update cases that change the same slice. For example, `AccountState.withBlockedPage(list, page)` is called as `store.update { it.withBlockedPage(list, page) }`.
+- **Views:**
+  - `view(read)`: `map` plus identity `distinctUntilChanged`;
+  - `stateView(read)`: `stateIn(Eagerly)` for code that reads `.value`;
+  - `cached(read, refresh)`: asks TDLib when the value is absent, then views it. It emits a `Loadable<T>` (`Loading`, `Loaded(value)`, `Failed(error, value?)`, in `core:telegram:api`), so a failed request reaches the screen. Today `refreshedView` drops the request's `Either`.
+- **Going:**
+  - `changes`, `StoreChange` and `actionsOf`;
+  - `AccountAction` and its 105 types;
+  - `Reducer`, `ReducerBuilder` and the route table;
+  - `BufferedEvents`.
+- **What stays:** `StoreState`, compared by identity.
+- **Reacting to TDLib's events.** A follower collects `client.updatesOf<T>()`. Anything the user must see becomes state.
+- **Where today's `bufferedEvents` users go:**
+  - Call signalling data goes to the call engine's own follower, started with the graph, so nothing is lost. Today it can be dropped by a `Channel(64, DROP_OLDEST)`.
+  - The speed-limit notice, a web app's sent message, story post results, paid reactions in group calls and TonConnect's disconnect requests become pending values in their slices. A screen shows one and acknowledges it.
+
+## 5. Order of updates and answers
+
+- **G1.** One collector applies the updates, in TDLib's order.
+- **G2.** When `send()` returns, every update TDLib sent before the answer is already in `state`. tdlib-kmp emits an update before it handles the next event, and an `Unconfined` collector resumes inside `tryEmit` (tdlib-kmp `TdReceiver.kt:80-100`, `UpdateFlows.kt:28-31`).
+- **G3, a rule.**
+  - An answer never overwrites what an update carries.
+  - If an answer fills a value that updates also set, it fills it only when the value is absent.
+  - Values TDLib never pushes are the answers' to write.
+- **Not solved.** An answer can't be ordered against the updates TDLib sends after it (tdlib-kmp#18). G3 keeps that safe.
+- **Test.** `FakeTdLib` sends updates and then an answer; when `send` returns, the state holds the updates. This replaces `AccountStoreOrderTest`.
+
+The rules that keep G1–G3 true:
+
+- **R1. Reducers are pure and cheap.** No I/O, no logging on the normal path, no sorting of a whole list.
+  - They run on tdlib-kmp's receive loop, which serves every account of the process, and on wasm that is the UI thread.
+  - `state.update` may run a reducer twice under contention.
+  - Today a reduce costs about 0.7 µs.
+- **R2. Only reducers write data that screens read and updates carry.** Followers cause side effects: requests, file generation, platform calls. A follower may keep private bookkeeping for its own work, such as `GeneratedFiles`' running generations. Data derived from updates moves into reducer cases:
+  - `FileDownloads`' progress, from `updateFile`, becomes a `files` slice;
+  - `SuggestedLanguagePack`'s id, from `updateOption`, already sits in `options`; the pack's info is a requested value;
+  - `AccountLoggedOut` becomes `options.loggedOut`, set on `LoggingOut` inline, so the `StateFlow`'s conflation can't skip it;
+  - `SelfUserOptions` goes, because `options.myUserId` exists.
+- **R3. Nothing else collects `state` on `Unconfined`.** Otherwise it would run inside the receive loop.
+- **R4. Exceptions.** A reducer's exception is caught per update and logged. Uncaught, it would end the collector, and under a `SupervisorJob` it would reach the default handler, which crashes on Android.
+- **R5. Own writes are short transforms.** They run on the caller's thread, which may be Main.
+
+## 6. Lists
+
+### 6.1 Loaded lists in the state
+
+```kotlin
+data class LoadedList<T>(
+    val items: PersistentList<T> = persistentListOf(),
+    val totalCount: Int? = null,
+    val isComplete: Boolean = false,
+)
+```
+
+- **API.** A repository exposes `fun blockedSenders(list): Flow<LoadedList<MessageSender>>` and `suspend fun loadMoreBlockedSenders(list): Either<TelegramError, Unit>`.
+- **Where lists live.** In typed fields of their areas, e.g. `privacy.blocked: PersistentMap<BlockList, LoadedList<MessageSender>>`, not in one untyped map. Sixteen repositories have lists today.
+- **First page.** Subscribing to an absent list loads its first page, so a list nobody had open starts afresh, as today.
+- **Viewers and eviction** live in the state too, so a count and its drop are one CAS:
+  - `onStart` adds a viewer;
+  - `onCompletion` does `update { s -> if (s.viewers(key) == 1) s.dropList(key) else s.withViewers(key, -1) }`.
+
+  A viewer that arrives during a drop can't lose the list. The ViewModels' `WhileSubscribed(5_000)` keeps a list for 5 seconds after its screen stops, which covers rotation and short trips.
+- **One load at a time, without a lock.** `LoadedList.isLoading` is claimed by a CAS: `store.updateIf { s -> if (s.list(key).isLoading || s.list(key).isComplete) null else s.loading(key) }` returns whether the claim won. The screen can show `isLoading` too.
+- **Pages.** The next page starts at TDLib's offset: the loaded count, or TDLib's `next_offset`. A list is complete when TDLib returns an empty offset or a short page.
+- **Edits.** Own commands and updates edit a list with the same transform: insert or replace by key, remove if present.
+  - `totalCount` changes only for a loaded item.
+  - A removal of an item that isn't loaded makes `totalCount` unknown (`null`) until the next page, rather than guessing. That is today's block list bug, where every `Removed` counted −1.
+
+### 6.2 Message history
+
+`MessageHistory` is created by the screen with `viewModelScope`.
+- It holds a window around an anchor, paged both ways and keyed by message id.
+- Its edits come from `updatesOf<UpdateNewMessage>`, `UpdateMessageContent`, `UpdateDeleteMessages` and the others. It collects them inline, before it asks for the first page.
+- The chat stays open while the window lives (`OpenedChats`).
+
+It follows Telegram X's `MessagesLoader`. The details are designed when the chat screen needs them; no screen uses a history today.
+
+### 6.3 Chat list
+
+The chat list is already a slice. Its order becomes an incremental position index instead of a sort on every read: one chat moves, as in Telegram X's `TdlibChatList`. Today a sort on read costs 409 µs (3,000 chats) to 1,571 µs (10,000) per position change.
+
+The index must also meet R1, because the reducer runs on the receive loop. Candidates, decided by the existing probe in step 3:
+- **(a) A sorted array, copied with one entry moved.** No sort, no boxing, about n references per change.
+- **(b) A persistent balanced tree.** O(log n) per change, but our own code: kotlinx.collections.immutable has no sorted collections.
+- **(c) A sort on read over primitive arrays.** It keeps the reducer trivial.
+
+## 7. UI layer
+
+- **ViewModel state:** `val uiState = …map(::XUiState).stateIn(viewModelScope, WhileSubscribed(5_000), XUiState())`.
+- **Commands** are functions that launch in `viewModelScope`.
+- **Outcomes** are state: an error field the screen clears with `onErrorShown()`.
+- **Orbit goes:** 12 `ContainerHost`s. They have one side effect, `PhoneScreenSideEffect.Submitted`, which becomes a field of the phone screen's state.
+- **Adding an account.** The sign-in overlay works as today. `ActiveAccounts.signIn` is drawn over the primary account with its own `key` and its own ViewModel factory.
+- **Navigation:**
+  - each feature has `fun EntryProviderScope<NavKey>.xEntries(…)` and a `SerializersModule` for its keys;
+  - `shared` lists them;
+  - DI takes no part in navigation.
+
+## 8. Modules
+
+- `core:telegram:api` holds:
+  - the repository interfaces and models, `TelegramError`, `LoadedList`, the public account models;
+  - `object AccountScope`, a plain object that needs no DI library.
+
+  Koin and Paginator leave its `api(…)` dependencies.
+- `core:telegram:impl` holds the implementations, `AccountGraph`, `Accounts`, the store and the followers.
+- **Features** hold the screens and the ViewModels contributed to `AccountScope`.
+- `shared` holds the platform `AppGraph`s and the root navigation. The Android graph sits in `shared`'s androidMain, as the KotlinConf app does, and `android-app` only creates it.
+- `core:navigation:{api,impl}` lose their Koin glue (`KoinNavigation.kt`, `extensions/ModuleExt.kt`).
+  - Each feature gives a `SerializersModule` for its keys, and `shared` combines them where `PolymorphicSerializerConfig` does today.
+  - `SharedViewModelStoreNavEntryDecorator` stays: it is about ViewModel stores, not DI.
+- **The Metro plugin** is applied by the modules that inject: `core:telegram:impl`, `core:media`, `feature:*:impl`, `shared`. `generateContributionProviders` is set once in `gradle.properties` (spike finding S6).
+- **Visibility (spike finding S1).** A class that other classes inject is public in `core:telegram:impl`, with its members `internal`. An implementation bound to a public interface stays `internal`.
+- **Libraries.**
+  - Removed: every `koin-*`, `kermit-koin`, `orbit-*` (with `orbit-test`) and `paginator-*`.
+  - Added: Metro's plugin and runtime, `metrox-viewmodel` and `metrox-viewmodel-compose`.
+- **Tests.** `KoinGraphTest` becomes `AppGraphTest` in `shared/jvmTest`. Metro already checks resolution at compile time. The test checks what compilation can't, on real TDLib as today:
+  - an account graph opens, its followers subscribe before the first request, and it closes;
+  - every ViewModel key resolves.
+
+## 9. Kept
+
+- `TelegramError` with `Either` for commands;
+- `AccountRecords` and its format;
+- `AccountDirectories`, `DeviceEncryptionKey`;
+- the `TdlibOptions` owners;
+- `OpenedChats`, `ChatListFill`;
+- one Coil `ImageLoader` per account;
+- `StoreState`;
+- kotlinx.collections.immutable, DataStore, Kermit, Nav3.
+
+## 10. Migration (KTG-13)
+
+0. **Spike: Metro.** It goes on a branch and is kept only if it passes. Otherwise use one Koin scope per client, as documented. It passes when:
+   - the app graph, the account graph and the chat list screen build on all four targets with the project's KEEP flags;
+   - two accounts each get their own graph, and a graph closes;
+   - a plain and an assisted ViewModel come from the account's factory in a Nav3 entry;
+   - an account ViewModel injects an app object (`AccountRepository`) through the inherited bindings;
+   - `internal` implementations compile with `generateContributionProviders`;
+   - Android Studio shows no false errors. Its bundled compiler (2.5.0-dev-7307) is listed in Metro's compatibility table only up to Metro 1.5.2;
+   - the build time on four targets is noted.
+
+   **Result (2026-12-08, branch `refactoring/KTG-13-architecture`): passed, apart from two checks left to the developer.**
+   - **What runs through Metro.**
+     - `AppGraph` is in `shared`.
+     - `AccountGraph`, a contributed extension, is declared in `core:telegram:impl` and created for every TDLib instance next to its Koin scope. It is closed with that scope.
+     - Six internal repositories are behind the chat list.
+     - `ChatListViewModel` is a plain ViewModel and `ChatViewModel` an assisted one. Their entries call `metroViewModel()` and `assistedMetroViewModel()`. `RootNavigation` provides `LocalMetroViewModelFactory` per account.
+     - Koin still owns the client and the store, bridged by `KoinAccountBindings`.
+   - **Builds (no baseline without Metro was taken):**
+
+     | Target | Task | Time |
+     |---|---|---|
+     | JVM | `KoinGraphTest` on real TDLib | 30 s incremental, 177 s cold with configuration |
+     | wasm | compile | 68 s |
+     | wasm | development executable | 68 s |
+     | iOS | compile | 65 s |
+     | iOS | debug framework for the simulator | 344 s |
+     | Android | compile | 73 s |
+
+     spotless and detekt are clean.
+   - **`KoinGraphTest`** creates two account graphs for one instance and builds `ChatListViewModel` through Metro with its six repositories. It creates the assisted factory, closes the first graph, and checks that the second still serves.
+   - **Left to the developer:**
+     - Android Studio's view of the Metro code, after a Gradle sync;
+     - the chat list and a chat in the running app with real accounts.
+
+     The inherited-binding check waits for step 1: no app object is bound in `AppGraph` yet.
+
+   **Findings that change the design:**
+   - **S1. Metro obeys Kotlin's `internal`.** Its FAQ: "Metro is an all-Kotlin system … it fully understands the Kotlin language's visibility system and must also abide by it". With `generateContributionProviders`, an `internal` implementation bound to a public type works across modules (the six repositories and the ViewModels prove it), but only if its constructor's parameter types are public.
+     - So a class that others inject is public in `core:telegram:impl`, and its members stay `internal`. `AccountStore` became `class AccountStore` with internal `state`, `changes`, `dispatch`, `actionsOf` and `reduce`.
+     - Only `shared` sees `impl`, so features still see nothing.
+   - **S2.** `@ContributesIntoMap` needs `binding = binding<ViewModel>()` while a ViewModel has a second supertype. Today that is Orbit's `ContainerHost`; the binding goes with Orbit in step 6.
+   - **S3.** Metro 1.6.1 marks `CloseableGraph`, `@OnGraphInit` and `@OnGraphClose` `@ExperimentalMetroApi`, so `AccountGraph` opts in at file level. The risk is that the lifecycle API changes.
+   - **S4.** metrox needs the app's own `MetroViewModelFactory` subclass, bound in the account scope (`AccountViewModelFactory`, as metrox's KDoc recommends).
+   - **S5.** Koin and Metro can run side by side through a bridge. So step 1 can move class by class, and the app works after every commit.
+   - **S6.** `generateContributionProviders` is a Gradle property (`metro.generateContributionProviders=true` in `gradle.properties`), so the convention plugin needs no Metro code.
+The spike decides the DI, and step 1 moves to Metro at once (decided 2026-12-08). It folds the sign-in scope and `TdlibInstance` into the move rather than porting them. After each step every target builds and the tests are green. Sizes are rough: S, M, L.
+
+1. **DI: Koin to Metro (L).** If the spike failed, the same step runs inside Koin, with one scope per client. It covers:
+   - the platform `AppGraph`s and the `AccountGraph` extension;
+   - constructor injection, so `TdlibInstance`, `AppStorage` and every `koinScope.get` go (about 60 files);
+   - one graph per client, so sign-in moves into `AccountScope` and the second `AccountStore` and `UnauthorizedAccountScope` go;
+   - `closeAfterScreens` goes, because a closed Metro graph still serves late reads (§3.4);
+   - ViewModels through metrox, entry functions as in NiA, the features' `SerializersModule`s;
+   - the convention plugin's options and `AppGraphTest`.
+
+   Tests: `AppGraphTest`, and the desktop app through start, switching and adding an account.
+2. **Order and bugs (S).**
+   - The `Unconfined` collector and the G2 test.
+   - Stop restating privacy rules after a set, and fix the block list's count.
+   - The account scope's exception handler.
+
+   Tests: G2, a reducer that throws.
+3. **Store API (L).** `store/` is 97 files and 2,609 lines; `dispatch` has 118 call sites.
+   - Classify the 33 slices.
+   - Delete `changes`, `actionsOf`, the actions and `BufferedEvents`.
+   - Reducers become `when`; own writes become transforms; add `cached` and `Loadable`.
+   - Followers move to `updatesOf`; `files` and `loggedOut` move into the state.
+   - Measure the `when` dispatch on the JVM and on wasm.
+
+   Tests: reducers per area, `cached`, G3 fills.
+4. **Lists (M).** 31 sites in 16 repositories; no screen uses them yet.
+   - `LoadedList` slices with viewers and claims.
+   - Delete `paging/` and Paginator.
+   - Choose the chat list's order by measurement.
+
+   Tests: a drop racing a new viewer, concurrent `loadMore`s, `totalCount` on removals.
+5. **Accounts (L).**
+   - `Accounts` replaces `SharedAccountContext`, `TdlibInstances`, `ManagedCleanupAccounts` and `AccountManager`.
+   - The close order (§3.4), the failures (§3.5) and registry recovery (§3.6).
+
+   Tests with `FakeTdLib`:
+   - open, close, promotion, cancel, an existing user, `Closed` without a log-out;
+   - a registry replaced by the corruption handler, with two signed-in directories and one interrupted sign-in on disk: two are adopted and one is deleted;
+   - an unknown directory whose key TDLib refuses.
+6. **UI (M).** Orbit becomes `stateIn` in 12 ViewModels; the phone screen's side effect becomes state.
+7. **Docs (S).** CLAUDE.md (the Store, DI, Repositories and Layout rules), architecture.md, telegram-core.md, multiaccount.md and the handoff, with tdlib-kmp#18–#20.
+
+Steps 1, 2 and 5 also run the desktop app (`run-desktop`) through start, switching and adding an account, without signing in.
+
+**Risks:**
+- Metro in the IDE (step 0).
+- G2 rests on tdlib-kmp's internals; the G2 test guards it until #18 is answered.
+- The reducer's cost on wasm (step 3).
+- The chat list's order (step 4).
+- Registry recovery opens unknown directories at start, so step 5's tests cover every outcome in §3.6.
+
+## 11. Open questions
+
+None. The developer decided all three on 2026-12-08:
+
+1. **A damaged registry.** Fix it in KTG-13, after looking at how other TDLib clients recover. That is §3.6.
+2. **Step order.** Move to Metro right after the spike: "we lose nothing". So §10's step 1 folds the sign-in scope and `TdlibInstance` into the move, instead of porting them.
+3. **The account scope's exception handler.** It logs in release and rethrows in debug (§3.5).
+
+## 12. Review log
+
+Ten passes over the draft. Each checks it against one question, against the code or the sources, and records what changed.
+
+1. **Does every current responsibility have a place?** The checks:
+   - the 17 `ManagedOperation` bindings, the 4 `UnauthorizedAccountScope` modules, every `actionsOf`, `store.changes` and `bufferedEvents` user, the `TdlibOptions` owners, and the runtime lookups in `shared` (`StartKoin`, `RootNavigation`, `KoinGraphTest`);
+   - only the history context and the paged contexts follow the app's own actions, and §6 replaces both.
+
+   Added: the follower list, where the sign-in scope's members go, and where `bufferedEvents` users go.
+2. **Lifetimes and sign-in.**
+   - Following a graph through sign-in, promotion, cancel, restart, an existing user, log-out, quit and process death left gaps. Added: cancel and restart, `Destroy` for an existing user, `closeAll`, and `isPremium` for the account limit.
+   - Checked that followers wait for `Ready`, so they can run in a sign-in graph.
+   - Checked that leaving composition clears ViewModels (androidx `RememberViewModelStoreProvider`). The decorator has to sit inside the account's `key`, so it doesn't outlive the account.
+3. **Order and concurrency.**
+   - Traced G2 through tdlib-kmp:
+     - the loop is sequential;
+     - `deliver`'s `withLock` may suspend, but the next event waits;
+     - an unconfined collector runs inside `tryEmit`;
+     - per-class flows are emitted after the store's, also inline.
+   - Found that the draft let a reducer's exception end the collector, and on Android crash the app. Fixed in the sketch.
+   - Added rules R1–R5: purity and cost, a single writer of pushed data, no other unconfined collectors, exceptions, short own writes.
+4. **Can Metro do it?**
+   - Checked in Metro's sources and docs:
+     - `ViewModelGraph` and `LocalMetroViewModelFactory`;
+     - contributed graph extensions and how their factories are injected (KotlinConf's `ConferenceService`);
+     - `generateContributionProviders` for `internal` classes;
+     - targets and Kotlin versions;
+     - callbacks run in no order, and suspend callbacks need an opt-in;
+     - a closed graph still serves requests.
+   - Found two risks for the spike: IDE support in Android Studio Stingray, and whether app-level ViewModels resolve inside an account's subtree.
+   - Callbacks became non-suspending, and `Accounts` closes TDLib before `close()`.
+5. **The state model.**
+   - Five followers keep their own `MutableStateFlow`s, and `ManagedForumTopics` writes answers into the store.
+   - R2 was too strict for file generation's bookkeeping, so it now separates data screens read from private work.
+   - `files`, `options.loggedOut` and the suggested pack move into the state; `SelfUserOptions` goes.
+   - Every field gets one kind, pushed, requested or list, so that G3 can be checked per field.
+   - The cost of `when` dispatch is to be measured in step 2.
+6. **Lists.** The draft had three gaps, now closed:
+   - **Eviction.** A viewer counter outside the state could drop a list a new viewer just took. Counts now live in the state, and a count and its drop are one CAS.
+   - **Concurrent loads.** Two `loadMore` calls could load the same page. A CAS claim on `isLoading` stops that, without a lock.
+   - **Counts.** `totalCount` on removals of items that aren't loaded is now unknown rather than guessed, which also explains today's block list bug.
+
+   The chat list's order lists three candidates that also satisfy R1, to be decided by measuring.
+7. **The UI layer.**
+   - Read the root:
+     - the root has no ViewModel; it injects `SharedAccountContext` and localization through `koinInject`;
+     - the sign-in screens draw over the primary account;
+     - Orbit has one side effect in the whole app.
+   - Every ViewModel can be account-scoped, so the spike's check on app-level ViewModels was replaced by one on inherited bindings, which Metro documents.
+   - The root now takes `AppGraph` as a parameter.
+8. **Modules and build.**
+   - Listed every Koin, Orbit and Paginator dependency: ten modules.
+   - Added where the Metro plugin goes and how the convention plugin configures it.
+   - Added what leaves `core:navigation`, with `SharedViewModelStoreNavEntryDecorator` kept.
+   - Added the library diff and the runtime test that replaces `KoinGraphTest`.
+9. **Failures.**
+   - Traced start-up cleanup: a registry the corruption handler replaced makes `SharedAccountContext.kt:90` delete every account directory. This is existing behaviour; added §3.5 and open question 1.
+   - Added three rules:
+     - `Closed` without `LoggingOut` keeps the account;
+     - a logging exception handler on the account scope;
+     - `cached` emits `Loadable`, so errors reach screens.
+10. **Migration and tests.**
+    - The first order ported the sign-in scope and `TdlibInstance` to Metro only to delete them later. Simplification now comes first, in Koin, and Metro comes second.
+    - Constructor injection got its own mechanical step.
+    - Every step names its tests and a rough size.
+    - The desktop app is checked through start, switching and adding an account.
+    - The risks are listed in one place.
+
+**After the review (2026-12-08).** The developer answered the three open questions:
+- **Step order.** Metro comes right after the spike, so step 1 now folds the sign-in scope and `TdlibInstance` into the move. This replaces pass 10's order.
+- **Registry recovery** (§3.6) was added after reading how Telegram X, Unigram, plume and Telegram iOS handle a list they can't read. Only Telegram X and Unigram never lose an account's data to it. plume claims it doesn't, but its code does.
+- **The exception handler** logs in release and rethrows in debug.
+
+## Sources
+
+- **Metro:**
+  - [Graph lifecycle and contributed graph extensions](https://github.com/ZacSweers/metro/blob/main/docs/dependency-graphs.md);
+  - [compatibility](https://github.com/ZacSweers/metro/blob/main/docs/compatibility.md): Kotlin 2.5.0 from 1.6.0.
+- **The KotlinConf app:**
+  - [YearGraph](https://github.com/JetBrains/kotlinconf-app/blob/main/app/shared/src/commonMain/kotlin/org/jetbrains/kotlinconf/di/YearGraph.kt), an extension per year;
+  - [ConferenceService](https://github.com/JetBrains/kotlinconf-app/blob/main/app/shared/src/commonMain/kotlin/org/jetbrains/kotlinconf/ConferenceService.kt), which injects its factory;
+  - [SessionViewModel](https://github.com/JetBrains/kotlinconf-app/blob/main/app/shared/src/commonMain/kotlin/org/jetbrains/kotlinconf/screens/SessionViewModel.kt), an assisted ViewModel.
+- **TDLib:** [Client.h:26-27](https://github.com/tdlib/td/blob/fb93d53452290a7d3baa471e0e527e2a81e3411d/td/telegram/Client.h#L26-L27), on applying in the order received; [td_api.tl:11759](https://github.com/tdlib/td/blob/fb93d53452290a7d3baa471e0e527e2a81e3411d/td/generate/scheme/td_api.tl#L11759), on `updateNewChat` coming before its id.
+- **tdlib-kmp:** [#18](https://github.com/td-kmp/tdlib-kmp/issues/18), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20).
+- **Android:** [data layer](https://developer.android.com/topic/architecture/data-layer), [coroutines best practices](https://developer.android.com/kotlin/coroutines/coroutines-best-practices), [Now in Android](https://github.com/android/nowinandroid).

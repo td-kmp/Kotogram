@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -66,6 +67,7 @@ kotlin {
             api(libs.koin.core)
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.navigation3)
+            implementation(libs.metrox.viewmodel.compose)
             implementation(libs.kermit)
             implementation(libs.kermit.koin)
             implementation(libs.kotlinx.serialization.json)

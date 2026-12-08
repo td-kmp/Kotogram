@@ -53,6 +53,7 @@ nna = "0.8.0"
 roborazzi = "1.77.0"
 orbit = "12.0.1"
 koin = "4.2.2"
+metro = "1.6.1"
 leakcanary = "2.14"
 buildkonfig = "0.23.0"
 
@@ -151,6 +152,8 @@ leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-and
 koin-compose = { group = "io.insert-koin", name = "koin-compose", version.ref = "koin" }
 koin-compose-viewmodel = { group = "io.insert-koin", name = "koin-compose-viewmodel", version.ref = "koin" }
 koin-compose-navigation3 = { group = "io.insert-koin", name = "koin-compose-navigation3", version.ref = "koin" }
+metrox-viewmodel = { group = "dev.zacsweers.metro", name = "metrox-viewmodel", version.ref = "metro" }
+metrox-viewmodel-compose = { group = "dev.zacsweers.metro", name = "metrox-viewmodel-compose", version.ref = "metro" }
 
 # Testing
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
@@ -161,6 +164,9 @@ roborazzi-compose-desktop = { group = "io.github.takahirom.roborazzi", name = "r
 detekt-rules-compose = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "compose-rules" }
 
 [plugins]
+# DI
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
+
 # Android
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
 android-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android-gradle-plugin" }

@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -44,6 +45,7 @@ kotlin {
         implementation(libs.koin.compose)
         implementation(libs.koin.compose.viewmodel)
         implementation(libs.koin.compose.navigation3)
+        implementation(libs.metrox.viewmodel.compose)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
     }

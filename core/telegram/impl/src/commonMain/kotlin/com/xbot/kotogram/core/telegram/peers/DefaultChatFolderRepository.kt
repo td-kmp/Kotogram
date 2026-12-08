@@ -3,9 +3,13 @@ package com.xbot.kotogram.core.telegram.peers
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.chatFolders
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ChatFolder
 import io.xbot.tdlib.api.ChatFolderInfo
 import io.xbot.tdlib.api.CreateChatFolder
@@ -20,6 +24,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's chat list filters in TelegramEngine.Peers, over TDLib's folders and counts.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatFolderRepository(
     store: AccountStore,
     instance: TdlibInstance,

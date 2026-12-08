@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.account
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.closeAfterScreens
 import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.TdLib
@@ -32,10 +33,12 @@ internal class TdlibInstances(
     private val directories: AccountDirectories,
     private val encryptionKey: DeviceEncryptionKey,
     private val koin: Koin,
+    private val accountGraphs: AccountGraph.Factory,
 ) {
     private val mutex = Mutex()
     private val opened = mutableMapOf<AccountRecordId, TdlibInstance>()
     private val signInScopes = mutableMapOf<AccountRecordId, Scope>()
+    private val graphs = mutableMapOf<AccountRecordId, AccountGraph>()
 
     suspend fun open(
         id: AccountRecordId,
@@ -45,6 +48,8 @@ internal class TdlibInstances(
     }
 
     suspend fun signInScope(id: AccountRecordId): Scope? = mutex.withLock { signInScopes[id] }
+
+    suspend fun graph(id: AccountRecordId): AccountGraph = mutex.withLock { graphs.getValue(id) }
 
     suspend fun endSignIn(id: AccountRecordId) {
         mutex.withLock { signInScopes.remove(id) }?.closeAfterScreens(appScope)
@@ -61,11 +66,14 @@ internal class TdlibInstances(
     suspend fun releaseClosed(id: AccountRecordId) {
         val instance: TdlibInstance
         val signInScope: Scope?
+        val graph: AccountGraph?
         mutex.withLock {
             instance = opened.remove(id) ?: return
             signInScope = signInScopes.remove(id)
+            graph = graphs.remove(id)
         }
         instance.scope.cancel()
+        graph?.close()
         instance.koinScope.closeAfterScreens(appScope)
         signInScope?.closeAfterScreens(appScope)
     }
@@ -97,6 +105,7 @@ internal class TdlibInstances(
         }
         signInScope?.let { signInScopes[id] = it }
         scopes.flatMap { it.getAll<ManagedOperation>() }.forEach { it.start(instance) }
+        graphs[id] = accountGraphs.create(instance)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { initialize(instance) }
         return instance
     }

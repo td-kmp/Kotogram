@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
     alias(libs.plugins.buildkonfig)
 }
 
@@ -36,6 +37,7 @@ kotlin {
         implementation(libs.kotlinx.serialization.json)
         implementation(libs.kotlinx.collections.immutable)
         implementation(libs.paginator.cursor)
+        api(libs.metrox.viewmodel)
     }
 
     sourceSets {

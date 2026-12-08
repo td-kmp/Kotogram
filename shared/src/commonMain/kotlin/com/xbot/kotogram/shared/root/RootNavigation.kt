@@ -44,6 +44,7 @@ import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
 import com.xbot.kotogram.shared.screen.splash.SplashScreen
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
@@ -88,7 +89,9 @@ private fun AuthorizedContext(
 ) {
     key(account.id) {
         ProvideAccountScope(account.koinScope) {
-            AccountNavigation(root = ChatListRoute(), covered = covered, onRootBack = null)
+            CompositionLocalProvider(LocalMetroViewModelFactory provides account.graph.metroViewModelFactory) {
+                AccountNavigation(root = ChatListRoute(), covered = covered, onRootBack = null)
+            }
         }
     }
 }

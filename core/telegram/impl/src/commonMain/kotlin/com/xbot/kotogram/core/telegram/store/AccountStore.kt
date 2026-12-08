@@ -22,20 +22,20 @@ import kotlin.concurrent.atomics.update
 import kotlin.reflect.KClass
 
 // Adapted from Redux's store and TelegramCore's AccountStateManager: every change of the account is an action.
-internal class AccountStore : ManagedOperation {
-    val state: StateFlow<AccountState>
+class AccountStore : ManagedOperation {
+    internal val state: StateFlow<AccountState>
         field = MutableStateFlow(AccountState())
 
-    val changes: SharedFlow<StoreChange>
+    internal val changes: SharedFlow<StoreChange>
         field = MutableSharedFlow(extraBufferCapacity = Int.MAX_VALUE)
 
     override fun start(instance: TdlibInstance) {
         instance.scope.launch(start = CoroutineStart.UNDISPATCHED) { instance.client.updates.collect(::apply) }
     }
 
-    fun dispatch(action: AccountAction) = apply(action)
+    internal fun dispatch(action: AccountAction) = apply(action)
 
-    inline fun <reified A : Any> actionsOf(): Flow<A> = changes.map { it.action }.filterIsInstance<A>()
+    internal inline fun <reified A : Any> actionsOf(): Flow<A> = changes.map { it.action }.filterIsInstance<A>()
 
     private fun apply(action: Any) {
         var before = state.value
@@ -53,7 +53,7 @@ internal class AccountStore : ManagedOperation {
     }
 
     companion object {
-        fun reduce(
+        internal fun reduce(
             state: AccountState,
             action: Any,
         ): AccountState = routesOf(action).fold(state) { reduced, route -> route(reduced, action) }

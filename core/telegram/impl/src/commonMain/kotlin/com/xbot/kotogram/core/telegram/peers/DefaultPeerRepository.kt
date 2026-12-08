@@ -1,9 +1,13 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.BasicGroup
 import io.xbot.tdlib.api.BasicGroupFullInfo
 import io.xbot.tdlib.api.Chat
@@ -26,6 +30,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's EngineData peer items, read from the account's store.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPeerRepository(
     private val store: AccountStore,
     private val client: TdClient,
