@@ -14,6 +14,7 @@ import com.xbot.kotogram.core.telegram.network.DefaultSharedWakeupManager
 import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
 import com.xbot.kotogram.core.telegram.network.ProxyRepository
 import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
+import com.xbot.kotogram.core.telegram.notifications.DeviceTokenRegistration
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import com.xbot.kotogram.core.telegram.notifications.PushNotificationRepository
 import dev.zacsweers.metro.AppScope
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 @DependencyGraph(AppScope::class, excludes = [EnvironmentBindings::class, StorageBindings::class, TdLibBindings::class])
 internal interface TestAppGraph : CloseableGraph {
     val accounts: SharedAccountContext
+    val deviceTokenRegistration: DeviceTokenRegistration
     val accountManager: AccountManager
     val sharedWakeupManager: SharedWakeupManager
     val defaultSharedWakeupManager: DefaultSharedWakeupManager

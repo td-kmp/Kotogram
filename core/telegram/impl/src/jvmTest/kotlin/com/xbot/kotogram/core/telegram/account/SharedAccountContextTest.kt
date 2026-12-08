@@ -128,10 +128,10 @@ class SharedAccountContextTest {
 
     @Test
     fun aLostRegistryAdoptsTheAccountsSignedInOnDisk() {
-        for ((id, userId) in [3L to 30L, 5L to 50L]) {
-            val database = "${directoryOf(AccountRecordId(id))}/db"
+        for (account in [3L to 30L, 5L to 50L]) {
+            val database = "${directoryOf(AccountRecordId(account.first))}/db"
             File(database).mkdirs()
-            tdLib.sessions[database] = FakeTdLib.Session(userId = userId, isPremium = false)
+            tdLib.sessions[database] = FakeTdLib.Session(userId = account.second, isPremium = false)
         }
         val interrupted = File("${directoryOf(AccountRecordId(9))}/db").apply { mkdirs() }
 

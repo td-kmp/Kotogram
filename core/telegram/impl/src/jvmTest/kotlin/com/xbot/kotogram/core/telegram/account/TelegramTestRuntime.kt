@@ -44,6 +44,7 @@ internal class TelegramTestRuntime(
     val networkTypes: MutableSharedFlow<NetworkType>,
 ) {
     val context = graph.accounts
+    val registration = graph.deviceTokenRegistration
     val accountManager = graph.accountManager
 
     suspend fun awaitAuth(): UnauthorizedAccount {

@@ -20,7 +20,7 @@ class DefaultPushNotificationRepositoryTest {
     fun aPushGoesToTheAccountItWasSentTo() = runTelegram(tdLib, root, notificationToken = flowOf(token)) {
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
-        awaitCondition { context.pushReceiverIds.value.size == 2 }
+        awaitCondition { registration.pushReceiverIds.value.size == 2 }
         tdLib.pushReceivers[PAYLOAD] = tdLib.pushReceiverOf(clientOf(second.id))
 
         graph.pushNotificationRepository.processPushNotification(PAYLOAD)

@@ -4,6 +4,7 @@ package com.xbot.kotogram.core.telegram.di
 
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.network.DefaultProxyRepository
+import com.xbot.kotogram.core.telegram.notifications.DeviceTokenRegistration
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -16,7 +17,11 @@ interface TelegramStartup {
     @OnGraphInit
     fun startAccounts(
         accounts: SharedAccountContext,
+        registration: DeviceTokenRegistration,
         proxies: DefaultProxyRepository,
         notificationSettings: InAppNotificationSettingsRepository,
-    ) = accounts.start()
+    ) {
+        accounts.start()
+        registration.start()
+    }
 }

@@ -28,13 +28,14 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesBinding(AppScope::class)
 internal class DefaultPushNotificationRepository(
     private val context: SharedAccountContext,
+    private val registration: DeviceTokenRegistration,
 ) : PushNotificationRepository {
     override suspend fun processPushNotification(payload: String): Either<TelegramError, Unit> {
         val accounts = withTimeoutOrNull(ACCOUNTS_TIMEOUT) {
             context.active.first { it.accounts.isNotEmpty() }
         }?.accounts ?: return Unit.right()
         val receiverId = accounts.first().graph.client.executeRequest(GetPushReceiverId(payload)).getOrNull()?.id
-        val receivers = context.pushReceiverIds.value
+        val receivers = registration.pushReceiverIds.value
         val targets = accounts.filter { receiverId != null && receivers[it.id] == receiverId }.ifEmpty { accounts }
         val results = coroutineScope { targets.map { async { process(it, payload) } }.awaitAll() }
         return results.firstOrNull { it.isRight() } ?: results.first()
