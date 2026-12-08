@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.privacy
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetReadDatePrivacySettings
 import io.xbot.tdlib.api.GetUserPrivacySettingRules
 import io.xbot.tdlib.api.ReadDatePrivacySettings
@@ -23,7 +24,7 @@ class DefaultPrivacyRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetUserPrivacySettingRules(UserPrivacySettingShowStatus)] = rules(UserPrivacySettingRuleAllowAll)
-        val privacy = account.koinScope.get<PrivacyRepository>()
+        val privacy = account.test.privacyRepository
 
         watching(privacy.userPrivacySettingRules(UserPrivacySettingShowStatus)) { rules ->
             rules.first { it == rules(UserPrivacySettingRuleAllowAll) }
@@ -42,7 +43,7 @@ class DefaultPrivacyRepositoryTest {
     fun aSettingIsAskedOnceAndKeepsThisAccountsChange() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         tdLib.results[GetReadDatePrivacySettings] = ReadDatePrivacySettings(showReadDate = true)
-        val privacy = account.koinScope.get<PrivacyRepository>()
+        val privacy = account.test.privacyRepository
 
         watching(privacy.readDatePrivacySettings()) { settings ->
             settings.first { it?.showReadDate == true }

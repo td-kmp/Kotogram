@@ -12,6 +12,9 @@ import com.xbot.kotogram.core.resources.notification_lockedpreview
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
 import com.xbot.kotogram.shared.extensions.localization
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatTypeBasicGroup
 import io.xbot.tdlib.api.ChatTypePrivate
@@ -33,7 +36,9 @@ import io.xbot.tdlib.api.User
 import kotlinx.coroutines.flow.first
 
 // Adapted from Telegram for macOS's SharedNotificationManager: the chat as the title, a group's sender as the subtitle.
-internal class NotificationContents(
+@Inject
+@SingleIn(AppScope::class)
+class NotificationContents(
     private val localizations: LocalizationRepository,
 ) {
     suspend fun content(

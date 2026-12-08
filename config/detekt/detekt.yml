@@ -1,4 +1,6 @@
 naming:
+  MatchingDeclarationName:
+    multiplatformTargets: ['android', 'ios', 'jvm', 'js', 'wasmJs', 'web', 'nonWeb', 'skiko', 'native']
   FunctionNaming:
     ignoreAnnotated: ['Composable']
 

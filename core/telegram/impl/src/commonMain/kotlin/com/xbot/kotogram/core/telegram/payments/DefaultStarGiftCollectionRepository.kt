@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.GiftCollectionsAction
 import com.xbot.kotogram.core.telegram.store.GiftsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddGiftCollectionGifts
 import io.xbot.tdlib.api.CreateGiftCollection
 import io.xbot.tdlib.api.DeleteGiftCollection
@@ -24,6 +28,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's ProfileGiftsCollectionsContext, whose changes update the collection's gifts.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftCollectionRepository(
     private val store: AccountStore,
     private val client: TdClient,

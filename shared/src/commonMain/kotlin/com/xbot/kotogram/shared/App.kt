@@ -8,21 +8,20 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.ProvidePlatformComponents
 import com.xbot.kotogram.core.resources.ProvideLocalization
 import com.xbot.kotogram.core.resources.extensions.toLocalization
-import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
+import com.xbot.kotogram.shared.di.AppGraph
 import com.xbot.kotogram.shared.root.RootNavigation
 import com.xbot.kotogram.shared.screen.splash.SplashScreen
-import org.koin.compose.koinInject
 
 @Composable
-fun App() {
-    val language by koinInject<LocalizationRepository>().state.collectAsStateWithLifecycle()
+fun App(graph: AppGraph) {
+    val language by graph.localization.state.collectAsStateWithLifecycle()
     val localization = remember(language) { language.toLocalization() }
 
     KotogramTheme {
         ProvidePlatformComponents {
             when (val current = localization) {
                 null -> SplashScreen()
-                else -> ProvideLocalization(current) { RootNavigation() }
+                else -> ProvideLocalization(current) { RootNavigation(graph.accounts) }
             }
         }
     }

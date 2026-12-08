@@ -5,13 +5,19 @@ import arrow.core.recover
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AllowBotToSendMessages
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CanBotSendMessages
@@ -48,6 +54,7 @@ import io.xbot.tdlib.api.WebAppInfo
 import io.xbot.tdlib.api.WebAppOpenParameters
 import io.xbot.tdlib.api.WebAppUrl
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,24 +65,28 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's BotWebView.swift and AttachMenuBots.swift, over TDLib's Web Apps.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<WebAppRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultWebAppRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : WebAppRepository,
     ManagedOperation {
     private val events = bufferedEvents<UpdateWebAppMessageSent, Long> { it.webAppLaunchId }
 
     override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =
-        store.stateView(instance.scope) { it.webApps.attachmentMenuBots }
+        store.stateView(scope) { it.webApps.attachmentMenuBots }
 
     override val trustedMiniAppBotIds: StateFlow<List<Long>> =
-        store.stateView(instance.scope) { it.webApps.trustedMiniAppBotIds }
+        store.stateView(scope) { it.webApps.trustedMiniAppBotIds }
 
     override val webAppMessagesSent: Flow<Long> = events.events
 
     override fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetGrossingWebAppBots(offset = it, limit = PAGE)) },
         items = FoundUsers::userIds,
         nextOffset = FoundUsers::nextOffset,
@@ -213,7 +224,7 @@ internal class DefaultWebAppRepository(
         ToggleBotIsAddedToAttachmentMenu(botUserId = botUserId, isAdded = isAdded, allowWriteAccess = allowWriteAccess),
     ).map { }
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 
     private companion object {
         const val PAGE = 50

@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.calls
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
@@ -11,6 +11,12 @@ import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.GroupCallsAction
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AddPendingLiveStoryReaction
 import io.xbot.tdlib.api.BanGroupCallParticipants
 import io.xbot.tdlib.api.ChatMessageSenders
@@ -88,6 +94,7 @@ import io.xbot.tdlib.api.ToggleVideoChatEnabledStartNotification
 import io.xbot.tdlib.api.ToggleVideoChatMuteNewParticipants
 import io.xbot.tdlib.api.UpdateNewGroupCallPaidReaction
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -100,9 +107,13 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's GroupCalls.swift and GroupCallParticipantsContext, over TDLib's group calls.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<GroupCallRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultGroupCallRepository(
     private val store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : GroupCallRepository,
     ManagedOperation {
@@ -111,7 +122,7 @@ internal class DefaultGroupCallRepository(
     }
 
     override val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>> =
-        store.stateView(instance.scope) { it.groupCalls.messageLevels }
+        store.stateView(scope) { it.groupCalls.messageLevels }
 
     override val groupCallPaidReactions: Flow<GroupCallPaidReaction> = events.events
 
@@ -513,7 +524,7 @@ internal class DefaultGroupCallRepository(
     override suspend fun removePendingLiveStoryReactions(groupCallId: Int): Either<TelegramError, Unit> =
         client.request(RemovePendingLiveStoryReactions(groupCallId = groupCallId)).map { }
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 
     private companion object {
         const val PAGE = 100

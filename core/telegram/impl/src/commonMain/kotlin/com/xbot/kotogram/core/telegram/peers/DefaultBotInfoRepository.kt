@@ -2,13 +2,17 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.BotMediaPreviewsKey
 import com.xbot.kotogram.core.telegram.store.BotsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddBotMediaPreview
 import io.xbot.tdlib.api.AddBotSecondaryUsername
 import io.xbot.tdlib.api.BotMediaPreview
@@ -43,6 +47,7 @@ import io.xbot.tdlib.api.SetMessageSenderBotVerification
 import io.xbot.tdlib.api.ToggleBotUsernameIsActive
 import io.xbot.tdlib.api.User
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,13 +57,16 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's UpdateBotInfo.swift, BotUsernames.swift and BotPreviewStoryListContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultBotInfoRepository(
     private val store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : BotInfoRepository {
     override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> =
-        store.stateView(instance.scope) { it.bots.allowedUsernamePremiumSuffixes }
+        store.stateView(scope) { it.bots.allowedUsernamePremiumSuffixes }
 
     override fun ownedBots(): Flow<List<Long>?> = store.refreshedView({ it.bots.ownedBotIds }) { loadOwnedBots() }
 

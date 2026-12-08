@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.GetPaymentForm
 import io.xbot.tdlib.api.GetPaymentReceipt
 import io.xbot.tdlib.api.InputCredentials
@@ -15,6 +19,9 @@ import io.xbot.tdlib.api.ThemeParameters
 import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's BotPaymentForm: an invoice's form and its payment, in Stars without credentials.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPaymentRepository(
     private val client: TdClient,
 ) : PaymentRepository {

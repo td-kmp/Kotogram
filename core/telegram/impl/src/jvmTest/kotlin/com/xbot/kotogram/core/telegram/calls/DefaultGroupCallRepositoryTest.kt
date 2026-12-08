@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.calls
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetGroupCall
 import io.xbot.tdlib.api.GetLiveStoryTopDonors
@@ -30,7 +31,7 @@ class DefaultGroupCallRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetGroupCall(groupCallId = CALL)] = GroupCall(id = CALL, title = "Standup")
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
         watching(calls.groupCall(CALL)) { call ->
             call.first { it?.title == "Standup" }
@@ -43,7 +44,7 @@ class DefaultGroupCallRepositoryTest {
     fun participantsAreInTdlibsOrderAndAnEmptyOrderTakesOneOut() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
         watching(calls.groupCallParticipants(CALL)) { participants ->
             tdLib.sendUpdate(client, UpdateGroupCallParticipant(CALL, participant(2, order = "5")))
@@ -60,7 +61,7 @@ class DefaultGroupCallRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetLiveStoryTopDonors(groupCallId = CALL)] = LiveStoryDonors(totalStarCount = 10)
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
         watching(calls.groupCallPaidReactions) { reactions ->
             watching(calls.groupCallMessages(CALL)) { messages ->

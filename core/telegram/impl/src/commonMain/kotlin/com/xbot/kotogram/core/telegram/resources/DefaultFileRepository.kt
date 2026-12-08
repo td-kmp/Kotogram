@@ -5,9 +5,12 @@ import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.CancelPreliminaryUploadFile
@@ -38,7 +41,9 @@ import kotlinx.coroutines.withContext
 
 // Adapted from TelegramCore's TelegramEngine.Resources: fetches by priority, statuses, data and storage, over TDLib's files.
 @Suppress("TooManyFunctions")
-internal class DefaultFileRepository(
+@Inject
+@SingleIn(AccountScope::class)
+class DefaultFileRepository(
     private val store: AccountStore,
     private val client: TdClient,
     private val downloads: FileDownloads,

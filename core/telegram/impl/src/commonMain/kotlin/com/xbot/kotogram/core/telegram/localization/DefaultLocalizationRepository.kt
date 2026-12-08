@@ -40,7 +40,7 @@ import kotlin.time.measureTimedValue
 
 // Adapted from TelegramCore's Localizations: one language for the app, its strings kept by TDLib's database.
 @Suppress("TooManyFunctions")
-internal class DefaultLocalizationRepository(
+class DefaultLocalizationRepository(
     private val appScope: CoroutineScope,
     private val client: AppClient,
     private val store: ChosenLanguageStore,

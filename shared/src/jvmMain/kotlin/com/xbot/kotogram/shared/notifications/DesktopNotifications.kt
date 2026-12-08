@@ -15,6 +15,10 @@ import dev.nucleusframework.notification.common.NotificationHandle
 import dev.nucleusframework.notification.common.NotificationManager
 import dev.nucleusframework.notification.common.NotificationResult
 import dev.nucleusframework.notification.common.notification
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Notification
 import io.xbot.tdlib.api.NotificationGroup
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +33,10 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 // Adapted from Telegram for macOS's SharedNotificationManager: no notification for the account in view in front.
-internal class DesktopNotifications(
-    private val appScope: CoroutineScope,
+@Inject
+@SingleIn(AppScope::class)
+class DesktopNotifications(
+    @ForScope(AppScope::class) private val appScope: CoroutineScope,
     private val context: SharedAccountContext,
     private val settings: InAppNotificationSettingsRepository,
     private val contents: NotificationContents,
@@ -70,8 +76,8 @@ internal class DesktopNotifications(
         account: Account,
         isMultiAccount: Boolean,
     ) {
-        val repository = account.koinScope.get<NotificationRepository>()
-        val peers = account.koinScope.get<PeerRepository>()
+        val repository = account.graph.notifications
+        val peers = account.graph.peers
         val accountName = if (isMultiAccount) peers.user(account.userId).first()?.let(contents::accountName) else null
         val seen = seen.getOrPut(account.id) { ConcurrentHashMap.newKeySet() }
         repository.activeNotifications.collect { active ->

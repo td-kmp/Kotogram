@@ -12,20 +12,19 @@ import com.xbot.kotogram.core.telegram.account.JsonSerializer
 import io.xbot.tdlib.NativeTdLib
 import io.xbot.tdlib.TdLib
 import okio.Path.Companion.toPath
-import org.koin.core.scope.Scope
 
 internal actual fun platformTdLib(): TdLib = NativeTdLib
 
-internal actual fun Scope.platformAccountDirectories(): AccountDirectories =
-    FileAccountDirectories(get(TelegramDataDirectory))
+internal actual fun platformAccountDirectories(dataDirectory: String): AccountDirectories =
+    FileAccountDirectories(dataDirectory)
 
-internal actual fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords> {
-    val root = get<String>(TelegramDataDirectory)
+internal actual fun platformAccountRecordsStorage(dataDirectory: String): Storage<AccountRecords> {
+    val root = dataDirectory
     val serializer = JsonSerializer(AccountRecords.serializer(), AccountRecords())
     return OkioStorage(systemFileSystem, serializer) { "$root/records.json".toPath() }
 }
 
-internal actual fun Scope.platformAppPreferences(): DataStore<Preferences> {
-    val root = get<String>(TelegramDataDirectory)
+internal actual fun platformAppPreferences(dataDirectory: String): DataStore<Preferences> {
+    val root = dataDirectory
     return PreferenceDataStoreFactory.createWithPath { "$root/app.preferences_pb".toPath() }
 }

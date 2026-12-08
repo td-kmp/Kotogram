@@ -6,12 +6,19 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.withoutToken
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettings
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.DeviceToken
@@ -44,8 +51,12 @@ import kotlin.time.Duration.Companion.seconds
 
 // Adapted from TelegramUI's SharedAccountContext.
 @Suppress("TooManyFunctions")
-class SharedAccountContext internal constructor(
-    private val appScope: CoroutineScope,
+@Inject
+@ExposeImplBinding
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class SharedAccountContext(
+    @ForScope(AppScope::class) private val appScope: CoroutineScope,
     private val tdLib: TdLib,
     private val accountManager: AccountManager,
     private val instances: TdlibInstances,
@@ -146,19 +157,19 @@ class SharedAccountContext internal constructor(
     }
 
     private fun follow(id: AccountRecordId): Job = appScope.launch {
-        val instance = instances.open(id)
-        val self = instance.koinScope.get<SelfUserOptions>()
+        val graph = instances.open(id)
+        val self = graph.selfUserOptions
         launch {
-            instance.awaitLoggedOut()
+            graph.awaitLoggedOut()
             accountManager.transaction { logoutFromAccount(id) }
         }
-        instance.authorizationState.collect { state ->
+        graph.client.authorizationState.collect { state ->
             when {
                 state.isSignedIn -> {
                     val userId = self.userId.filterNotNull().first()
                     mutex.withLock {
                         if (id in followed && id !in accounts) {
-                            accounts[id] = Account(instance, userId, self.isPremium, instances.graph(id))
+                            accounts[id] = Account(graph, userId, self.isPremium)
                             publish()
                         }
                     }
@@ -188,8 +199,8 @@ class SharedAccountContext internal constructor(
         active.value = ActiveAccounts(primary, if (isLoaded) ordered else listOfNotNull(primary), auth)
     }
 
-    private suspend fun TdlibInstance.awaitLoggedOut() {
-        koinScope.get<AccountLoggedOut>().loggedOut.first { it }
+    private suspend fun AccountGraph.awaitLoggedOut() {
+        accountLoggedOut.loggedOut.first { it }
     }
 
     private suspend fun updateAuth(records: AccountRecords) {
@@ -197,36 +208,32 @@ class SharedAccountContext internal constructor(
         val previous = auth
         authFollower?.cancel()
         auth = records.currentAuth?.let { openAuth(it.id) }
-        if (previous != null) {
-            if (records.records.any { it.id == previous.id }) {
-                instances.endSignIn(previous.id)
-            } else {
-                appScope.launch { instances.destroy(previous.id) }
-            }
+        if (previous != null && records.records.none { it.id == previous.id }) {
+            appScope.launch { instances.destroy(previous.id) }
         }
     }
 
     private suspend fun openAuth(id: AccountRecordId): UnauthorizedAccount {
-        val instance = instances.open(id, signIn = true)
+        val graph = instances.open(id)
         authFollower = appScope.launch {
             launch {
-                instance.awaitLoggedOut()
+                graph.awaitLoggedOut()
                 accountManager.transaction { if (currentAuth?.id == id) removeAuth() }
             }
-            instance.authorizationState.collect { state -> if (state.isSignedIn) authorize(instance) }
+            graph.client.authorizationState.collect { state -> if (state.isSignedIn) authorize(graph) }
         }
-        return UnauthorizedAccount(instance, checkNotNull(instances.signInScope(id)))
+        return UnauthorizedAccount(graph)
     }
 
-    private suspend fun authorize(instance: TdlibInstance) {
-        val userId = instance.koinScope.get<SelfUserOptions>().userId.filterNotNull().first()
+    private suspend fun authorize(graph: AccountGraph) {
+        val userId = graph.selfUserOptions.userId.filterNotNull().first()
         val existing = mutex.withLock { accounts.values.firstOrNull { it.userId == userId }?.id }
         accountManager.transaction {
             if (existing == null) {
-                switchToAuthorizedAccount(instance.id)
+                switchToAuthorizedAccount(graph.id)
             } else {
                 // Adapted from Telegram X: a user already signed in is switched to, and the new session logs out.
-                updateRecord(instance.id) { AccountRecord(instance.id, [AccountRecordAttribute.LoggedOut]) }
+                updateRecord(graph.id) { AccountRecord(graph.id, [AccountRecordAttribute.LoggedOut]) }
                 setCurrentId(existing)
                 removeAuth()
             }
@@ -267,7 +274,7 @@ class SharedAccountContext internal constructor(
         otherUserIds: List<Long>,
     ) {
         while (true) {
-            when (val result = account.instance.client.request(RegisterDevice(deviceToken, otherUserIds))) {
+            when (val result = account.graph.client.request(RegisterDevice(deviceToken, otherUserIds))) {
                 is Either.Right -> {
                     val receiverId = result.value.id
                     pushReceiverIds.update {

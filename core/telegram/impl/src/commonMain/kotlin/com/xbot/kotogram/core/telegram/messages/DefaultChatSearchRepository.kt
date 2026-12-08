@@ -4,13 +4,17 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ChatSearchAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddRecentlyFoundChat
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.Chats
@@ -35,6 +39,7 @@ import io.xbot.tdlib.api.SearchPublicChats
 import io.xbot.tdlib.api.SearchRecentlyFoundChats
 import io.xbot.tdlib.api.TopChatCategory
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,9 +48,12 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's recentlySearchedPeers, recentPeers, recommendedChannels and GroupsInCommonContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatSearchRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : ChatSearchRepository {
     override fun recentlyFoundChats(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentlyFoundChatIds }) {
@@ -84,7 +92,7 @@ internal class DefaultChatSearchRepository(
     }
 
     override fun groupsInCommonContext(userId: Long): PagedContext<Long, Chats> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetGroupsInCommon(userId = userId, offsetChatId = it.last ?: 0L, limit = PAGE)) },
         items = Chats::chatIds,
         identity = { it },

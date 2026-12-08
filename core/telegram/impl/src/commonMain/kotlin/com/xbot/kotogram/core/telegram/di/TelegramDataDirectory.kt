@@ -1,6 +1,6 @@
 package com.xbot.kotogram.core.telegram.di
 
-import org.koin.core.qualifier.Qualifier
-import org.koin.core.qualifier.named
+import dev.zacsweers.metro.Qualifier
 
-val TelegramDataDirectory: Qualifier = named("telegramDataDirectory")
+@Qualifier
+annotation class TelegramDataDirectory

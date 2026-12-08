@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.payments
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.EditStarSubscription
 import io.xbot.tdlib.api.GetStarSubscriptions
 import io.xbot.tdlib.api.GetStarTransactions
@@ -32,7 +33,7 @@ class DefaultStarsRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetStarTransactions(ownerId = MessageSenderUser(ME), limit = 1)] =
             StarTransactions(starAmount = StarAmount())
-        val stars = account.koinScope.get<StarsRepository>()
+        val stars = account.test.starsRepository
 
         watching(stars.ownedStarCount()) { balance ->
             awaitCondition {
@@ -53,7 +54,7 @@ class DefaultStarsRepositoryTest {
             StarTransactions(starAmount = StarAmount(), transactions = [transaction("a")], nextOffset = "1")
         tdLib.results[GetStarTransactions(ownerId = MessageSenderUser(ME), offset = "1", limit = 50)] =
             StarTransactions(starAmount = StarAmount(), transactions = [transaction("z")])
-        val stars = account.koinScope.get<StarsRepository>()
+        val stars = account.test.starsRepository
 
         val list = stars.starTransactionsContext(MessageSenderUser(ME), subscriptionId = "", direction = null)
         list.state.first { it.items.size == 1 }
@@ -84,7 +85,7 @@ class DefaultStarsRepositoryTest {
                 ),
             ],
         )
-        val stars = account.koinScope.get<StarsRepository>()
+        val stars = account.test.starsRepository
 
         val list = stars.starSubscriptionsContext(onlyExpiring = false)
         list.state.first { it.items.size == 1 }

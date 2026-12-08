@@ -7,7 +7,7 @@ import coil3.memory.MemoryCache
 import com.xbot.kotogram.core.telegram.resources.FileRepository
 
 // Adapted from PhotoResources over an account's MediaBox: one loader per account, one memory cache for every account.
-internal class AccountImageLoader(
+class AccountImageLoader(
     platformContext: PlatformContext,
     private val memoryCache: MemoryCache,
     private val keyPrefix: String,

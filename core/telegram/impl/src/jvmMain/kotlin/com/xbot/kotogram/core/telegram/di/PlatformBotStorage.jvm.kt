@@ -5,9 +5,8 @@ import com.xbot.kotogram.core.platform.macos.MacKeychain
 import com.xbot.kotogram.core.platform.windows.WindowsCredentials
 import com.xbot.kotogram.core.telegram.account.DesktopStorageCipher
 import com.xbot.kotogram.core.telegram.account.StorageCipher
-import org.koin.core.scope.Scope
 
-internal actual fun Scope.platformStorageCipher(): StorageCipher {
+internal actual fun platformStorageCipher(): StorageCipher {
     val os = System.getProperty("os.name")
     val arch = System.getProperty("os.arch")
     return when {

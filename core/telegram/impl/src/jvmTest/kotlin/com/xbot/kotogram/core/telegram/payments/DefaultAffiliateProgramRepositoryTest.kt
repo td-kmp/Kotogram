@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.payments
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AffiliateProgramInfo
 import io.xbot.tdlib.api.AffiliateProgramParameters
 import io.xbot.tdlib.api.AffiliateProgramSortOrderProfitability
@@ -34,7 +35,7 @@ class DefaultAffiliateProgramRepositoryTest {
             connected("b", bot = 6)
         tdLib.results[DisconnectAffiliateProgram(affiliate = AffiliateTypeCurrentUser, url = "a")] =
             connected("a", bot = 5)
-        val affiliates = account.koinScope.get<AffiliateProgramRepository>()
+        val affiliates = account.test.affiliateProgramRepository
 
         val programs = affiliates.connectedAffiliateProgramsContext(AffiliateTypeCurrentUser)
         programs.state.first { it.items.size == 1 }
@@ -56,7 +57,7 @@ class DefaultAffiliateProgramRepositoryTest {
         tdLib.results[first] = FoundAffiliatePrograms(totalCount = 3, programs = [found(5), found(6)], nextOffset = "2")
         tdLib.results[first.copy(offset = "2")] =
             FoundAffiliatePrograms(totalCount = 3, programs = [found(6), found(7)])
-        val affiliates = account.koinScope.get<AffiliateProgramRepository>()
+        val affiliates = account.test.affiliateProgramRepository
 
         val found = affiliates.foundAffiliateProgramsContext(
             AffiliateTypeCurrentUser,

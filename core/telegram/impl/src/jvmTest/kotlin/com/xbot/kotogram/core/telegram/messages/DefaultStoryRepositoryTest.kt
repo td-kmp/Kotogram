@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetStory
@@ -31,7 +32,7 @@ class DefaultStoryRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetStory(storyPosterChatId = CHAT, storyId = 1)] = story(1)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
 
         watching(stories.story(CHAT, 1)) { story ->
             story.first { it?.isEdited == false }
@@ -47,7 +48,7 @@ class DefaultStoryRepositoryTest {
     fun aStoryBeingPostedShowsItsUploadUntilItIsPosted() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
         val posting = StoryFullId(posterChatId = CHAT, storyId = POSTING)
 
         watching(stories.storyPostResults) { results ->
@@ -66,7 +67,7 @@ class DefaultStoryRepositoryTest {
     fun theStealthModeFollowsTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
 
         tdLib.sendUpdate(client, UpdateStoryStealthMode(activeUntilDate = 100, cooldownUntilDate = 200))
 

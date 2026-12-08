@@ -4,6 +4,12 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.DeleteMessages
 import io.xbot.tdlib.api.ToggleAllDownloadsArePaused
 import io.xbot.tdlib.client.TdClient
@@ -24,8 +30,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramUI's SharedWakeupManager and UnauthorizedApplicationContext.
-internal class DefaultSharedWakeupManager(
-    appScope: CoroutineScope,
+@ExposeImplBinding
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class DefaultSharedWakeupManager(
+    @ForScope(AppScope::class) appScope: CoroutineScope,
     bindings: ApplicationBindings,
     private val accountManager: AccountManager,
 ) : SharedWakeupManager {

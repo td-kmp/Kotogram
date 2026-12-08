@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AdvertisementSponsor
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetChatSponsoredMessages
@@ -24,7 +25,7 @@ class DefaultSponsoredMessageRepositoryTest {
         tdLib.results[GetChatSponsoredMessages(chatId = CHAT)] =
             SponsoredMessages(messages = [sponsored(1), sponsored(2)], messagesBetween = 10)
         tdLib.resultsByClass[ReportChatSponsoredMessage::class] = ReportSponsoredResultOk
-        val sponsored = account.koinScope.get<SponsoredMessageRepository>()
+        val sponsored = account.test.sponsoredMessageRepository
 
         watching(sponsored.chatSponsoredMessages(CHAT)) { messages ->
             messages.first { it?.messages?.size == 2 }

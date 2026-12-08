@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CreateOnRampPaymentSession
 import io.xbot.tdlib.api.Currencies
 import io.xbot.tdlib.api.GetOnRampPaymentAvailability
@@ -18,6 +22,9 @@ import io.xbot.tdlib.api.OnRampProviders
 import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's Onramp.swift, over TDLib's on-ramp payments.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultOnRampRepository(
     private val client: TdClient,
 ) : OnRampRepository {

@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CheckChatUsername
 import io.xbot.tdlib.api.CheckChatUsernameResult
 import io.xbot.tdlib.api.CheckCreatedPublicChatsLimit
@@ -18,6 +22,9 @@ import io.xbot.tdlib.api.ToggleUsernameIsActive
 import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's AddressNames: the account's and supergroups' usernames.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAddressNameRepository(
     private val client: TdClient,
 ) : AddressNameRepository {

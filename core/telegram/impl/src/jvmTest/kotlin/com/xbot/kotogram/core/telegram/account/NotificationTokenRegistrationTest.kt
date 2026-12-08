@@ -24,7 +24,7 @@ class NotificationTokenRegistrationTest {
 
     @Test
     fun withoutAllAccountsOnlyThePrimaryRegisters() = runTelegram(tdLib, root, notificationToken = flowOf(token)) {
-        koin.get<InAppNotificationSettingsRepository>().updateInAppNotificationSettings {
+        graph.inAppNotificationSettingsRepository.updateInAppNotificationSettings {
             it.copy(displayNotificationsFromAllAccounts = false)
         }
         val first = signIn(userId = 1)

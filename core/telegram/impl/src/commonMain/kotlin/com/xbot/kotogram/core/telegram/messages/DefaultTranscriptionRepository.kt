@@ -2,12 +2,17 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.RateSpeechRecognition
 import io.xbot.tdlib.api.RecognizeSpeech
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -15,9 +20,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's transcribeAudio: TDLib's speech recognition, its text arriving in the message's content.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultTranscriptionRepository(
     store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : TranscriptionRepository {
     override val speechRecognitionTrial: StateFlow<SpeechRecognitionTrial?> = store.state
@@ -28,7 +36,7 @@ internal class DefaultTranscriptionRepository(
                 SpeechRecognitionTrial(it.maxMediaDuration, it.weeklyCount, it.leftCount, it.nextResetDate)
             }
         }
-        .stateIn(instance.scope, SharingStarted.Eagerly, null)
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     override suspend fun recognizeSpeech(
         chatId: Long,

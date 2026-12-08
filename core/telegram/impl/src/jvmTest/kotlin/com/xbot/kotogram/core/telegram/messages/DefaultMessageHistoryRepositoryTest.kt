@@ -2,9 +2,11 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.TelegramTestRuntime
+import com.xbot.kotogram.core.telegram.account.TestAccountGraph
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.chat
 import com.xbot.kotogram.core.telegram.store.message
@@ -104,7 +106,7 @@ class DefaultMessageHistoryRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat(CHAT, lastMessage = numbered(10))))
-        val repository = account.koinScope.get<MessageHistoryRepository>()
+        val repository = account.test.messageHistoryRepository
         coroutineScope {
             val action = launch { repository.installInteractiveReadMessagesAction(CHAT, null) }
             awaitCondition { tdLib.requestsOf(client).any { it is OpenChat } }
@@ -167,7 +169,7 @@ class DefaultMessageHistoryRepositoryTest {
     @Test
     fun theChatStaysOpenWhileAnyOfItsHistoriesIs() = runTelegram(tdLib, root) {
         val (first, client) = historyOf(MessageHistoryAnchor.UpperBound, count = 4)
-        val second = koinOf(client).get<MessageHistoryRepository>()
+        val second = graphOf(client).messageHistoryRepository
             .messageHistoryContext(CHAT, null, MessageHistoryAnchor.UpperBound, 4)
         awaitCondition { tdLib.requestsOf(client).count { it is OpenChat } == 1 }
 
@@ -187,15 +189,15 @@ class DefaultMessageHistoryRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat))
-        val store = account.koinScope.get<AccountStore>()
+        val store = account.test.accountStore
         awaitCondition { store.state.value.peers.chats[CHAT] != null }
-        scopes[client] = account.koinScope
-        val history = account.koinScope.get<MessageHistoryRepository>().messageHistoryContext(CHAT, null, anchor, count)
+        graphs[client] = account.test
+        val history = account.test.messageHistoryRepository.messageHistoryContext(CHAT, null, anchor, count)
         history.state.first { it.isLoaded }
         return OpenedHistory(history, client)
     }
 
-    private fun koinOf(client: Int) = checkNotNull(scopes[client])
+    private fun graphOf(client: Int) = checkNotNull(graphs[client])
 
     private fun viewed(client: Int): List<Long> =
         tdLib.requestsOf(client).filterIsInstance<ViewMessages>().flatMap { it.messageIds }
@@ -206,7 +208,7 @@ class DefaultMessageHistoryRepositoryTest {
 
     private fun idOf(number: Int): Long = number.toLong() shl SERVER_SHIFT
 
-    private val scopes = HashMap<Int, org.koin.core.scope.Scope>()
+    private val graphs = HashMap<Int, TestAccountGraph>()
 
     private data class OpenedHistory(
         val history: MessageHistoryContext,

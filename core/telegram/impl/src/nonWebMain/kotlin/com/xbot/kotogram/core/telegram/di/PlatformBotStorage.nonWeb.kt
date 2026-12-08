@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
 import okio.Path.Companion.toPath
-import org.koin.core.scope.Scope
 
 internal actual fun <T> platformDataStore(
     location: String,
@@ -30,5 +29,4 @@ internal actual fun platformPreferencesDataStore(
     scope = scope,
 ) { location.toPath() }
 
-internal actual fun Scope.platformSecureStorageLocation(): String =
-    "${get<String>(TelegramDataDirectory)}/secure_storage"
+internal actual fun platformSecureStorageLocation(dataDirectory: String): String = "$dataDirectory/secure_storage"

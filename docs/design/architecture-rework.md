@@ -538,6 +538,45 @@ Ten passes over the draft. Each checks it against one question, against the code
 - **Registry recovery** (§3.6) was added after reading how Telegram X, Unigram, plume and Telegram iOS handle a list they can't read. Only Telegram X and Unigram never lose an account's data to it. plume claims it doesn't, but its code does.
 - **The exception handler** logs in release and rethrows in debug.
 
+## 13. Progress
+
+**Step 1 (DI to Metro), in progress on `refactoring/KTG-13-architecture`.** The spike is commit `f33822f`.
+
+The whole of DI moves at once, in phases that compile alone: impl → its tests → media and features → shared and the apps. One commit lands at the end, once everything is green.
+
+A bridge in both directions would have cost more than the move itself: app singletons and account classes depend on each other.
+
+- [x] Metro annotations on the 108 definitions Koin built from a constructor reference (`scratchpad/metro/annotate.py`). Classes injected by type became public (S1).
+- [x] `TdlibInstance` goes: classes take `TdClient`, `@ForScope(AccountScope::class) CoroutineScope`, `AccountRecordId`; `ManagedOperation.start()` takes nothing.
+- [x] Platform functions: the Koin `Scope` receiver becomes a `PlatformContext` parameter, an expect class as in Coil (Android: `Context`). The few `get()` inside actuals become parameters.
+- [x] Koin's lambda definitions become `@Provides` in binding containers, one per old module. App singletons take `@ForScope(AppScope::class)`.
+- [x] Sign-in folds into the account graph. `SuggestedLocalizationRepository`'s two implementations merge, with the filter chosen by authorization. `GeneratedPhotos` and `GeneratedFiles` filter by their own prefixes, so they can run together.
+- [x] `TdlibInstances`, `SharedAccountContext`, `ManagedCleanupAccounts`, `Account` and `UnauthorizedAccount` hold graphs. `AccountGraph` gets accessors and its own scope, cancelled `@OnGraphClose`.
+- [x] Delete the Koin modules, `AppStorage`, `TdlibInstance`, `UnauthorizedAccountScope` and the Koin `AccountScope`.
+- [x] core:telegram:impl compiles for the JVM. About twenty internal types became public, each one some public signature exposed (`scratchpad/metro/expose.py`).
+- [x] media: `AccountImageLoader` in the account scope; the shell reads it through a contributed interface (`asContribution`).
+- [x] features: entry functions after NiA, a `SerializersModule` per feature, the destinations listed explicitly in `shared`.
+- [x] shared: an `AppGraph` per platform (Android's takes `Context`), the root wired explicitly, the platform background and notification classes.
+**What the move to Metro taught, beyond the spike:**
+- **M1. `asContribution` only works on a root `@DependencyGraph`, not on an extension such as `AccountGraph`.**
+  - Types `core:telegram:api` has (notification and peer repositories) are accessors on `AccountGraph`.
+  - The shell's account chrome (the image loader, the navigation destinations) comes through `AccountShellViewModel`, injected per account. Its store is `rememberViewModelStoreOwner()` inside the account's `key`.
+  - Only impl's tests cast the graph to a test interface (`TestAccountGraph`).
+- **M2. `@ExposeImplBinding`** is needed on a contributed class that is also injected by its own type, for example `AccountStore`, `SharedAccountContext` and the followers others read.
+- **M3. ViewModels that take a `SavedStateHandle`** are metrox's assisted ViewModels: a `ViewModelAssistedFactory` builds them from `CreationExtras.createSavedStateHandle()`. `AccountViewModelFactory` serves all three of metrox's maps.
+- **M4. `createGraphFactory` is an intrinsic that Metro's compiler replaces.** So the apps call `createAppGraph`, written in `shared`, which applies Metro. `shared` exports `core:telegram:impl` and Metro's runtime as `api`, because the apps compile against the graphs' supertypes, as Koin was exported before.
+- **M5. Startup that Koin's `createdAtStart` gave** is now contributed `@OnGraphInit` callbacks: `TelegramStartup` in impl, and one in each platform's `AppGraph` for its background work or notifications.
+- **M6. What tests replace is grouped in containers they can exclude:**
+  - `EnvironmentBindings`: data directory, initialization arguments, network types;
+  - `StorageBindings`: registry, preferences, cipher;
+  - `TdLibBindings`.
+- **M7. Android components the system creates** (workers, a receiver, a job service) read the graph through `AppGraphOwner`, which the `Application` implements.
+- [ ] tests:
+  - a Metro test graph in impl's jvmTest replaces `TelegramTestRuntime`'s Koin;
+  - `koinScope.get<X>()` becomes accessors on a test-only contributed interface;
+  - `KoinGraphTest` becomes `AppGraphTest`.
+- [ ] every target, lint, the desktop app.
+
 ## Sources
 
 - **Metro:**

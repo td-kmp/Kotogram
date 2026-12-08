@@ -1,7 +1,13 @@
+@file:OptIn(ExperimentalMetroApi::class)
+
 package com.xbot.kotogram.shared.di
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.DependencyGraph
+import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
+import dev.zacsweers.metro.CloseableGraph
+import dev.zacsweers.metro.ExperimentalMetroApi
 
-@DependencyGraph(AppScope::class)
-interface AppGraph
+interface AppGraph : CloseableGraph {
+    val accounts: SharedAccountContext
+    val localization: LocalizationRepository
+}

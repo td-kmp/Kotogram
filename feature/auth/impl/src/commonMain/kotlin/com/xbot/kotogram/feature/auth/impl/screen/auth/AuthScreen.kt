@@ -30,7 +30,7 @@ import com.xbot.kotogram.feature.auth.impl.screen.phone.PhoneScreen
 import com.xbot.kotogram.feature.auth.impl.screen.premiumpurchase.PremiumPurchaseScreen
 import com.xbot.kotogram.feature.auth.impl.screen.qr.QrScreen
 import com.xbot.kotogram.feature.auth.impl.screen.registration.RegistrationScreen
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
@@ -51,7 +51,7 @@ internal fun AuthScreen(
             onAction = viewModel::onAction,
             onBack = onBack,
             firstStepFooter = {
-                if (!laptop) FirstStepLanguageSuggestion(visible = onFirstStep) { koinViewModel() }
+                if (!laptop) FirstStepLanguageSuggestion(visible = onFirstStep) { metroViewModel() }
             },
         )
 
@@ -60,7 +60,7 @@ internal fun AuthScreen(
                 visible = onFirstStep,
                 modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding(),
             ) {
-                koinViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())
+                metroViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())
             }
         }
     }
@@ -104,14 +104,14 @@ private fun AuthSteps(
         entryProvider = entryProvider {
             entry<AuthStep.QrCode> {
                 QrScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     onPhoneLoginClick = { onAction(AuthScreenAction.OnPhoneLoginClick) },
                     footer = firstStepFooter,
                 )
             }
             entry<AuthStep.PhoneNumber> {
                 PhoneScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     canUseQr = canUseQr,
                     onSubmit = { onAction(AuthScreenAction.OnEntrySubmitted) },
                     onQrLoginClick = { onAction(AuthScreenAction.OnQrLoginClick) },
@@ -120,28 +120,28 @@ private fun AuthSteps(
             }
             entry<AuthStep.Code> {
                 CodeScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     onChangeNumberClick = onBack,
                 )
             }
             entry<AuthStep.Password> {
                 PasswordScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.EmailAddress> {
                 EmailAddressScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.EmailCode> {
                 EmailCodeScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.Registration> {
                 RegistrationScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.PremiumPurchase> {

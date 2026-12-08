@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.FORUM
 import com.xbot.kotogram.core.telegram.store.chat
 import com.xbot.kotogram.core.telegram.store.message
@@ -29,7 +30,7 @@ class DefaultChatListRepositoryTest {
         tdLib.sendUpdate(client, UpdateNewChat(chat(1, positions = [position(ChatListMain, 10)])))
         tdLib.sendUpdate(client, UpdateNewChat(chat(2, positions = [position(ChatListMain, 20)])))
 
-        val rows = account.koinScope.get<ChatListRepository>().chatList(ChatListMain, count = 50).first { it.size == 2 }
+        val rows = account.test.chatListRepository.chatList(ChatListMain, count = 50).first { it.size == 2 }
 
         assertEquals([2L, 1L], rows.map { it.chat.id })
     }
@@ -44,7 +45,7 @@ class DefaultChatListRepositoryTest {
                 UpdateNewChat(chat(id, positions = [position(ChatListMain, id * 10)])),
             )
         }
-        val repository = account.koinScope.get<ChatListRepository>()
+        val repository = account.test.chatListRepository
         repository.chatList(ChatListMain, count = 50).first { it.size == 5 }
 
         val head = repository.chatList(ChatListMain, count = 2).first()
@@ -54,7 +55,7 @@ class DefaultChatListRepositoryTest {
 
     @Test
     fun theEndOfAListIsNoMore() = runTelegram(tdLib, root) {
-        val repository = signIn(userId = 1).koinScope.get<ChatListRepository>()
+        val repository = signIn(userId = 1).test.chatListRepository
 
         assertEquals(false, repository.loadMore(ChatListMain).getOrNull())
     }
@@ -65,7 +66,7 @@ class DefaultChatListRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat(FORUM)))
-        val repository = account.koinScope.get<ChatListRepository>()
+        val repository = account.test.chatListRepository
 
         assertEquals(true, repository.loadMoreForumTopics(FORUM).getOrNull())
         assertEquals(true, repository.loadMoreForumTopics(FORUM).getOrNull())
@@ -86,7 +87,7 @@ class DefaultChatListRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat(FORUM)))
-        val repository = account.koinScope.get<ChatListRepository>()
+        val repository = account.test.chatListRepository
         repository.loadMoreForumTopics(FORUM)
 
         tdLib.sendUpdate(

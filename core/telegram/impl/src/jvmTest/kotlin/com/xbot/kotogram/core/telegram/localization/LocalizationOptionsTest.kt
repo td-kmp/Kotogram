@@ -31,7 +31,7 @@ class LocalizationOptionsTest {
         assertEquals(OptionValueString("$root/langpack"), option(client, "language_pack_database_path"))
         assertEquals(OptionValueEmpty, option(client, "language_pack_id"))
 
-        koin.get<LocalizationRepository>().downloadAndApplyLocalization("ru")
+        graph.localizationRepository.downloadAndApplyLocalization("ru")
 
         awaitCondition { option(client, "language_pack_id") == OptionValueString("ru") }
     }
@@ -39,7 +39,7 @@ class LocalizationOptionsTest {
     @Test
     fun anUpdateFromAnyInstanceChangesTheStrings() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val localizations = koin.get<LocalizationRepository>()
+        val localizations = graph.localizationRepository
         localizations.downloadAndApplyLocalization("ru")
 
         tdLib.sendUpdate(

@@ -5,12 +5,13 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.right
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.request
 import io.xbot.tdlib.api.DeleteFile
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.GetFile
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.job
@@ -20,7 +21,8 @@ internal class WebFileRepository(
     private val files: FileRepository,
     private val cache: WebFileCache,
     private val client: TdClient,
-    private val instance: TdlibInstance,
+    private val scope: CoroutineScope,
+    private val accountId: AccountRecordId,
     private val streams: FileStreams,
 ) : FileRepository by files {
     private val reads = HashMap<String, Deferred<Either<TelegramError, ByteArray>>>()
@@ -40,7 +42,7 @@ internal class WebFileRepository(
         val uniqueId = file.remote.uniqueId
         if (uniqueId.isEmpty()) return files.readFilePart(file)
         val read = reads.getOrPut(uniqueId) {
-            instance.scope
+            scope
                 .async { cache.read(uniqueId)?.right() ?: moveToCache(file, uniqueId) }
                 .also { it.invokeOnCompletion { reads.remove(uniqueId) } }
         }
@@ -53,9 +55,9 @@ internal class WebFileRepository(
     ): Either<TelegramError, String> {
         if (!isStreaming) {
             isStreaming = true
-            instance.scope.coroutineContext.job.invokeOnCompletion { streams.remove(instance.id) }
+            scope.coroutineContext.job.invokeOnCompletion { streams.remove(accountId) }
         }
-        return streams.url(instance.id, file, mimeType) { fileId, start, end -> part(fileId, start, end) }
+        return streams.url(accountId, file, mimeType) { fileId, start, end -> part(fileId, start, end) }
     }
 
     private suspend fun part(

@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -29,7 +31,6 @@ import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.navigation.DefaultNavigator
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.NavigationSuiteDisplay
-import com.xbot.kotogram.core.navigation.koinNavSerializersModule
 import com.xbot.kotogram.core.navigation.rememberNavigationState
 import com.xbot.kotogram.core.navigation.rememberSharedViewModelStoreNavEntryDecorator
 import com.xbot.kotogram.core.resources.Res
@@ -38,27 +39,30 @@ import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.SharedAccountContext
 import com.xbot.kotogram.core.telegram.account.UnauthorizedAccount
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.feature.auth.api.AuthRoute
+import com.xbot.kotogram.feature.auth.impl.navigation.authEntries
+import com.xbot.kotogram.feature.auth.impl.navigation.authNavKeys
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
+import com.xbot.kotogram.feature.chats.impl.navigation.chatsEntries
+import com.xbot.kotogram.feature.chats.impl.navigation.chatsNavKeys
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
+import com.xbot.kotogram.feature.settings.impl.navigation.settingsEntries
+import com.xbot.kotogram.feature.settings.impl.navigation.settingsNavKeys
 import com.xbot.kotogram.shared.screen.splash.SplashScreen
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.koin.compose.currentKoinScope
-import org.koin.compose.koinInject
-import org.koin.compose.navigation3.koinEntryProvider
-import org.koin.compose.scope.UnboundKoinScope
-import org.koin.core.annotation.KoinDelicateAPI
-import org.koin.core.annotation.KoinExperimentalAPI
-import org.koin.core.scope.Scope
-import kotlin.reflect.KClass
+import kotlinx.serialization.modules.plus
 
 @Composable
-internal fun RootNavigation(modifier: Modifier = Modifier) {
-    val context = koinInject<SharedAccountContext>()
+internal fun RootNavigation(
+    context: SharedAccountContext,
+    modifier: Modifier = Modifier,
+) {
     val active by context.active.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -88,10 +92,8 @@ private fun AuthorizedContext(
     covered: Boolean,
 ) {
     key(account.id) {
-        ProvideAccountScope(account.koinScope) {
-            CompositionLocalProvider(LocalMetroViewModelFactory provides account.graph.metroViewModelFactory) {
-                AccountNavigation(root = ChatListRoute(), covered = covered, onRootBack = null)
-            }
+        ProvideAccountGraph(account.graph) { destinations ->
+            AccountNavigation(destinations, root = ChatListRoute(), covered = covered, onRootBack = null)
         }
     }
 }
@@ -107,9 +109,9 @@ private fun UnauthorizedContext(
             auth.authorizationState.first { it.isLoginStep }
             value = true
         }
-        ProvideAccountScope(auth.koinScope) {
+        ProvideAccountGraph(auth.graph) { destinations ->
             if (started) {
-                AccountNavigation(root = AuthRoute, covered = false, onRootBack = onRootBack)
+                AccountNavigation(destinations, root = AuthRoute, covered = false, onRootBack = onRootBack)
             } else {
                 SplashScreen()
             }
@@ -117,28 +119,34 @@ private fun UnauthorizedContext(
     }
 }
 
-@OptIn(KoinExperimentalAPI::class, KoinDelicateAPI::class)
 @Composable
-private fun ProvideAccountScope(
-    koinScope: Scope,
-    content: @Composable () -> Unit,
+private fun ProvideAccountGraph(
+    graph: AccountGraph,
+    content: @Composable (destinations: List<NavigationSuiteDestination>) -> Unit,
 ) {
-    UnboundKoinScope(koinScope) {
-        val imageLoader = remember(koinScope) { koinScope.getOrNull<ImageLoader>() }
-        CompositionLocalProvider(LocalImageLoader provides (imageLoader ?: LocalImageLoader.current)) {
-            Surface(Modifier.fillMaxSize(), content = content)
-        }
+    CompositionLocalProvider(LocalMetroViewModelFactory provides graph.metroViewModelFactory) {
+        AccountShell(content = content)
     }
 }
 
-@OptIn(KoinExperimentalAPI::class)
+@Composable
+private fun AccountShell(
+    shell: AccountShellViewModel = metroViewModel(viewModelStoreOwner = rememberViewModelStoreOwner()),
+    content: @Composable (destinations: List<NavigationSuiteDestination>) -> Unit,
+) {
+    CompositionLocalProvider(LocalImageLoader provides shell.imageLoader) {
+        Surface(Modifier.fillMaxSize()) { content(shell.destinations) }
+    }
+}
+
 @Composable
 private fun AccountNavigation(
+    destinations: List<NavigationSuiteDestination>,
     root: NavKey,
     covered: Boolean,
     onRootBack: (() -> Unit)?,
 ) {
-    val state = rememberNavigationState(startRoute = root, serializersModule = koinNavSerializersModule())
+    val state = rememberNavigationState(startRoute = root, serializersModule = AccountNavKeys)
     val navigator = remember(state) { DefaultNavigator(state) }
 
     if (onRootBack != null) {
@@ -149,15 +157,18 @@ private fun AccountNavigation(
         )
     }
 
-    val scope = currentKoinScope()
-    val destinations = remember(scope) {
-        scope.getAll<NavigationSuiteDestination>().sortedBy { TopLevelOrder.indexOf(it.key::class) }
+    val entries = remember {
+        entryProvider<NavKey> {
+            authEntries()
+            chatsEntries()
+            settingsEntries()
+        }
     }
     NavigationSuiteDisplay(
         state = state,
         navigator = navigator,
         destinations = destinations,
-        entryProvider = koinEntryProvider(),
+        entryProvider = entries,
         entryDecorators = {
             [rememberSaveableStateHolderNavEntryDecorator(), rememberSharedViewModelStoreNavEntryDecorator()]
         },
@@ -180,6 +191,6 @@ private fun ListDetailPlaceholder() {
     }
 }
 
-private val TopLevelOrder: List<KClass<*>> = [ChatListRoute::class, SettingsRoute::class, ChatSearchRoute::class]
-
 private val PlaceholderShape = RoundedCornerShape(16.dp)
+
+private val AccountNavKeys = authNavKeys + chatsNavKeys + settingsNavKeys

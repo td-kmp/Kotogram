@@ -3,7 +3,6 @@ package com.xbot.kotogram.core.telegram.di
 import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.FileDeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
-import org.koin.core.scope.Scope
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSLocale
@@ -12,7 +11,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIDevice
 
-internal actual fun Scope.platformDataDirectory(): String {
+internal actual fun platformDataDirectory(context: PlatformContext): String {
     val support = NSSearchPathForDirectoriesInDomains(
         NSApplicationSupportDirectory,
         NSUserDomainMask,
@@ -21,7 +20,7 @@ internal actual fun Scope.platformDataDirectory(): String {
     return "$support/$accountsDirectoryName"
 }
 
-internal actual fun Scope.platformInitializationArguments(): InitializationArguments {
+internal actual fun platformInitializationArguments(context: PlatformContext): InitializationArguments {
     val device = UIDevice.currentDevice
     return InitializationArguments.of(
         systemLanguageCode = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en",
@@ -32,5 +31,7 @@ internal actual fun Scope.platformInitializationArguments(): InitializationArgum
     )
 }
 
-internal actual fun Scope.platformDeviceEncryptionKey(): DeviceEncryptionKey =
-    FileDeviceEncryptionKey("${get<String>(TelegramDataDirectory)}/device.key")
+internal actual fun platformDeviceEncryptionKey(
+    context: PlatformContext,
+    dataDirectory: String,
+): DeviceEncryptionKey = FileDeviceEncryptionKey("$dataDirectory/device.key")

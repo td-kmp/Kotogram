@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CanBotSendMessages
 import io.xbot.tdlib.api.Error
@@ -24,7 +25,7 @@ class DefaultWebAppRepositoryTest {
     fun theMenusBotsTrustAndAClosingFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val webApps = account.koinScope.get<WebAppRepository>()
+        val webApps = account.test.webAppRepository
 
         watching(webApps.webAppMessagesSent) { sent ->
             tdLib.sendUpdate(
@@ -46,7 +47,7 @@ class DefaultWebAppRepositoryTest {
         tdLib.results[GetGrossingWebAppBots(limit = 50)] = FoundUsers(userIds = [BOT, 6], nextOffset = "2")
         tdLib.results[GetGrossingWebAppBots(offset = "2", limit = 50)] = FoundUsers(userIds = [6, 7])
         tdLib.results[CanBotSendMessages(botUserId = BOT)] = Error(404, "Not Found")
-        val webApps = account.koinScope.get<WebAppRepository>()
+        val webApps = account.test.webAppRepository
 
         val grossing = webApps.grossingWebAppBotsContext()
         grossing.state.first { it.items == [BOT, 6L] }

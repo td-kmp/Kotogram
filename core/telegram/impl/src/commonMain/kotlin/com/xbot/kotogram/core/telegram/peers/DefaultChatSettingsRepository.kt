@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AllowUnpaidMessagesFromUser
 import io.xbot.tdlib.api.ApplyUnpaidMessagesToken
 import io.xbot.tdlib.api.ChatAvailableReactions
@@ -38,6 +42,9 @@ import io.xbot.tdlib.client.TdClient
 
 // Adapted from the settings TelegramCore spreads over TelegramEngine.Peers (SlowMode, CopyProtection, ChannelBlacklist, ToggleChannelSignatures and others).
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatSettingsRepository(
     private val client: TdClient,
 ) : ChatSettingsRepository {

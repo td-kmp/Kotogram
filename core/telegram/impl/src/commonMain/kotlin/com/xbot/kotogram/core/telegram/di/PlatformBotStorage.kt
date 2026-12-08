@@ -5,7 +5,6 @@ import androidx.datastore.core.okio.OkioSerializer
 import androidx.datastore.preferences.core.Preferences
 import com.xbot.kotogram.core.telegram.account.StorageCipher
 import kotlinx.coroutines.CoroutineScope
-import org.koin.core.scope.Scope
 
 internal expect fun <T> platformDataStore(
     location: String,
@@ -18,6 +17,6 @@ internal expect fun platformPreferencesDataStore(
     scope: CoroutineScope,
 ): DataStore<Preferences>
 
-internal expect fun Scope.platformSecureStorageLocation(): String
+internal expect fun platformSecureStorageLocation(dataDirectory: String): String
 
-internal expect fun Scope.platformStorageCipher(): StorageCipher
+internal expect fun platformStorageCipher(): StorageCipher

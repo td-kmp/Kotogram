@@ -4,7 +4,7 @@ import arrow.core.Either
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -12,6 +12,10 @@ import com.xbot.kotogram.core.telegram.store.AccountDataAction
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ProfilePhotosAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AcceptTermsOfService
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.Birthdate
@@ -45,6 +49,7 @@ import io.xbot.tdlib.api.SetProfileAccentColor
 import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.ToggleHasSponsoredMessagesEnabled
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,9 +59,12 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's TelegramEngine.AccountData, over TDLib's requests and updates.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAccountDataRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : AccountDataRepository {
     override val accentColors: StateFlow<AccentColors?> =
@@ -69,7 +77,7 @@ internal class DefaultAccountDataRepository(
         view({ it.accountData.termsOfService }) { TermsOfServiceUpdate(it.termsOfServiceId, it.termsOfService) }
 
     override fun userProfilePhotosContext(userId: Long): PagedContext<ChatPhoto, ChatPhotos> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetUserProfilePhotos(userId = userId, offset = it.count, limit = PAGE)) },
         items = ChatPhotos::photos,
         identity = ChatPhoto::id,
@@ -194,7 +202,7 @@ internal class DefaultAccountDataRepository(
         .map(read)
         .distinctUntilChanged { old, new -> old === new }
         .map { it?.let(transform) }
-        .stateIn(instance.scope, SharingStarted.Eagerly, read(store.state.value)?.let(transform))
+        .stateIn(scope, SharingStarted.Eagerly, read(store.state.value)?.let(transform))
 
     private companion object {
         const val PAGE = 50

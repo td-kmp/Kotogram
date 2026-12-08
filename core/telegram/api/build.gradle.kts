@@ -27,7 +27,6 @@ kotlin {
         api(libs.paginator.core)
         api(libs.kotlinx.coroutines.core)
         api(libs.kotlinx.serialization.core)
-        api(libs.koin.core)
         api(libs.filekit.core)
     }
 }

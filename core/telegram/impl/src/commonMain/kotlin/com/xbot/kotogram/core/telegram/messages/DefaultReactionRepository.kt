@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddMessageReaction
 import io.xbot.tdlib.api.AddPendingPaidMessageReaction
 import io.xbot.tdlib.api.AddedReactions
@@ -28,6 +32,7 @@ import io.xbot.tdlib.api.SetDefaultReactionType
 import io.xbot.tdlib.api.SetMessageReactions
 import io.xbot.tdlib.api.SetPaidMessageReactionType
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -36,25 +41,28 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's reactions in TelegramEngine.Messages and Stickers, over TDLib's reaction requests.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultReactionRepository(
     store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : ReactionRepository {
     override val activeEmojiReactions: StateFlow<List<String>> =
-        store.stateView(instance.scope) { it.reactions.activeEmojiReactions }
+        store.stateView(scope) { it.reactions.activeEmojiReactions }
 
     override val defaultReactionType: StateFlow<ReactionType?> =
-        store.stateView(instance.scope) { it.reactions.defaultReactionType }
+        store.stateView(scope) { it.reactions.defaultReactionType }
 
     override val availableMessageEffects: StateFlow<AvailableMessageEffects?> = store.state
         .map { it.reactions.availableMessageEffects }
         .distinctUntilChanged { old, new -> old === new }
         .map { it?.let { effects -> AvailableMessageEffects(effects.reactionEffectIds, effects.stickerEffectIds) } }
-        .stateIn(instance.scope, SharingStarted.Eagerly, null)
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     override val defaultPaidReactionType: StateFlow<PaidReactionType?> =
-        store.stateView(instance.scope) { it.reactions.defaultPaidReactionType }
+        store.stateView(scope) { it.reactions.defaultPaidReactionType }
 
     override suspend fun addMessageReaction(
         chatId: Long,

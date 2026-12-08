@@ -4,16 +4,14 @@ import android.os.Build
 import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
 import com.xbot.kotogram.core.telegram.account.KeystoreDeviceEncryptionKey
-import org.koin.android.ext.koin.androidContext
-import org.koin.core.scope.Scope
 import java.io.File
 import java.util.Locale
 
-internal actual fun Scope.platformDataDirectory(): String =
-    File(androidContext().filesDir, accountsDirectoryName).absolutePath
+internal actual fun platformDataDirectory(context: PlatformContext): String =
+    File(context.filesDir, accountsDirectoryName).absolutePath
 
-internal actual fun Scope.platformInitializationArguments(): InitializationArguments {
-    val context = androidContext()
+internal actual fun platformInitializationArguments(context: PlatformContext): InitializationArguments {
+    val context = context
     return InitializationArguments.of(
         systemLanguageCode = Locale.getDefault().toLanguageTag(),
         deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -22,5 +20,7 @@ internal actual fun Scope.platformInitializationArguments(): InitializationArgum
     )
 }
 
-internal actual fun Scope.platformDeviceEncryptionKey(): DeviceEncryptionKey =
-    KeystoreDeviceEncryptionKey(androidContext())
+internal actual fun platformDeviceEncryptionKey(
+    context: PlatformContext,
+    dataDirectory: String,
+): DeviceEncryptionKey = KeystoreDeviceEncryptionKey(context)

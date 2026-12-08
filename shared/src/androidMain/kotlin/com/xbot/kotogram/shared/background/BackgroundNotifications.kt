@@ -18,9 +18,14 @@ import com.xbot.kotogram.core.telegram.network.BackgroundWork
 import com.xbot.kotogram.shared.extensions.localization
 import com.xbot.kotogram.shared.extensions.percent
 import com.xbot.kotogram.shared.extensions.title
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 // Adapted from Telegram for Android's VideoEncodingService: an ongoing notification with the upload's progress.
-internal class BackgroundNotifications(
+@Inject
+@SingleIn(AppScope::class)
+class BackgroundNotifications(
     private val context: Context,
     private val localizations: LocalizationRepository,
 ) {

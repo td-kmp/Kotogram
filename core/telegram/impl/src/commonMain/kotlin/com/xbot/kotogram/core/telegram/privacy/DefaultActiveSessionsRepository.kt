@@ -2,11 +2,15 @@ package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.SessionsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ConfirmSession
 import io.xbot.tdlib.api.GetActiveSessions
 import io.xbot.tdlib.api.Sessions
@@ -17,6 +21,7 @@ import io.xbot.tdlib.api.ToggleSessionCanAcceptCalls
 import io.xbot.tdlib.api.ToggleSessionCanAcceptSecretChats
 import io.xbot.tdlib.api.UpdateUnconfirmedSession
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,16 +32,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's ActiveSessionsContext: reloaded whenever a new session waits for confirmation.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultActiveSessionsRepository(
     private val store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : ActiveSessionsRepository {
     override val unconfirmedSessions: StateFlow<UnconfirmedSessions> = store.state
         .map { it.privacy.unconfirmedSession }
         .distinctUntilChanged { old, new -> old === new }
         .map { unconfirmed(it) }
-        .stateIn(instance.scope, SharingStarted.Eagerly, unconfirmed(store.state.value.privacy.unconfirmedSession))
+        .stateIn(scope, SharingStarted.Eagerly, unconfirmed(store.state.value.privacy.unconfirmedSession))
 
     override fun activeSessions(): Flow<Sessions?> = channelFlow {
         launch {

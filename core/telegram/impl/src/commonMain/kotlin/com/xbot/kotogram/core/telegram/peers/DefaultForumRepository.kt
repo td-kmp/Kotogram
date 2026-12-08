@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CreateForumTopic
 import io.xbot.tdlib.api.DeleteForumTopic
 import io.xbot.tdlib.api.EditForumTopic
@@ -15,6 +19,9 @@ import io.xbot.tdlib.api.ToggleGeneralForumTopicIsHidden
 import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's forum topic functions in TelegramEngine.Peers.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultForumRepository(
     private val client: TdClient,
 ) : ForumRepository {

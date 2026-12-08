@@ -1,8 +1,16 @@
 package com.xbot.kotogram.core.media.di
 
 import coil3.PlatformContext
-import org.koin.core.scope.Scope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
 
 internal actual val platformReadsFilePaths: Boolean = true
 
-internal actual fun Scope.platformContext(): PlatformContext = PlatformContext.INSTANCE
+@ContributesTo(AppScope::class)
+@BindingContainer
+object PlatformMediaBindings {
+    @Provides
+    fun platformContext(): PlatformContext = PlatformContext.INSTANCE
+}

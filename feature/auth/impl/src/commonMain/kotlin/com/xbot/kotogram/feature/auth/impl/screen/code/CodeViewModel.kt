@@ -5,11 +5,20 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
 import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.feature.auth.impl.extensions.length
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import io.xbot.tdlib.api.AuthorizationStateWaitCode
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -21,8 +30,9 @@ import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@AssistedInject
 internal class CodeViewModel(
-    savedStateHandle: SavedStateHandle,
+    @Assisted savedStateHandle: SavedStateHandle,
     private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<CodeScreenState, CodeScreenState, Nothing> {
@@ -84,5 +94,14 @@ internal class CodeViewModel(
 
     private companion object {
         const val TICK_MILLIS = 1_000L
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(CodeViewModel::class)
+    @ContributesIntoMap(AccountScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): CodeViewModel = create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedStateHandle: SavedStateHandle): CodeViewModel
     }
 }

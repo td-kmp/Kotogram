@@ -10,9 +10,8 @@ import com.xbot.kotogram.core.telegram.extensions.toNetworkType
 import io.xbot.tdlib.api.NetworkType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import org.koin.core.scope.Scope
 
-internal actual fun Scope.platformNetworkTypes(): Flow<NetworkType>? {
+internal actual fun platformNetworkTypes(context: PlatformContext): Flow<NetworkType>? {
     val os = System.getProperty("os.name")
     val arch = System.getProperty("os.arch")
     return when {

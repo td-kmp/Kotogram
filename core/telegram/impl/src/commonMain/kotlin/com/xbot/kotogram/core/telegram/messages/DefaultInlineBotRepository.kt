@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ChatSearchAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CallbackQueryAnswer
 import io.xbot.tdlib.api.CallbackQueryPayload
 import io.xbot.tdlib.api.GetCallbackQueryAnswer
@@ -22,6 +26,9 @@ import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's requestChatContextResults, requestMessageActionCallback and RequestStartBot.swift.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultInlineBotRepository(
     private val store: AccountStore,
     private val client: TdClient,

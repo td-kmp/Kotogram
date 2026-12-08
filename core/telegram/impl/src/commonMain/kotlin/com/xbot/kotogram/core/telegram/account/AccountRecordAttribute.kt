@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal sealed interface AccountRecordAttribute {
+sealed interface AccountRecordAttribute {
     @Serializable
     @SerialName("sortOrder")
     data class SortOrder(

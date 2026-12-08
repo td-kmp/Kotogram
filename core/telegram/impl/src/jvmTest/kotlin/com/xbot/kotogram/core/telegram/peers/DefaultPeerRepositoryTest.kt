@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.chat
 import io.xbot.tdlib.api.AcceptedGiftTypes
 import io.xbot.tdlib.api.FormattedText
@@ -30,7 +31,7 @@ class DefaultPeerRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.sendUpdate(client, UpdateNewChat(chat(3)))
-        val chats = account.koinScope.get<PeerRepository>().chat(3)
+        val chats = account.test.peerRepository.chat(3)
         chats.first { it != null }
 
         tdLib.sendUpdate(client, UpdateChatTitle(chatId = 3, title = "Renamed"))
@@ -43,7 +44,7 @@ class DefaultPeerRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
 
-        account.koinScope.get<PeerRepository>().chat(42).first()
+        account.test.peerRepository.chat(42).first()
 
         assertTrue(tdLib.requestsOf(client).any { it is GetChat && it.chatId == 42L })
     }
@@ -53,7 +54,7 @@ class DefaultPeerRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetUserFullInfo(userId = 7)] = fullInfo("asked")
-        val peers = account.koinScope.get<PeerRepository>()
+        val peers = account.test.peerRepository
         val bios = MutableStateFlow<String?>(null)
 
         coroutineScope {

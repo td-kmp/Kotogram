@@ -4,6 +4,7 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.Call
 import io.xbot.tdlib.api.CallDiscardReasonHungUp
@@ -30,7 +31,7 @@ class DefaultCallRepositoryTest {
     fun aCallIsActiveUntilTdlibDiscardsItAndItsSignalingComesThrough() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val calls = account.koinScope.get<CallRepository>()
+        val calls = account.test.callRepository
 
         watching(calls.callSignalingData) { signaling ->
             tdLib.sendUpdate(client, UpdateCall(call(state = CallStatePending())))
@@ -51,7 +52,7 @@ class DefaultCallRepositoryTest {
         tdLib.results[SearchCallMessages(limit = 50)] =
             FoundMessages(totalCount = 1, messages = [callMessage(1, outgoing = true)])
         tdLib.results[SearchCallMessages(limit = 50, onlyMissed = true)] = FoundMessages(totalCount = 0)
-        val history = account.koinScope.get<CallListRepository>()
+        val history = account.test.callListRepository
 
         val all = history.callMessagesContext(onlyMissed = false)
         val missed = history.callMessagesContext(onlyMissed = true)

@@ -5,11 +5,18 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.TdJson
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class DataStoreChosenLanguageStore(
     private val preferences: DataStore<Preferences>,
 ) : ChosenLanguageStore {

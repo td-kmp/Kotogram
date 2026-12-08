@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.toTelegramError
@@ -11,6 +11,12 @@ import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.StoryLoaded
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.ActivateStoryStealthMode
 import io.xbot.tdlib.api.AvailableReactions
 import io.xbot.tdlib.api.CanPostStory
@@ -42,6 +48,7 @@ import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateStoryPostFailed
 import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,9 +61,13 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's stories in TelegramEngine.Messages and PendingStoryManager, over TDLib's stories.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<StoryRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultStoryRepository(
     private val store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StoryRepository,
     ManagedOperation {
@@ -77,14 +88,14 @@ internal class DefaultStoryRepository(
     override val stealthMode: StateFlow<StoryStealthMode> = store.state
         .map { it.stories.stealthMode }
         .distinctUntilChanged()
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.stories.stealthMode)
+        .stateIn(scope, SharingStarted.Eagerly, store.state.value.stories.stealthMode)
 
     override val storyUploadProgress: StateFlow<Map<StoryFullId, Float>> = store.state
         .map { it.stories.uploads }
         .distinctUntilChanged { old, new -> old === new }
         .map { uploads -> uploads.mapValues { it.value.progress } }
         .stateIn(
-            instance.scope,
+            scope,
             SharingStarted.Eagerly,
             store.state.value.stories.uploads.mapValues {
                 it.value.progress
@@ -241,5 +252,5 @@ internal class DefaultStoryRepository(
     override suspend fun activateStoryStealthMode(): Either<TelegramError, Unit> =
         client.request(ActivateStoryStealthMode).map { }
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 }

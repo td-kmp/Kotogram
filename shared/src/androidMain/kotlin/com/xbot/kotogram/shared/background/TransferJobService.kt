@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.xbot.kotogram.core.telegram.network.BackgroundWork
 import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
+import com.xbot.kotogram.shared.extensions.appGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,17 +17,13 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import kotlin.time.Duration.Companion.seconds
 
 // Adapted from Android's user-initiated data transfer guide, standing for iOS's continued processing task.
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-internal class TransferJobService :
-    JobService(),
-    KoinComponent {
-    private val wakeupManager: SharedWakeupManager by inject()
-    private val notifications: BackgroundNotifications by inject()
+internal class TransferJobService : JobService() {
+    private val wakeupManager: SharedWakeupManager by lazy { applicationContext.appGraph.sharedWakeupManager }
+    private val notifications: BackgroundNotifications by lazy { applicationContext.appGraph.backgroundNotifications }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var transfer: Job? = null
 

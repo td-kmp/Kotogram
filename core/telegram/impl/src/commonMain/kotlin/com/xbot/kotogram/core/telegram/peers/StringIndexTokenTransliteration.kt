@@ -1,6 +1,6 @@
 package com.xbot.kotogram.core.telegram.peers
 
-internal enum class StringIndexTokenTransliteration {
+enum class StringIndexTokenTransliteration {
     None,
     Combined,
     Transliterated,

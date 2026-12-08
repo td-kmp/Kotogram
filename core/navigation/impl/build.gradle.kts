@@ -30,7 +30,5 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)
         api(libs.androidx.navigation3.ui)
-        implementation(libs.koin.core)
-        implementation(libs.koin.compose)
     }
 }

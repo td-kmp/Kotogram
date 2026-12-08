@@ -4,8 +4,16 @@ package com.xbot.kotogram.core.telegram.store
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
+import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,15 +30,22 @@ import kotlin.concurrent.atomics.update
 import kotlin.reflect.KClass
 
 // Adapted from Redux's store and TelegramCore's AccountStateManager: every change of the account is an action.
-class AccountStore : ManagedOperation {
+@ExposeImplBinding
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
+class AccountStore(
+    private val client: TdClient,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+) : ManagedOperation {
     internal val state: StateFlow<AccountState>
         field = MutableStateFlow(AccountState())
 
     internal val changes: SharedFlow<StoreChange>
         field = MutableSharedFlow(extraBufferCapacity = Int.MAX_VALUE)
 
-    override fun start(instance: TdlibInstance) {
-        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) { instance.client.updates.collect(::apply) }
+    override fun start() {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect(::apply) }
     }
 
     internal fun dispatch(action: AccountAction) = apply(action)

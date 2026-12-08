@@ -8,7 +8,7 @@ import com.xbot.kotogram.core.telegram.di.platformDataStore
 import kotlinx.coroutines.CoroutineScope
 
 // Adapted from Telegram Android's BotStorage: every account's secure storage in one encrypted file of the app.
-internal class AppSecureStorage(
+class AppSecureStorage(
     private val cipher: StorageCipher,
     location: String,
     scope: CoroutineScope,

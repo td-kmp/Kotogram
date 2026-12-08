@@ -3,12 +3,18 @@ package com.xbot.kotogram.core.telegram.wallet
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.TonConnectAction
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AnswerTonConnectRequest
 import io.xbot.tdlib.api.ClaimTonConnectRequest
 import io.xbot.tdlib.api.CreateTonConnectSession
@@ -25,12 +31,18 @@ import io.xbot.tdlib.api.TonConnectSession
 import io.xbot.tdlib.api.TonConnectSessionEventId
 import io.xbot.tdlib.api.UpdateTonWalletTonConnectSessionDisconnectRequired
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's WalletTonConnect.swift, over TDLib's TON Connect.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<TonConnectRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultTonConnectRepository(
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val store: AccountStore,
     private val client: TdClient,
 ) : TonConnectRepository,
@@ -123,5 +135,5 @@ internal class DefaultTonConnectRepository(
     ): Either<TelegramError, TonConnectSessionEventId> =
         client.request(GetTonConnectSessionNextEventId(sessionId = sessionId))
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 }

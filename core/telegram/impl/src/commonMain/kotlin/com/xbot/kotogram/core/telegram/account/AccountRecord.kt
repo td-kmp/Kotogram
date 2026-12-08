@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.account
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class AccountRecord(
+data class AccountRecord(
     val id: AccountRecordId,
     val attributes: List<AccountRecordAttribute> = [],
 ) {

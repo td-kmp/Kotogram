@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetReceivedGifts
 import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.ReceivedGift
@@ -25,7 +26,7 @@ class DefaultStarGiftRepositoryTest {
             ReceivedGifts(totalCount = 3, gifts = [receivedGift("a"), receivedGift("b")], nextOffset = "2")
         tdLib.results[GetReceivedGifts(ownerId = OWNER, offset = "2", limit = 50)] =
             ReceivedGifts(totalCount = 3, gifts = [receivedGift("c")])
-        val gifts = account.koinScope.get<StarGiftRepository>()
+        val gifts = account.test.starGiftRepository
 
         val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter())
         list.state.first { it.items.size == 2 }
@@ -45,7 +46,7 @@ class DefaultStarGiftRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetReceivedGifts(ownerId = OWNER, excludeUnsaved = true, limit = 50)] =
             ReceivedGifts(totalCount = 1, gifts = [receivedGift("a")])
-        val gifts = account.koinScope.get<StarGiftRepository>()
+        val gifts = account.test.starGiftRepository
 
         val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter(excludeUnsaved = true))
         list.state.first { it.items.size == 1 }

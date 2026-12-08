@@ -1,14 +1,13 @@
 package com.xbot.kotogram.core.telegram.account
 
+import com.xbot.kotogram.core.telegram.di.AccountGraph
 import io.xbot.tdlib.api.AuthorizationState
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.scope.Scope
 
 class UnauthorizedAccount internal constructor(
-    val instance: TdlibInstance,
-    val koinScope: Scope,
+    val graph: AccountGraph,
 ) {
-    val id: AccountRecordId get() = instance.id
+    val id: AccountRecordId get() = graph.id
 
-    val authorizationState: StateFlow<AuthorizationState?> get() = instance.authorizationState
+    val authorizationState: StateFlow<AuthorizationState?> get() = graph.client.authorizationState
 }

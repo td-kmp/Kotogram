@@ -16,7 +16,6 @@ import com.xbot.kotogram.core.telegram.account.WorkerAccountDirectories
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.WorkerTdLib
 import kotlinx.browser.window
-import org.koin.core.scope.Scope
 import org.w3c.dom.Worker
 import kotlin.js.ExperimentalWasmJsInterop
 
@@ -29,26 +28,31 @@ internal actual fun platformTdLib(): TdLib = WorkerTdLib(tdlibWorker)
 private fun createWorker(): Worker =
     js("""new Worker(new URL("tdlib-worker/worker.js", import.meta.url), { type: "module" })""")
 
-internal actual fun Scope.platformInitializationArguments(): InitializationArguments = InitializationArguments.of(
-    systemLanguageCode = window.navigator.language,
-    deviceModel = "Web",
-    systemVersion = window.navigator.userAgent,
-    applicationVersion = "web",
-)
+internal actual fun platformInitializationArguments(context: PlatformContext): InitializationArguments =
+    InitializationArguments.of(
+        systemLanguageCode = window.navigator.language,
+        deviceModel = "Web",
+        systemVersion = window.navigator.userAgent,
+        applicationVersion = "web",
+    )
 
-internal actual fun Scope.platformDataDirectory(): String = "/tdlib/$accountsDirectoryName"
+internal actual fun platformDataDirectory(context: PlatformContext): String = "/tdlib/$accountsDirectoryName"
 
-internal actual fun Scope.platformAccountDirectories(): AccountDirectories =
-    WorkerAccountDirectories(get(TelegramDataDirectory))
+internal actual fun platformAccountDirectories(dataDirectory: String): AccountDirectories =
+    WorkerAccountDirectories(dataDirectory)
 
-internal actual fun Scope.platformDeviceEncryptionKey(): DeviceEncryptionKey = NoDeviceEncryptionKey
+internal actual fun platformDeviceEncryptionKey(
+    context: PlatformContext,
+    dataDirectory: String,
+): DeviceEncryptionKey = NoDeviceEncryptionKey
 
 // Workaround: DataStore's createWithPath is sessionStorage on the web, which a closed tab loses.
-internal actual fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords> = WebLocalStorage(
+internal actual fun platformAccountRecordsStorage(dataDirectory: String): Storage<AccountRecords> = WebLocalStorage(
     JsonSerializer(AccountRecords.serializer(), AccountRecords()),
     "kotogram/$accountsDirectoryName/records",
 )
 
-internal actual fun Scope.platformAppPreferences(): DataStore<Preferences> = PreferenceDataStoreFactory.create(
-    storage = WebLocalStorage(PreferencesSerializer, "kotogram/$accountsDirectoryName/app"),
-)
+internal actual fun platformAppPreferences(dataDirectory: String): DataStore<Preferences> =
+    PreferenceDataStoreFactory.create(
+        storage = WebLocalStorage(PreferencesSerializer, "kotogram/$accountsDirectoryName/app"),
+    )

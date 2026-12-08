@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.GetGroupsInCommon
 import io.xbot.tdlib.api.SearchRecentlyFoundChats
@@ -20,7 +21,7 @@ class DefaultChatSearchRepositoryTest {
     fun recentlyFoundChatsTakeThisAccountsChanges() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         tdLib.results[SearchRecentlyFoundChats(query = "", limit = 30)] = Chats(totalCount = 2, chatIds = [3, 4])
-        val search = account.koinScope.get<ChatSearchRepository>()
+        val search = account.test.chatSearchRepository
 
         watching(search.recentlyFoundChats()) { recent ->
             recent.first { it == listOf(3L, 4L) }
@@ -38,7 +39,7 @@ class DefaultChatSearchRepositoryTest {
         tdLib.results[GetGroupsInCommon(userId = 7, limit = 30)] = Chats(totalCount = 3, chatIds = [10, 11])
         tdLib.results[GetGroupsInCommon(userId = 7, offsetChatId = 11, limit = 30)] =
             Chats(totalCount = 3, chatIds = [12])
-        val search = account.koinScope.get<ChatSearchRepository>()
+        val search = account.test.chatSearchRepository
 
         val groups = search.groupsInCommonContext(7)
         groups.state.first { it.items == [10L, 11L] }

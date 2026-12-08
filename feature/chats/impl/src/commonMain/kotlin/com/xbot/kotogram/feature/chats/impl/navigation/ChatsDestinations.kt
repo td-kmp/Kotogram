@@ -12,12 +12,18 @@ import com.xbot.kotogram.core.resources.chatlist_filter_allchats
 import com.xbot.kotogram.core.resources.peerlist_title_chats
 import com.xbot.kotogram.core.resources.searchfield_search
 import com.xbot.kotogram.core.resources.stringResource
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.chats.impl.extensions.hasUnmutedUnread
 import com.xbot.kotogram.feature.chats.impl.extensions.unreadCount
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
 
+@Inject
+@ContributesIntoSet(AccountScope::class, binding = binding<NavigationSuiteDestination>())
 internal class ChatsDestination(
     private val folderRepository: ChatFolderRepository,
 ) : NavigationSuiteDestination {
@@ -48,6 +54,8 @@ internal class ChatsDestination(
     }
 }
 
+@Inject
+@ContributesIntoSet(AccountScope::class, binding = binding<NavigationSuiteDestination>())
 internal class ChatSearchDestination : NavigationSuiteDestination {
     override val key: Any = ChatSearchRoute
     override val isSearch: Boolean = true

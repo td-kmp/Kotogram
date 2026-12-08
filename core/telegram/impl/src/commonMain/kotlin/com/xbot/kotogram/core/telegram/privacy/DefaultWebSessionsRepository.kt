@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.WebsitesAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ConnectedWebsites
 import io.xbot.tdlib.api.DisconnectAllWebsites
 import io.xbot.tdlib.api.DisconnectWebsite
@@ -14,6 +18,9 @@ import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's WebSessionsContext.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultWebSessionsRepository(
     private val store: AccountStore,
     private val client: TdClient,

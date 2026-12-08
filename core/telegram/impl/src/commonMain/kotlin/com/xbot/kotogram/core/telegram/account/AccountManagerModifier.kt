@@ -2,7 +2,7 @@ package com.xbot.kotogram.core.telegram.account
 
 import kotlin.random.Random
 
-internal class AccountManagerModifier(
+class AccountManagerModifier(
     initial: AccountRecords,
 ) {
     var state: AccountRecords = initial

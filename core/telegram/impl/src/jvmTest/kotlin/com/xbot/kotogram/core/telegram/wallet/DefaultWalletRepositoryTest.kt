@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.wallet
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetTonConnectSessions
 import io.xbot.tdlib.api.GetTonWalletTransactions
 import io.xbot.tdlib.api.LoadTonWalletState
@@ -37,7 +38,7 @@ class DefaultWalletRepositoryTest {
         val first = GetTonWalletTransactions(limit = 50)
         tdLib.results[first] = TonWalletTransactions(transactions = [transaction("a")])
         tdLib.resultsByClass[SendTonWalletTransaction::class] = TonWalletTransferResult()
-        val wallet = account.koinScope.get<WalletRepository>()
+        val wallet = account.test.walletRepository
 
         watching(wallet.tonWalletState()) { state ->
             tdLib.sendUpdate(client, UpdateTonWalletState(TonWalletState(address = "EQ", gramAmount = 5)))
@@ -58,7 +59,7 @@ class DefaultWalletRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetTonConnectSessions] = TonConnectSessions(sessions = [session(1, TonConnectSessionStateReady)])
-        val tonConnect = account.koinScope.get<TonConnectRepository>()
+        val tonConnect = account.test.tonConnectRepository
 
         watching(tonConnect.tonConnectSessionsToDisconnect) { toDisconnect ->
             watching(tonConnect.tonConnectSessions()) { sessions ->

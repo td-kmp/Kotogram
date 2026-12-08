@@ -3,11 +3,16 @@ package com.xbot.kotogram.feature.auth.impl.screen.auth
 import androidx.lifecycle.ViewModel
 import com.xbot.kotogram.core.telegram.account.AccountRepository
 import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.feature.auth.api.AuthStep
 import com.xbot.kotogram.feature.auth.impl.extensions.toAuthStep
 import com.xbot.kotogram.feature.auth.impl.model.LoginEntry
 import com.xbot.kotogram.feature.auth.impl.model.LoginFlow
 import com.xbot.kotogram.feature.auth.impl.model.LoginMethod
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateReady
 import kotlinx.coroutines.NonCancellable
@@ -19,6 +24,9 @@ import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AccountScope::class, binding = binding<ViewModel>())
 internal class AuthViewModel(
     private val flow: LoginFlow,
     private val loginEntry: LoginEntry,

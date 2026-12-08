@@ -3,12 +3,18 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.NoticesAction
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.ApplyPremiumGiftCode
 import io.xbot.tdlib.api.AssignStoreTransaction
 import io.xbot.tdlib.api.CanPurchaseFromStore
@@ -40,13 +46,19 @@ import io.xbot.tdlib.api.StoreTransaction
 import io.xbot.tdlib.api.UpdateSpeedLimitNotification
 import io.xbot.tdlib.api.ViewPremiumFeature
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's Premium in TelegramEngine.Payments and GiftCodes.swift, over TDLib's Premium.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<PremiumRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultPremiumRepository(
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val store: AccountStore,
     private val client: TdClient,
 ) : PremiumRepository,
@@ -123,5 +135,5 @@ internal class DefaultPremiumRepository(
     ): Either<TelegramError, Unit> =
         client.request(AssignStoreTransaction(transaction = transaction, purpose = purpose)).map { }
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 }

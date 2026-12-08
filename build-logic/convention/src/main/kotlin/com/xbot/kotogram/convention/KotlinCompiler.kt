@@ -11,6 +11,7 @@ private val KOTOGRAM_COMPILER_ARGS = listOf(
     "-Xcollection-literals",
     "-Xcontext-sensitive-resolution",
     "-Xexplicit-context-arguments",
+    "-Xexpect-actual-classes",
     "-Xname-based-destructuring=name-mismatch",
     "-Xreturn-value-checker=check",
 )

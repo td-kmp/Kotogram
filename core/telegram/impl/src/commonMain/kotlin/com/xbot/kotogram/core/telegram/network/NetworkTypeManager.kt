@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.shareIn
 
 // Adapted from TelegramCore's NetworkTypeManagerImpl, without its dedup: TDLib wants every change of the network.
-internal class NetworkTypeManager(
+class NetworkTypeManager(
     appScope: CoroutineScope,
     monitor: Flow<NetworkType>?,
 ) {

@@ -3,12 +3,16 @@ package com.xbot.kotogram.core.telegram.stickers
 import arrow.core.Either
 import arrow.core.raise.either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddFavoriteSticker
 import io.xbot.tdlib.api.AddRecentSticker
 import io.xbot.tdlib.api.AddSavedAnimation
@@ -45,6 +49,7 @@ import io.xbot.tdlib.api.StickerSets
 import io.xbot.tdlib.api.StickerType
 import io.xbot.tdlib.api.TrendingStickerSets
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,9 +63,12 @@ import kotlinx.coroutines.flow.stateIn
 // Adapted from TelegramCore's TelegramEngine.Stickers: TDLib's lists as views, asked again when their ids change.
 @Suppress("TooManyFunctions")
 @OptIn(ExperimentalCoroutinesApi::class)
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultStickersRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StickersRepository {
     override val recentStickers: StateFlow<List<Sticker>> = refreshed({ it.stickers.recentStickerIds }) {
@@ -75,13 +83,13 @@ internal class DefaultStickersRepository(
         client.request(GetSavedAnimations).map { it.animations }
     }
 
-    override val diceEmojis: StateFlow<List<String>> = store.stateView(instance.scope) { it.stickers.diceEmojis }
+    override val diceEmojis: StateFlow<List<String>> = store.stateView(scope) { it.stickers.diceEmojis }
 
     override val animationSearchParameters: StateFlow<AnimationSearchParameters?> = store.state
         .map { it.stickers.animationSearchParameters }
         .distinctUntilChanged { old, new -> old === new }
         .map { it?.let { parameters -> AnimationSearchParameters(parameters.provider, parameters.emojis) } }
-        .stateIn(instance.scope, SharingStarted.Eagerly, null)
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     override fun installedStickerSets(stickerType: StickerType): Flow<List<StickerSetInfo>> = store.state
         .map { it.stickers.installedStickerSetIds[stickerType] }
@@ -202,5 +210,5 @@ internal class DefaultStickersRepository(
         .distinctUntilChanged()
         .mapLatest { load().getOrNull() }
         .filterNotNull()
-        .stateIn(instance.scope, SharingStarted.Eagerly, [])
+        .stateIn(scope, SharingStarted.Eagerly, [])
 }

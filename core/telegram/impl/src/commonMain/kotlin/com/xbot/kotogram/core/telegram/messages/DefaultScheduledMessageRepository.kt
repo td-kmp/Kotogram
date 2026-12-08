@@ -3,10 +3,14 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.EditMessageSchedulingState
 import io.xbot.tdlib.api.GetChatScheduledMessages
 import io.xbot.tdlib.api.Message
@@ -24,6 +28,9 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's scheduledMessagesViewForLocation: TDLib's list once, then kept current from its updates.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultScheduledMessageRepository(
     private val store: AccountStore,
     private val client: TdClient,

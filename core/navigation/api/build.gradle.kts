@@ -26,9 +26,7 @@ kotlin {
         api(libs.androidx.navigation3.runtime)
         api(libs.kotlinx.serialization.core)
         implementation(libs.compose.runtime)
-        implementation(libs.koin.compose.navigation3)
         api(libs.androidx.lifecycle.viewmodel.compose)
         implementation(libs.androidx.lifecycle.runtime)
-        api(libs.koin.core)
     }
 }

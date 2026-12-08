@@ -9,11 +9,15 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Remov
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.InviteLinksAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ChatInviteLink
 import io.xbot.tdlib.api.ChatInviteLinkCounts
 import io.xbot.tdlib.api.ChatInviteLinkInfo
@@ -42,12 +46,16 @@ import io.xbot.tdlib.api.ReplacePrimaryChatInviteLink
 import io.xbot.tdlib.api.RevokeChatInviteLink
 import io.xbot.tdlib.api.StarSubscriptionPricing
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 
 // Adapted from TelegramCore's PeerExportedInvitationsContext, PeerInvitationImportersContext and JoinLink.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultInviteLinkRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : InviteLinkRepository {
     override fun chatInviteLinksContext(
@@ -55,7 +63,7 @@ internal class DefaultInviteLinkRepository(
         creatorUserId: Long,
         isRevoked: Boolean,
     ): PagedContext<ChatInviteLink, ChatInviteLinks> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { loaded ->
             val last = loaded.last
             client.request(
@@ -86,7 +94,7 @@ internal class DefaultInviteLinkRepository(
         inviteLink: String,
         onlyWithExpiredSubscription: Boolean,
     ): PagedContext<ChatInviteLinkMember, ChatInviteLinkMembers> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = {
             client.request(GetChatInviteLinkMembers(chatId, inviteLink, onlyWithExpiredSubscription, it.last, PAGE))
         },
@@ -100,7 +108,7 @@ internal class DefaultInviteLinkRepository(
         inviteLink: String,
         query: String,
     ): PagedContext<ChatJoinRequest, ChatJoinRequests> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetChatJoinRequests(chatId, inviteLink, query, it.last, PAGE)) },
         items = ChatJoinRequests::requests,
         identity = ChatJoinRequest::userId,

@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.contacts
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetContacts
 import io.xbot.tdlib.api.UpdateUser
 import io.xbot.tdlib.api.User
@@ -20,7 +21,7 @@ class DefaultContactsRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         awaitCondition { GetContacts in tdLib.requestsOf(client) }
-        val contacts = account.koinScope.get<ContactsRepository>().contacts
+        val contacts = account.test.contactsRepository.contacts
 
         tdLib.sendUpdate(client, UpdateUser(user(2, isContact = true)))
         tdLib.sendUpdate(client, UpdateUser(user(3, isContact = false)))

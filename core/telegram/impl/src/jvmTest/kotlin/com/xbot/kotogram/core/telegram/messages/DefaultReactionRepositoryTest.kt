@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AddMessageReaction
 import io.xbot.tdlib.api.PaidReactionTypeAnonymous
 import io.xbot.tdlib.api.ReactionTypeEmoji
@@ -22,7 +23,7 @@ class DefaultReactionRepositoryTest {
     fun reactionsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val reactions = account.koinScope.get<ReactionRepository>()
+        val reactions = account.test.reactionRepository
 
         tdLib.sendUpdate(client, UpdateActiveEmojiReactions(emojis = ["👍", "🔥"]))
         tdLib.sendUpdate(client, UpdateDefaultReactionType(ReactionTypeEmoji(emoji = "🔥")))
@@ -36,7 +37,7 @@ class DefaultReactionRepositoryTest {
     @Test
     fun theDefaultPaidReactionFollowsTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val reactions = account.koinScope.get<ReactionRepository>()
+        val reactions = account.test.reactionRepository
 
         tdLib.sendUpdate(clientOf(account.id), UpdateDefaultPaidReactionType(PaidReactionTypeAnonymous))
 
@@ -46,7 +47,7 @@ class DefaultReactionRepositoryTest {
     @Test
     fun aReactionGoesToTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val reactions = account.koinScope.get<ReactionRepository>()
+        val reactions = account.test.reactionRepository
 
         reactions.addMessageReaction(CHAT, 10, ReactionTypeEmoji("🔥"), isBig = true, updateRecentReactions = true)
 

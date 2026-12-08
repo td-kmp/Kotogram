@@ -11,7 +11,7 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Remov
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -19,6 +19,10 @@ import com.xbot.kotogram.core.telegram.paging.ListChange
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.GiftsAction
 import com.xbot.kotogram.core.telegram.store.PaymentsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AvailableGift
 import io.xbot.tdlib.api.BuyGiftUpgrade
 import io.xbot.tdlib.api.CanSendGift
@@ -75,6 +79,7 @@ import io.xbot.tdlib.api.UpgradedGift
 import io.xbot.tdlib.api.UpgradedGiftAttributeId
 import io.xbot.tdlib.api.UpgradedGiftValueInfo
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -83,9 +88,12 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's StarGifts: the gift list, ProfileGiftsContext, ResaleGiftsContext and CraftGiftsContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StarGiftRepository {
     override fun availableGifts(): Flow<List<AvailableGift>> = channelFlow {
@@ -101,7 +109,7 @@ internal class DefaultStarGiftRepository(
         ownerId: MessageSender,
         filter: ReceivedGiftsFilter,
     ): PagedContext<ReceivedGift, ReceivedGifts> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { offset ->
             val request = GetReceivedGifts(
                 ownerId = ownerId,
@@ -152,7 +160,7 @@ internal class DefaultStarGiftRepository(
 
     override fun giftsForCraftingContext(regularGiftId: Long): PagedContext<ReceivedGift, GiftsForCrafting> =
         store.offsetContext(
-            scope = instance.scope,
+            scope = scope,
             load = { client.request(GetGiftsForCrafting(regularGiftId = regularGiftId, offset = it, limit = PAGE)) },
             items = GiftsForCrafting::gifts,
             nextOffset = GiftsForCrafting::nextOffset,
@@ -171,7 +179,7 @@ internal class DefaultStarGiftRepository(
         forFragment: Boolean,
         attributes: List<UpgradedGiftAttributeId>,
     ): PagedContext<GiftForResale, GiftsForResale> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { offset ->
             client.request(
                 SearchGiftsForResale(

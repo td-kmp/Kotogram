@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import com.xbot.kotogram.core.telegram.messages.InlineBotRepository
 import io.xbot.tdlib.api.BotMediaPreview
@@ -38,7 +39,7 @@ class DefaultBotInfoRepositoryTest {
         tdLib.results[GetOwnedBots] = Users(totalCount = 1, userIds = [BOT])
         tdLib.results[CreateBot(managerBotUserId = BOT, name = "Helper", username = "helper_bot")] =
             User(id = 9, status = UserStatusEmpty, type = UserTypeBot())
-        val bots = account.koinScope.get<BotInfoRepository>()
+        val bots = account.test.botInfoRepository
 
         watching(bots.ownedBots()) { owned ->
             owned.first { it == listOf(BOT) }
@@ -55,7 +56,7 @@ class DefaultBotInfoRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetBotMediaPreviewInfo(botUserId = BOT, languageCode = "en")] =
             BotMediaPreviewInfo(previews = [preview(1), preview(2), preview(3)], languageCodes = ["en"])
-        val bots = account.koinScope.get<BotInfoRepository>()
+        val bots = account.test.botInfoRepository
 
         watching(bots.botMediaPreviewInfo(BOT, "en")) { info ->
             info.first { it?.previews?.size == 3 }
@@ -74,11 +75,11 @@ class DefaultBotInfoRepositoryTest {
         tdLib.results[GetBotSimilarBots(botUserId = BOT)] = Users(totalCount = 4, userIds = [6, 7])
         tdLib.results[GetRecentInlineBots] = Users(totalCount = 1, userIds = [8])
 
-        account.koinScope.get<ChatSearchRepository>().botSimilarBots(BOT).first {
+        account.test.chatSearchRepository.botSimilarBots(BOT).first {
             it.items == listOf(6L, 7L) &&
                 it.totalCount == 4
         }
-        account.koinScope.get<InlineBotRepository>().recentInlineBots().first { it == listOf(8L) }
+        account.test.inlineBotRepository.recentInlineBots().first { it == listOf(8L) }
     }
 
     private fun ids(info: BotMediaPreviewInfo?) =

@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.resources
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddFileToDownloads
 import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.File
@@ -17,6 +21,9 @@ import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.StateFlow
 
 // Adapted from TelegramUI's FetchManager interactive fetches and TelegramCore's RecentDownloadItem, over TDLib's manager.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultDownloadsRepository(
     private val client: TdClient,
     downloads: FileDownloads,

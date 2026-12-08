@@ -4,14 +4,23 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
 import arrow.core.getOrElse
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.messages.ChatListRepository
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import com.xbot.kotogram.core.telegram.stickers.CustomEmojiRepository
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListRowMapper
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -28,8 +37,9 @@ import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@AssistedInject
 internal class ChatSearchViewModel(
-    savedStateHandle: SavedStateHandle,
+    @Assisted savedStateHandle: SavedStateHandle,
     private val repository: ChatListRepository,
     private val searchRepository: ChatSearchRepository,
     private val customEmojiRepository: CustomEmojiRepository,
@@ -100,5 +110,14 @@ internal class ChatSearchViewModel(
 
     private companion object {
         const val QUERY_DEBOUNCE_MILLIS = 300L
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(ChatSearchViewModel::class)
+    @ContributesIntoMap(AccountScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): ChatSearchViewModel = create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedStateHandle: SavedStateHandle): ChatSearchViewModel
     }
 }

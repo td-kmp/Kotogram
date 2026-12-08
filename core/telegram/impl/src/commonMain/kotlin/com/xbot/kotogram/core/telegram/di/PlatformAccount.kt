@@ -9,21 +9,23 @@ import com.xbot.kotogram.core.telegram.account.DeviceEncryptionKey
 import com.xbot.kotogram.core.telegram.account.InitializationArguments
 import com.xbot.kotogram.core.telegram.account.TelegramApiConfig
 import io.xbot.tdlib.TdLib
-import org.koin.core.scope.Scope
 
 internal expect fun platformTdLib(): TdLib
 
-internal expect fun Scope.platformInitializationArguments(): InitializationArguments
+internal expect fun platformInitializationArguments(context: PlatformContext): InitializationArguments
 
-internal expect fun Scope.platformDataDirectory(): String
+internal expect fun platformDataDirectory(context: PlatformContext): String
 
-internal expect fun Scope.platformAccountDirectories(): AccountDirectories
+internal expect fun platformAccountDirectories(dataDirectory: String): AccountDirectories
 
-internal expect fun Scope.platformDeviceEncryptionKey(): DeviceEncryptionKey
+internal expect fun platformDeviceEncryptionKey(
+    context: PlatformContext,
+    dataDirectory: String,
+): DeviceEncryptionKey
 
-internal expect fun Scope.platformAccountRecordsStorage(): Storage<AccountRecords>
+internal expect fun platformAccountRecordsStorage(dataDirectory: String): Storage<AccountRecords>
 
-internal expect fun Scope.platformAppPreferences(): DataStore<Preferences>
+internal expect fun platformAppPreferences(dataDirectory: String): DataStore<Preferences>
 
 internal val accountsDirectoryName: String
     get() = if (TelegramApiConfig.USE_TEST_DC) "accounts-test" else "accounts"

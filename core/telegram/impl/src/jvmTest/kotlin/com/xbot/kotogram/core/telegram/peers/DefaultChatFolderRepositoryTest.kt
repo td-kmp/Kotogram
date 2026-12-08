@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import io.xbot.tdlib.api.ChatFolderIcon
 import io.xbot.tdlib.api.ChatFolderInfo
@@ -40,10 +41,10 @@ class DefaultChatFolderRepositoryTest {
             ),
         )
         tdLib.sendUpdate(client, count)
-        val store = account.koinScope.get<AccountStore>()
+        val store = account.test.accountStore
         awaitCondition { store.state.value.chatLists.unreadChatCounts[work] != null }
 
-        val folders = account.koinScope.get<ChatFolderRepository>().folders.value
+        val folders = account.test.chatFolderRepository.folders.value
 
         assertEquals([work, ChatListMain], folders?.entries?.map { it.chatList })
         assertEquals(count, folders?.entries?.first()?.unreadChatCount)

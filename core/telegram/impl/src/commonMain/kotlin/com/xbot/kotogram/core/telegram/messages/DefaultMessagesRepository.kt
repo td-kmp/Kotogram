@@ -2,8 +2,12 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.viewSource
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ChatAction
 import io.xbot.tdlib.api.ChatMessageSenders
 import io.xbot.tdlib.api.DeleteChatHistory
@@ -50,6 +54,9 @@ import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.StateFlow
 
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultMessagesRepository(
     private val client: TdClient,
     pending: PendingMessages,

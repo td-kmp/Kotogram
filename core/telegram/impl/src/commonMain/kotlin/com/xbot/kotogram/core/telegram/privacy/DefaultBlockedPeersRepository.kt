@@ -7,12 +7,16 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inser
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.sender
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.BlockListChanged
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.BlockList
 import io.xbot.tdlib.api.BlockMessageSenderFromReplies
 import io.xbot.tdlib.api.GetBlockedMessageSenders
@@ -24,16 +28,20 @@ import io.xbot.tdlib.api.SetMessageSenderBlockList
 import io.xbot.tdlib.api.UpdateChatBlockList
 import io.xbot.tdlib.api.UpdateUserFullInfo
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 
 // Adapted from TelegramCore's BlockedPeersContext and Telegram X's SettingsBlockedController.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultBlockedPeersRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : BlockedPeersRepository {
     override fun blockedMessageSendersContext(blockList: BlockList): PagedContext<MessageSender, MessageSenders> =
         store.listContext(
-            scope = instance.scope,
+            scope = scope,
             load = { client.request(GetBlockedMessageSenders(blockList, offset = it.count, limit = PAGE)) },
             items = MessageSenders::senders,
             identity = { it },

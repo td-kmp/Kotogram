@@ -63,6 +63,5 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.koin.android)
     debugImplementation(libs.leakcanary.android)
 }

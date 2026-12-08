@@ -13,7 +13,6 @@ import com.xbot.kotogram.core.telegram.account.StorageCipher
 import com.xbot.kotogram.core.telegram.account.WebCryptoStorageCipher
 import com.xbot.kotogram.core.telegram.extensions.passingFailure
 import kotlinx.coroutines.CoroutineScope
-import org.koin.core.scope.Scope
 
 // Workaround: localStorage holds a few MB for the whole origin, less than one bot may keep; OPFS has the origin's quota.
 internal actual fun <T> platformDataStore(
@@ -38,6 +37,7 @@ internal actual fun platformPreferencesDataStore(
     scope = scope,
 )
 
-internal actual fun Scope.platformSecureStorageLocation(): String = "kotogram-$accountsDirectoryName-secure_storage"
+internal actual fun platformSecureStorageLocation(dataDirectory: String): String =
+    "kotogram-$accountsDirectoryName-secure_storage"
 
-internal actual fun Scope.platformStorageCipher(): StorageCipher = WebCryptoStorageCipher()
+internal actual fun platformStorageCipher(): StorageCipher = WebCryptoStorageCipher()

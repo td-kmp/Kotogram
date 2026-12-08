@@ -10,7 +10,6 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updat
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.listContext
@@ -23,6 +22,7 @@ import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ActiveStoriesLoaded
 import com.xbot.kotogram.core.telegram.store.StoryListsAction
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddStoryAlbumStories
@@ -54,6 +54,7 @@ import io.xbot.tdlib.api.UpdateStory
 import io.xbot.tdlib.api.UpdateStoryDeleted
 import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,7 +72,7 @@ import kotlinx.coroutines.sync.withLock
 @ContributesBinding(AccountScope::class)
 internal class DefaultStoryListRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StoryListRepository {
     private val activeLoading = Mutex()
@@ -116,7 +117,7 @@ internal class DefaultStoryListRepository(
     }
 
     override fun chatPostedToChatPageStoriesContext(chatId: Long): PagedContext<Story, Stories> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { loaded ->
             val pinned = loaded.firstPage?.pinnedStoryIds.orEmpty()
             val from = (loaded.items.lastOrNull { it.id !in pinned } ?: loaded.last)?.id ?: 0
@@ -150,7 +151,7 @@ internal class DefaultStoryListRepository(
     }
 
     override fun chatArchivedStoriesContext(chatId: Long): PagedContext<Story, Stories> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = {
             client.request(GetChatArchivedStories(chatId = chatId, fromStoryId = it.last?.id ?: 0, limit = PAGE))
         },
@@ -178,7 +179,7 @@ internal class DefaultStoryListRepository(
         chatId: Long,
         storyAlbumId: Int,
     ): PagedContext<Story, Stories> = store.listContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetStoryAlbumStories(chatId, storyAlbumId, offset = it.count, limit = PAGE)) },
         items = Stories::stories,
         identity = Story::id,

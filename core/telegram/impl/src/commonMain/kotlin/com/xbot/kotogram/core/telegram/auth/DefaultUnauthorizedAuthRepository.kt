@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.auth
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.AccountRepository
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.toAccountResetError
 import com.xbot.kotogram.core.telegram.extensions.toAuthorizationCodeRequestError
@@ -16,6 +16,10 @@ import com.xbot.kotogram.core.telegram.extensions.toExportAuthTransferTokenError
 import com.xbot.kotogram.core.telegram.extensions.toPasswordRecoveryError
 import com.xbot.kotogram.core.telegram.extensions.toRequestTwoStepVerificationPasswordRecoveryCodeError
 import com.xbot.kotogram.core.telegram.extensions.toSignUpError
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.CheckAuthenticationCode
@@ -38,6 +42,8 @@ import io.xbot.tdlib.api.SetAuthenticationPhoneNumber
 import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdObject
+import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -45,12 +51,16 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's TelegramEngineUnauthorized.Auth and Authorization.swift, over TDLib's sign-in requests.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultUnauthorizedAuthRepository(
-    private val instance: TdlibInstance,
+    private val client: TdClient,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val accounts: AccountRepository,
     private val photos: GeneratedPhotos,
 ) : UnauthorizedAuthRepository {
-    override val authorizationState: Flow<AuthorizationState> = instance.authorizationState.filterNotNull()
+    override val authorizationState: Flow<AuthorizationState> = client.authorizationState.filterNotNull()
 
     // Workaround: tdlib-kmp#14 makes firebase_authentication_settings non-null; settings and login tokens can't go yet.
     override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) =
@@ -124,14 +134,14 @@ internal class DefaultUnauthorizedAuthRepository(
     }
 
     private fun setPhotoWhenReady(photo: ByteArray) {
-        instance.scope.launch {
-            instance.authorizationState.first { it is AuthorizationStateReady }
-            instance.client.request(SetProfilePhoto(photo = InputChatPhotoStatic(photos.add(photo)), isPublic = false))
+        scope.launch {
+            client.authorizationState.first { it is AuthorizationStateReady }
+            client.request(SetProfilePhoto(photo = InputChatPhotoStatic(photos.add(photo)), isPublic = false))
         }
     }
 
     private suspend fun <E> call(
         function: TdFunction<TdObject>,
         error: (TelegramError) -> E,
-    ): Either<E, Unit> = instance.client.request(function).mapLeft(error).map { }
+    ): Either<E, Unit> = client.request(function).mapLeft(error).map { }
 }

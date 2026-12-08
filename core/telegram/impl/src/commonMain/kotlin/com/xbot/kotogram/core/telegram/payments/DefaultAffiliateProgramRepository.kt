@@ -7,11 +7,15 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Moved
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.AffiliateProgramsAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AffiliateProgramParameters
 import io.xbot.tdlib.api.AffiliateProgramSortOrder
 import io.xbot.tdlib.api.AffiliateType
@@ -28,19 +32,23 @@ import io.xbot.tdlib.api.SearchAffiliatePrograms
 import io.xbot.tdlib.api.SearchChatAffiliateProgram
 import io.xbot.tdlib.api.SetChatAffiliateProgram
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's EngineSuggestedStarRefBotsContext and EngineConnectedStarRefBotsContext.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAffiliateProgramRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : AffiliateProgramRepository {
     override fun foundAffiliateProgramsContext(
         affiliate: AffiliateType,
         sortOrder: AffiliateProgramSortOrder,
     ): PagedContext<FoundAffiliateProgram, FoundAffiliatePrograms> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { offset ->
             client.request(
                 SearchAffiliatePrograms(affiliate = affiliate, sortOrder = sortOrder, offset = offset, limit = PAGE),
@@ -55,7 +63,7 @@ internal class DefaultAffiliateProgramRepository(
     override fun connectedAffiliateProgramsContext(
         affiliate: AffiliateType,
     ): PagedContext<ConnectedAffiliateProgram, ConnectedAffiliatePrograms> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(GetConnectedAffiliatePrograms(affiliate = affiliate, offset = it, limit = PAGE)) },
         items = ConnectedAffiliatePrograms::programs,
         nextOffset = ConnectedAffiliatePrograms::nextOffset,

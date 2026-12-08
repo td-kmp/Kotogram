@@ -51,7 +51,6 @@ kotlin {
             npm("kotogram-stream-worker", layout.projectDirectory.dir("stream-worker").asFile)
         }
         androidMain.dependencies {
-            implementation(libs.koin.android)
         }
         jvmMain.dependencies {
             implementation(libs.icu4j)

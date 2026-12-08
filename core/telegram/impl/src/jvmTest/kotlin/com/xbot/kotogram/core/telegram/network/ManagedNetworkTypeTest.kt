@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.network
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ConnectionStateReady
 import io.xbot.tdlib.api.NetworkType
 import io.xbot.tdlib.api.NetworkTypeMobile
@@ -43,12 +44,12 @@ class ManagedNetworkTypeTest {
         context.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
         tdLib.setConnectionState(account, ConnectionStateReady)
-        val repository = context.active.value.accounts.single().koinScope.get<NetworkRepository>()
+        val repository = context.active.value.accounts.single().test.networkRepository
         awaitCondition { repository.networkState.value == ConnectionStateReady }
         val sentToAccount = types(account, NetworkTypeWiFi)
         val sentToAuth = types(auth, NetworkTypeWiFi)
 
-        val wakeupManager = koin.get<DefaultSharedWakeupManager>()
+        val wakeupManager = graph.defaultSharedWakeupManager
         foreground.value = false
         awaitCondition { !wakeupManager.inForeground.value }
         foreground.value = true

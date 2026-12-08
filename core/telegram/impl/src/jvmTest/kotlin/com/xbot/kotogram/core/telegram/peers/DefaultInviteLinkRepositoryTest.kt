@@ -4,6 +4,7 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ChatInviteLink
 import io.xbot.tdlib.api.ChatInviteLinks
 import io.xbot.tdlib.api.ChatJoinRequest
@@ -30,7 +31,7 @@ class DefaultInviteLinkRepositoryTest {
         tdLib.results[CreateChatInviteLink(chatId = CHAT, name = "new")] = link("new")
         tdLib.results[RevokeChatInviteLink(chatId = CHAT, inviteLink = "new")] =
             ChatInviteLinks(totalCount = 1, inviteLinks = [link("new", isRevoked = true)])
-        val links = account.koinScope.get<InviteLinkRepository>()
+        val links = account.test.inviteLinkRepository
 
         val active = links.chatInviteLinksContext(CHAT, ME, isRevoked = false)
         val revoked = links.chatInviteLinksContext(CHAT, ME, isRevoked = true)
@@ -51,7 +52,7 @@ class DefaultInviteLinkRepositoryTest {
         val account = signIn(userId = ME)
         tdLib.results[GetChatJoinRequests(chatId = CHAT, limit = 50)] =
             ChatJoinRequests(totalCount = 2, requests = [ChatJoinRequest(userId = 7), ChatJoinRequest(userId = 8)])
-        val links = account.koinScope.get<InviteLinkRepository>()
+        val links = account.test.inviteLinkRepository
 
         val requests = links.chatJoinRequestsContext(CHAT, inviteLink = "", query = "")
         requests.state.first { it.isLoaded }

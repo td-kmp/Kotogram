@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ChatNotificationSettings
 import io.xbot.tdlib.api.NotificationSettingsScopePrivateChats
 import io.xbot.tdlib.api.ReactionNotificationSettings
@@ -26,7 +27,7 @@ class DefaultNotificationSettingsRepositoryTest {
     fun theSettingsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<NotificationSettingsRepository>()
+        val repository = account.test.notificationSettingsRepository
         val muted = ScopeNotificationSettings(muteFor = MUTE_FOREVER)
         val reactions = ReactionNotificationSettings(
             messageReactionSource = ReactionNotificationSourceAll,
@@ -48,7 +49,7 @@ class DefaultNotificationSettingsRepositoryTest {
         val account = signIn(userId = 1)
         val settings = ChatNotificationSettings(useDefaultMuteFor = false, muteFor = MUTE_FOREVER)
 
-        account.koinScope.get<NotificationSettingsRepository>().setChatNotificationSettings(chatId = 42, settings)
+        account.test.notificationSettingsRepository.setChatNotificationSettings(chatId = 42, settings)
 
         val request = SetChatNotificationSettings(chatId = 42, notificationSettings = settings)
         assertTrue(request in tdLib.requestsOf(clientOf(account.id)))

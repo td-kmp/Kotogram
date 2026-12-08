@@ -4,24 +4,28 @@ import android.app.Application
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.shared.di.initKoin
+import com.xbot.kotogram.shared.di.AndroidAppGraph
+import com.xbot.kotogram.shared.di.AppGraphOwner
+import com.xbot.kotogram.shared.di.createAppGraph
 import com.xbot.kotogram.shared.webproxy.AndroidWebProxyCarrierHost
 import kotlinx.coroutines.flow.map
-import org.koin.android.ext.koin.androidContext
-import org.koin.dsl.koinConfiguration
 
-class KotogramApplication : Application() {
+class KotogramApplication :
+    Application(),
+    AppGraphOwner {
+    override lateinit var appGraph: AndroidAppGraph
+
     override fun onCreate() {
         super.onCreate()
-        initKoin(
-            applicationBindings = ApplicationBindings(
+        appGraph = createAppGraph(
+            context = this,
+            bindings = ApplicationBindings(
                 // Adapted from Telegram X's BaseActivity: in the foreground while an activity is resumed.
                 applicationInForeground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map {
                     it.isAtLeast(Lifecycle.State.RESUMED)
                 },
                 webProxyCarrierHost = AndroidWebProxyCarrierHost(this),
             ),
-            config = koinConfiguration { androidContext(this@KotogramApplication) },
         )
     }
 }

@@ -2,9 +2,14 @@ package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import androidx.lifecycle.ViewModel
 import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationRepository
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -12,6 +17,9 @@ import kotlinx.coroutines.flow.map
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AccountScope::class, binding = binding<ViewModel>())
 internal class LanguageSuggestionViewModel(
     private val suggestedLocalizationRepository: SuggestedLocalizationRepository,
     private val localizationRepository: LocalizationRepository,

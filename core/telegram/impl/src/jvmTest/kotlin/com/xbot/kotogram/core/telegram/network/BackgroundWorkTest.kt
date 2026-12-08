@@ -35,7 +35,7 @@ class BackgroundWorkTest {
     @Test
     fun aMediaMessageBeingSentIsATransferWithItsProgress() = runTelegram(tdLib, root) {
         val client = clientOf(signIn(userId = 1).id)
-        val work = koin.get<SharedWakeupManager>().backgroundWork
+        val work = graph.sharedWakeupManager.backgroundWork
 
         tdLib.sendUpdate(client, UpdateNewMessage(photoBeingSent(uploaded = 0)))
         work.first { it == BackgroundWork.Transfers(uploadCount = 1, downloadCount = 0, progress = 0f) }
@@ -53,7 +53,7 @@ class BackgroundWorkTest {
     @Test
     fun aMessageBeingSentNeedsBackgroundTimeOnlyOnceTheAppHasLeft() = runTelegram(tdLib, root) {
         val client = clientOf(signIn(userId = 1).id)
-        val manager = koin.get<DefaultSharedWakeupManager>()
+        val manager = graph.defaultSharedWakeupManager
         val pending = message(
             PENDING,
             chatId = CHAT,
@@ -72,7 +72,7 @@ class BackgroundWorkTest {
     @Test
     fun aCancelDeletesTheMessagesStillUploadingAndPausesTheDownloads() = runTelegram(tdLib, root) {
         val client = clientOf(signIn(userId = 1).id)
-        val manager = koin.get<SharedWakeupManager>()
+        val manager = graph.sharedWakeupManager
         tdLib.sendUpdate(client, UpdateNewMessage(photoBeingSent(uploaded = 10)))
         tdLib.sendUpdate(client, UpdateFileDownloads(totalSize = 100, totalCount = 1, downloadedSize = 20))
         tdLib.sendUpdate(
@@ -102,7 +102,7 @@ class BackgroundWorkTest {
         awaitCondition { types(client) > 0 }
         val sent = types(client)
 
-        koin.get<SharedWakeupManager>().backgroundTimeBegan()
+        graph.sharedWakeupManager.backgroundTimeBegan()
 
         awaitCondition { types(client) > sent }
     }

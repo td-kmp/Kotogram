@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.network
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ConnectionStateConnecting
 import io.xbot.tdlib.api.ConnectionStateUpdating
 import kotlinx.coroutines.flow.first
@@ -16,7 +17,7 @@ class DefaultNetworkRepositoryTest {
     @Test
     fun theNetworkStateIsTdlibsOwn() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val repository = account.koinScope.get<NetworkRepository>()
+        val repository = account.test.networkRepository
         assertEquals(ConnectionStateConnecting, repository.networkState.value)
 
         tdLib.setConnectionState(clientOf(account.id), ConnectionStateUpdating)

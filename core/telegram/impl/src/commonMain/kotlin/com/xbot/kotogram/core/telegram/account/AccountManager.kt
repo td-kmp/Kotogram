@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.account
 import androidx.datastore.core.DataStore
 import kotlinx.coroutines.flow.Flow
 
-internal class AccountManager(
+class AccountManager(
     private val dataStore: DataStore<AccountRecords>,
 ) {
     val records: Flow<AccountRecords> get() = dataStore.data

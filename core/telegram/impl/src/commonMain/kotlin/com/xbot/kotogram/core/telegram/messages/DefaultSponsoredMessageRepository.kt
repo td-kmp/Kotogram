@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.SponsoredMessagesAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ClickChatSponsoredMessage
 import io.xbot.tdlib.api.ClickVideoMessageAdvertisement
 import io.xbot.tdlib.api.GetChatSponsoredMessages
@@ -32,6 +36,9 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's AdMessagesHistoryContext and AdPeers, over TDLib's sponsored messages.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultSponsoredMessageRepository(
     private val store: AccountStore,
     private val client: TdClient,

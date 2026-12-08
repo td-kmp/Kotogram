@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.messages.ChatSearchRepository
 import io.xbot.tdlib.api.Chats
 import io.xbot.tdlib.api.Count
@@ -22,7 +23,7 @@ class DefaultChatSettingsRepositoryTest {
     fun theAutoDeleteTimerGoesToTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
 
-        account.koinScope.get<ChatSettingsRepository>().setChatMessageAutoDeleteTime(CHAT, messageAutoDeleteTime = DAY)
+        account.test.chatSettingsRepository.setChatMessageAutoDeleteTime(CHAT, messageAutoDeleteTime = DAY)
 
         assertTrue(SetChatMessageAutoDeleteTime(CHAT, DAY) in tdLib.requestsOf(clientOf(account.id)))
     }
@@ -32,7 +33,7 @@ class DefaultChatSettingsRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetChatSimilarChats(chatId = CHAT)] = Chats(totalCount = 2, chatIds = [7, 8])
         tdLib.results[GetChatSimilarChatCount(chatId = CHAT, returnLocal = true)] = Count(count = 2)
-        val search = account.koinScope.get<ChatSearchRepository>()
+        val search = account.test.chatSearchRepository
 
         assertEquals(listOf(7L, 8L), search.chatSimilarChats(CHAT).first { it.isLoaded }.items)
         assertEquals(2, search.getChatSimilarChatCount(CHAT, returnLocal = true).getOrNull())

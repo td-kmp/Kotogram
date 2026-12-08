@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.notices
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.payments.PremiumRepository
 import com.xbot.kotogram.core.telegram.payments.SpeedLimitNotification
 import io.xbot.tdlib.api.FormattedText
@@ -26,7 +27,7 @@ class DefaultNoticesRepositoryTest {
     fun suggestionsAndTheFreezeFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val notices = account.koinScope.get<NoticesRepository>()
+        val notices = account.test.noticesRepository
 
         tdLib.sendUpdate(
             client,
@@ -55,9 +56,9 @@ class DefaultNoticesRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetApplicationConfig] = JsonValueString(value = "config")
         tdLib.results[GetPremiumState] = PremiumState(state = FormattedText("Premium"))
-        val premium = account.koinScope.get<PremiumRepository>()
+        val premium = account.test.premiumRepository
 
-        account.koinScope.get<NoticesRepository>().applicationConfig().first {
+        account.test.noticesRepository.applicationConfig().first {
             (it as? JsonValueString)?.value ==
                 "config"
         }

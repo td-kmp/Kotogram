@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.privacy
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ConnectedWebsite
 import io.xbot.tdlib.api.ConnectedWebsites
 import io.xbot.tdlib.api.GetActiveSessions
@@ -25,7 +26,7 @@ class DefaultActiveSessionsRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetActiveSessions] = Sessions(sessions = [session(1, isCurrent = true), session(2)])
-        val sessions = account.koinScope.get<ActiveSessionsRepository>()
+        val sessions = account.test.activeSessionsRepository
 
         watching(sessions.activeSessions()) { list ->
             list.first { it?.sessions?.size == 2 }
@@ -50,7 +51,7 @@ class DefaultActiveSessionsRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetConnectedWebsites] =
             ConnectedWebsites(websites = [ConnectedWebsite(id = 5), ConnectedWebsite(id = 6)])
-        val websites = account.koinScope.get<WebSessionsRepository>()
+        val websites = account.test.webSessionsRepository
 
         watching(websites.connectedWebsites()) { list ->
             list.first { it?.websites?.size == 2 }

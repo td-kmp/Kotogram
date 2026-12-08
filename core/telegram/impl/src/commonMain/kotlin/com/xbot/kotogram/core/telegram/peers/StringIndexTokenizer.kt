@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.peers.StringIndexTokenTransliteration.Tra
 import io.xbot.tdlib.api.User
 
 // Adapted from Telegram iOS's stringIndexTokens, postboxTransformedString and PeerIndexNameRepresentation.
-internal class StringIndexTokenizer(
+class StringIndexTokenizer(
     private val transliteration: StringTransliteration,
     private val tokenizer: WordTokenizer,
 ) {

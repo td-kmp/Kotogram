@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.privacy
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.chat
 import io.xbot.tdlib.api.BlockListMain
 import io.xbot.tdlib.api.ChatTypePrivate
@@ -32,7 +33,7 @@ class DefaultBlockedPeersRepositoryTest {
             MessageSenders(totalCount = 3, senders = [user(2), user(3)])
         tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 2, limit = 50)] =
             MessageSenders(totalCount = 3, senders = [MessageSenderChat(chatId = -100)])
-        val blocked = account.koinScope.get<BlockedPeersRepository>().blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
 
         blocked.state.first { it.items == [user(2), user(3)] }
         assertEquals(3, blocked.totalCount.value)
@@ -52,7 +53,7 @@ class DefaultBlockedPeersRepositoryTest {
             UpdateNewChat(chat(2).copy(type = ChatTypePrivate(userId = 2), blockList = BlockListMain)),
         )
         tdLib.sendUpdate(client, UpdateNewChat(chat(4).copy(type = ChatTypePrivate(userId = 4))))
-        val repository = account.koinScope.get<BlockedPeersRepository>()
+        val repository = account.test.blockedPeersRepository
         val blocked = repository.blockedMessageSendersContext(BlockListMain)
 
         blocked.state.first { it.items == [user(2)] }
@@ -75,7 +76,7 @@ class DefaultBlockedPeersRepositoryTest {
         val blockedChat = chat(9).copy(type = ChatTypePrivate(userId = 9), blockList = BlockListMain)
         tdLib.sendUpdate(client, UpdateNewChat(blockedChat))
         tdLib.sendUpdate(client, UpdateNewChat(chat(8).copy(type = ChatTypePrivate(userId = 8))))
-        val blocked = account.koinScope.get<BlockedPeersRepository>().blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
 
         blocked.state.first { it.items == [user(2), user(3)] }
         tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 9, blockList = null))
@@ -93,7 +94,7 @@ class DefaultBlockedPeersRepositoryTest {
         tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 0, limit = 50)] =
             MessageSenders(totalCount = 1, senders = [user(2)])
         tdLib.sendUpdate(client, UpdateNewChat(chat(4).copy(type = ChatTypePrivate(userId = 4))))
-        val blocked = account.koinScope.get<BlockedPeersRepository>().blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
         blocked.state.first { it.items == [user(2)] }
 
         blocked.close()

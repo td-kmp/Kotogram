@@ -5,10 +5,19 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
 import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import io.xbot.tdlib.api.AuthorizationStateWaitEmailCode
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
@@ -18,8 +27,9 @@ import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.syntax.Syntax
 import org.orbitmvi.orbit.viewmodel.orbitContainer
 
+@AssistedInject
 internal class EmailCodeViewModel(
-    savedStateHandle: SavedStateHandle,
+    @Assisted savedStateHandle: SavedStateHandle,
     private val authRepository: UnauthorizedAuthRepository,
 ) : ViewModel(),
     OrbitContainerHost<EmailCodeScreenState, EmailCodeScreenState, Nothing> {
@@ -63,5 +73,14 @@ internal class EmailCodeViewModel(
         val error = authRepository.checkAuthenticationEmailCode(value).leftOrNull()
         if (error != null) code.clearText()
         reduce { state.copy(isSubmitting = false, error = error?.localizedMessage()) }
+    }
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(EmailCodeViewModel::class)
+    @ContributesIntoMap(AccountScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): EmailCodeViewModel = create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedStateHandle: SavedStateHandle): EmailCodeViewModel
     }
 }

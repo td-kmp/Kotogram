@@ -21,7 +21,7 @@ class ManagedProxySettingsTest {
     @Test
     fun anInstanceKeepsOnlyTheActiveProxy() = runTelegram(tdLib, root) {
         val client = clientOf(signIn(userId = 1).id)
-        val proxies = koin.get<ProxyRepository>()
+        val proxies = graph.proxyRepository
 
         proxies.updateProxySettings { ProxySettings(enabled = true, servers = [first, second], activeServer = first) }
         awaitCondition { enabledProxies(client) == [first] }
@@ -36,7 +36,7 @@ class ManagedProxySettingsTest {
     @Test
     fun aProxyTdlibRefusesLeavesTheEnabledOneOn() = runTelegram(tdLib, root) {
         val client = clientOf(signIn(userId = 1).id)
-        val proxies = koin.get<ProxyRepository>()
+        val proxies = graph.proxyRepository
         proxies.updateProxySettings { ProxySettings(enabled = true, servers = [first, refused], activeServer = first) }
         awaitCondition { enabledProxies(client) == [first] }
 
@@ -49,7 +49,7 @@ class ManagedProxySettingsTest {
     @Test
     fun aNewInstanceGetsTheProxyBeforeItsParameters() = runTelegram(tdLib, root) {
         val account = clientOf(signIn(userId = 1).id)
-        koin.get<ProxyRepository>().updateProxySettings {
+        graph.proxyRepository.updateProxySettings {
             ProxySettings(enabled = true, servers = [first], activeServer = first)
         }
         awaitCondition { enabledProxies(account) == [first] }

@@ -9,7 +9,7 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.shared.App
-import com.xbot.kotogram.shared.di.initKoin
+import com.xbot.kotogram.shared.di.createAppGraph
 import kotlinx.browser.document
 import kotlin.js.ExperimentalWasmJsInterop
 
@@ -18,8 +18,8 @@ fun main() {
     whenTheOnlyTab(
         onAcquired = {
             persistStorage()
-            initKoin(ApplicationBindings(windowFocus()))
-            ComposeViewport(document.body!!) { App() }
+            val appGraph = createAppGraph(ApplicationBindings(windowFocus()))
+            ComposeViewport(document.body!!) { App(appGraph) }
         },
         onBusy = {
             ComposeViewport(document.body!!) {

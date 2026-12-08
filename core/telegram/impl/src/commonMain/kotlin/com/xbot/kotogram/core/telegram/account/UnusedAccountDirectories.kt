@@ -1,7 +1,13 @@
 package com.xbot.kotogram.core.telegram.account
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+
 // Adapted from TelegramCore's removeUnusedAccountDirectories.
-internal class UnusedAccountDirectories(
+@Inject
+@SingleIn(AppScope::class)
+class UnusedAccountDirectories(
     private val directories: AccountDirectories,
 ) {
     suspend fun remove(records: AccountRecords) {

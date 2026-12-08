@@ -7,22 +7,20 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.xbot.kotogram.core.telegram.network.BackgroundWork
 import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
+import com.xbot.kotogram.shared.extensions.appGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.takeWhile
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import kotlin.time.Duration.Companion.seconds
 
 // Adapted from Android's user-initiated data transfer guide: WorkManager's foreground worker below Android 14.
 internal class TransferWorker(
     context: Context,
     parameters: WorkerParameters,
-) : CoroutineWorker(context, parameters),
-    KoinComponent {
-    private val wakeupManager: SharedWakeupManager by inject()
-    private val notifications: BackgroundNotifications by inject()
+) : CoroutineWorker(context, parameters) {
+    private val wakeupManager: SharedWakeupManager by lazy { applicationContext.appGraph.sharedWakeupManager }
+    private val notifications: BackgroundNotifications by lazy { applicationContext.appGraph.backgroundNotifications }
 
     override suspend fun doWork(): Result {
         val work = wakeupManager.backgroundWork.value as? BackgroundWork.Transfers ?: return Result.success()

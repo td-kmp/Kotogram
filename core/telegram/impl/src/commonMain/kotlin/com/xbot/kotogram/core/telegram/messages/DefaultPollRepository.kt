@@ -2,7 +2,11 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddChecklistTasks
 import io.xbot.tdlib.api.AddPollOption
 import io.xbot.tdlib.api.DeletePollOption
@@ -16,6 +20,9 @@ import io.xbot.tdlib.api.StopPoll
 import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's poll and to-do requests in TelegramEngine.Messages.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPollRepository(
     private val client: TdClient,
 ) : PollRepository {

@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.resolve
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetSupportName
 import io.xbot.tdlib.api.Text
 import java.nio.file.Files
@@ -17,6 +18,6 @@ class DefaultResolveRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetSupportName] = Text(text = "Telegram Support")
 
-        assertEquals("Telegram Support", account.koinScope.get<ResolveRepository>().getSupportName().getOrNull()?.text)
+        assertEquals("Telegram Support", account.test.resolveRepository.getSupportName().getOrNull()?.text)
     }
 }

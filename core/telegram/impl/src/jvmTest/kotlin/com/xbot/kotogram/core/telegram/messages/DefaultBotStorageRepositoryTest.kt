@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
@@ -15,7 +16,7 @@ class DefaultBotStorageRepositoryTest {
     @Test
     fun aBotsDeviceStorageKeepsItsValuesWithinItsQuota() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val storage = account.koinScope.get<BotStorageRepository>()
+        val storage = account.test.botStorageRepository
 
         storage.setBotStorageValue(BOT, "theme", "dark")
         storage.setBotStorageValue(OTHER_BOT, "theme", "light")
@@ -32,7 +33,7 @@ class DefaultBotStorageRepositoryTest {
     @Test
     fun aSecureStorageHoldsTenKeysABot() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val storage = account.koinScope.get<BotStorageRepository>()
+        val storage = account.test.botStorageRepository
 
         repeat(10) { storage.setSecureStorageValue(BOT, "key$it", "value$it") }
         val eleventh = storage.setSecureStorageValue(BOT, "key10", "value10")
@@ -49,8 +50,8 @@ class DefaultBotStorageRepositoryTest {
     @Test
     fun theValuesOfAnAccountNoLongerHereCanBeRestored() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val storage = account.koinScope.get<BotStorageRepository>()
-        account.koinScope.get<AppSecureStorage>().data.updateData {
+        val storage = account.test.botStorageRepository
+        account.test.appSecureStorage.data.updateData {
             SecureStorages(
                 mapOf(
                     "old" to
@@ -74,7 +75,7 @@ class DefaultBotStorageRepositoryTest {
             SecureStorageValue("1234", canRestore = false),
             storage.getSecureStorageValue(BOT, "pin").getOrNull(),
         )
-        assertTrue("old" !in account.koinScope.get<AppSecureStorage>().data.data.first().storages)
+        assertTrue("old" !in account.test.appSecureStorage.data.data.first().storages)
         val notEmpty = storage.checkSecureStorageRestoreAvailability(BOT, "pin")
         assertEquals(BotStorageError.StorageNotEmpty, notEmpty.leftOrNull())
     }
@@ -82,7 +83,7 @@ class DefaultBotStorageRepositoryTest {
     @Test
     fun aBotsBiometryGetsADeviceIdOnce() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        val storage = account.koinScope.get<BotStorageRepository>()
+        val storage = account.test.botStorageRepository
 
         storage.updateBotBiometricsState(BOT) { it.copy(accessRequested = true) }
         val first = storage.botBiometricsState(BOT).first { it != null }

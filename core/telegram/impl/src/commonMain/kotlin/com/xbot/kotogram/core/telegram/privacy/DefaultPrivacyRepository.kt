@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.PrivacyAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AccountTtl
 import io.xbot.tdlib.api.ArchiveChatListSettings
 import io.xbot.tdlib.api.GetAccountTtl
@@ -32,6 +36,9 @@ import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's TelegramEngine.Privacy: what a screen asks for stays in the store for every screen.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPrivacyRepository(
     private val store: AccountStore,
     private val client: TdClient,

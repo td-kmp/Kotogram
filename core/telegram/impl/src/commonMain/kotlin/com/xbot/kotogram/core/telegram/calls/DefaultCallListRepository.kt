@@ -9,12 +9,16 @@ import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Patch
 import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.CallMessagesDeleted
 import com.xbot.kotogram.core.telegram.store.MessageKey
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CallDiscardReasonDeclined
 import io.xbot.tdlib.api.CallDiscardReasonMissed
 import io.xbot.tdlib.api.DeleteAllCallMessages
@@ -27,15 +31,19 @@ import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateNewMessage
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 
 // Adapted from TelegramCore's CallList: the call history as live pages, all calls or the missed ones.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultCallListRepository(
     private val store: AccountStore,
-    private val instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : CallListRepository {
     override fun callMessagesContext(onlyMissed: Boolean): PagedContext<Message, FoundMessages> = store.offsetContext(
-        scope = instance.scope,
+        scope = scope,
         load = { client.request(SearchCallMessages(offset = it, limit = PAGE, onlyMissed = onlyMissed)) },
         items = FoundMessages::messages,
         nextOffset = FoundMessages::nextOffset,

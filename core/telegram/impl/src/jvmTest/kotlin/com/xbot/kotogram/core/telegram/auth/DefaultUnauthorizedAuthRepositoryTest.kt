@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.auth
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.DeleteAccount
 import io.xbot.tdlib.api.RecoverAuthenticationPassword
 import io.xbot.tdlib.api.RequestQrCodeAuthentication
@@ -19,7 +20,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
         context.beginNewAuth()
         val auth = awaitAuth()
 
-        auth.koinScope.get<UnauthorizedAuthRepository>().requestQrCodeAuthentication()
+        auth.test.unauthorizedAuthRepository.requestQrCodeAuthentication()
 
         assertTrue(
             tdLib.requestsOf(clientOf(auth.id)).any {
@@ -34,7 +35,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
         context.beginNewAuth()
         val auth = awaitAuth()
 
-        auth.koinScope.get<UnauthorizedAuthRepository>().deleteAccount(reason = "Forgot password")
+        auth.test.unauthorizedAuthRepository.deleteAccount(reason = "Forgot password")
 
         assertTrue(tdLib.requestsOf(clientOf(auth.id)).any { it is DeleteAccount && it.password.isEmpty() })
     }
@@ -44,7 +45,7 @@ class DefaultUnauthorizedAuthRepositoryTest {
         context.beginNewAuth()
         val auth = awaitAuth()
 
-        auth.koinScope.get<UnauthorizedAuthRepository>()
+        auth.test.unauthorizedAuthRepository
             .recoverAuthenticationPassword(recoveryCode = "12345", newPassword = "new", newHint = "hint")
 
         val requests = tdLib.requestsOf(clientOf(auth.id))

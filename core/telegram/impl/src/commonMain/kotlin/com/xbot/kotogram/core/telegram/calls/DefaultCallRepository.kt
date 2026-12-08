@@ -3,11 +3,17 @@ package com.xbot.kotogram.core.telegram.calls
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AcceptCall
 import io.xbot.tdlib.api.Call
 import io.xbot.tdlib.api.CallProblem
@@ -24,6 +30,7 @@ import io.xbot.tdlib.api.SendCallRating
 import io.xbot.tdlib.api.SendCallSignalingData
 import io.xbot.tdlib.api.UpdateNewCallSignalingData
 import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,9 +40,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's CallSessionManager and RateCall.swift, over TDLib's calls: TDLib keeps the state machine.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<CallRepository>())
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 internal class DefaultCallRepository(
     private val store: AccountStore,
-    instance: TdlibInstance,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : CallRepository,
     ManagedOperation {
@@ -46,7 +57,7 @@ internal class DefaultCallRepository(
         .map { it.calls.calls }
         .distinctUntilChanged { old, new -> old === new }
         .map { calls -> calls.values.filter { it.state !is CallStateDiscarded && it.state !is CallStateError } }
-        .stateIn(instance.scope, SharingStarted.Eagerly, [])
+        .stateIn(scope, SharingStarted.Eagerly, [])
 
     override val callSignalingData: Flow<CallSignalingData> = events.events
 
@@ -107,5 +118,5 @@ internal class DefaultCallRepository(
         logFile: InputFile,
     ): Either<TelegramError, Unit> = client.request(SendCallLog(callId = callId, logFile = logFile)).map { }
 
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
+    override fun start() = events.follow(store, scope)
 }
