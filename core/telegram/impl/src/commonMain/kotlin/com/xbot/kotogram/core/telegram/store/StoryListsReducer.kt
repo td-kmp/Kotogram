@@ -1,7 +1,13 @@
 package com.xbot.kotogram.core.telegram.store
 
+import com.xbot.kotogram.core.telegram.extensions.placingStory
+import com.xbot.kotogram.core.telegram.extensions.reloadingAlbumStories
+import com.xbot.kotogram.core.telegram.extensions.withoutStory
 import io.xbot.tdlib.api.StoryAlbum
+import io.xbot.tdlib.api.UpdateStory
+import io.xbot.tdlib.api.UpdateStoryDeleted
 import io.xbot.tdlib.api.UpdateStoryListChatCount
+import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 
 internal fun AccountState.reduceStoryLists(action: Any): AccountState {
     val reduced = storyLists.reduce(action)
@@ -36,7 +42,15 @@ private fun StoryListsState.reduce(action: Any): StoryListsState = when (action)
 
     is StoryListsAction.AlbumRenamed -> action.let { replacingAlbum(it.chatId, it.album) }
 
-    is StoryListsAction.AlbumChanged -> action.let { replacingAlbum(it.chatId, it.album) }
+    is StoryListsAction.AlbumChanged -> action.let { changed ->
+        replacingAlbum(changed.chatId, changed.album).reloadingAlbumStories(changed.chatId, changed.album.id)
+    }
+
+    is UpdateStory -> action.let { placingStory(it.story) }
+
+    is UpdateStoryPostSucceeded -> action.let { placingStory(it.story) }
+
+    is UpdateStoryDeleted -> action.let { withoutStory(it.storyPosterChatId, it.storyId) }
 
     else -> this
 }

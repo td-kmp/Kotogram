@@ -1,17 +1,17 @@
 package com.xbot.kotogram.core.telegram.account
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.reloadingProfilePhotos
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.withoutProfilePhoto
 import com.xbot.kotogram.core.telegram.store.AccountDataAction
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ProfilePhotosAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -77,15 +77,14 @@ internal class DefaultAccountDataRepository(
         view({ it.accountData.termsOfService }) { TermsOfServiceUpdate(it.termsOfServiceId, it.termsOfService) }
 
     override fun userProfilePhotosContext(userId: Long): PagedContext<ChatPhoto, ChatPhotos> = store.listContext(
-        scope = scope,
-        load = { client.request(GetUserProfilePhotos(userId = userId, offset = it.count, limit = PAGE)) },
+        key = userId,
+        slots = { it.accountData.profilePhotos },
+        setSlots = { copy(accountData = accountData.copy(profilePhotos = it)) },
+        load = { client.request(GetUserProfilePhotos(userId = userId, offset = it.list.items.size, limit = PAGE)) },
         items = ChatPhotos::photos,
         identity = ChatPhoto::id,
         totalCount = ChatPhotos::totalCount,
-    ) {
-        on<ProfilePhotosAction.Changed> { if (it.userId == userId) CursorReactiveEvent.Invalidate else null }
-        on<ProfilePhotosAction.Deleted> { CursorReactiveEvent.Removed(it.profilePhotoId) }
-    }
+    )
 
     override fun defaultEmojiStatuses(): Flow<List<Long>> = store.refreshedView({
         it.accountData.defaultEmojiStatusIds
@@ -127,12 +126,14 @@ internal class DefaultAccountDataRepository(
         photo: InputChatPhoto,
         isPublic: Boolean,
     ): Either<TelegramError, Unit> = client.request(SetProfilePhoto(photo = photo, isPublic = isPublic)).map {
-        store.dispatch(ProfilePhotosAction.Changed(store.state.value.options.myUserId))
+        store.update { it.copy(accountData = it.accountData.reloadingProfilePhotos(it.options.myUserId)) }
     }
 
     override suspend fun deleteProfilePhoto(profilePhotoId: Long): Either<TelegramError, Unit> =
         client.request(DeleteProfilePhoto(profilePhotoId = profilePhotoId)).map {
-            store.dispatch(ProfilePhotosAction.Deleted(profilePhotoId))
+            store.update {
+                it.copy(accountData = it.accountData.withoutProfilePhoto(it.options.myUserId, profilePhotoId))
+            }
         }
 
     override suspend fun setEmojiStatus(emojiStatus: EmojiStatus?): Either<TelegramError, Unit> =

@@ -4,7 +4,6 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.TelegramTestRuntime
 import com.xbot.kotogram.core.telegram.account.TestAccountGraph
 import com.xbot.kotogram.core.telegram.account.isLoaded
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.AccountStore
@@ -82,10 +81,10 @@ class DefaultMessageHistoryRepositoryTest {
         val history = historyOf(MessageHistoryAnchor.Message(idOf(4)), count = 4).history
 
         history.loadLater()
-        history.state.first { history.numbers() == [10, 9, 8, 7, 6, 5, 4, 3] }
+        history.messages.first { history.numbers() == [10, 9, 8, 7, 6, 5, 4, 3] }
         assertFalse(history.hasLater.value)
         history.loadEarlier()
-        history.state.first { history.numbers() == (10 downTo 1).toList() }
+        history.messages.first { history.numbers() == (10 downTo 1).toList() }
         assertFalse(history.hasEarlier.value)
         history.close()
     }
@@ -96,7 +95,7 @@ class DefaultMessageHistoryRepositoryTest {
 
         tdLib.sendUpdate(client, UpdateNewMessage(numbered(11)))
 
-        history.state.first { history.numbers().firstOrNull() == 11 }
+        history.messages.first { history.numbers().firstOrNull() == 11 }
         assertFalse(viewed(client).contains(idOf(11)))
         history.close()
     }
@@ -132,8 +131,8 @@ class DefaultMessageHistoryRepositoryTest {
         tdLib.sendUpdate(client, UpdateNewMessage(scheduled))
         tdLib.sendUpdate(client, UpdateNewMessage(numbered(11)))
 
-        history.state.first { history.numbers().firstOrNull() == 11 }
-        assertFalse(history.state.value.items.any { it.id == scheduled.id })
+        history.messages.first { history.numbers().firstOrNull() == 11 }
+        assertFalse(history.messages.value.items.any { it.id == scheduled.id })
         history.close()
     }
 
@@ -145,7 +144,7 @@ class DefaultMessageHistoryRepositoryTest {
         tdLib.sendUpdate(client, UpdateNewMessage(numbered(12)))
         tdLib.sendUpdate(client, UpdateMessageContent(CHAT, idOf(3), EDITED))
 
-        history.state.first { state -> state.items.any { it.content == EDITED } }
+        history.messages.first { state -> state.items.any { it.content == EDITED } }
         assertTrue(history.hasLater.value)
         assertFalse(11 in history.numbers())
         history.close()
@@ -157,23 +156,23 @@ class DefaultMessageHistoryRepositoryTest {
         val pending = message(id = idOf(10) + 1, chatId = CHAT, date = 11, isOutgoing = true)
             .copy(sendingState = MessageSendingStatePending(sendingId = 1))
         tdLib.sendUpdate(client, UpdateNewMessage(pending))
-        history.state.first { state -> state.items.any { it.id == pending.id } }
+        history.messages.first { state -> state.items.any { it.id == pending.id } }
 
         tdLib.sendUpdate(client, UpdateMessageSendSucceeded(message = numbered(11), oldMessageId = pending.id))
 
-        history.state.first { history.numbers().firstOrNull() == 11 }
-        assertFalse(history.state.value.items.any { it.id == pending.id })
+        history.messages.first { history.numbers().firstOrNull() == 11 }
+        assertFalse(history.messages.value.items.any { it.id == pending.id })
         history.close()
     }
 
     @Test
     fun theChatStaysOpenWhileAnyOfItsHistoriesIs() = runTelegram(tdLib, root) {
-        val (first, client) = historyOf(MessageHistoryAnchor.UpperBound, count = 4)
+        val (history, client) = historyOf(MessageHistoryAnchor.UpperBound, count = 4)
         val second = graphOf(client).messageHistoryRepository
             .messageHistoryContext(CHAT, null, MessageHistoryAnchor.UpperBound, 4)
         awaitCondition { tdLib.requestsOf(client).count { it is OpenChat } == 1 }
 
-        first.close()
+        history.close()
         assertEquals(0, tdLib.requestsOf(client).count { it is CloseChat })
 
         second.close()
@@ -193,7 +192,7 @@ class DefaultMessageHistoryRepositoryTest {
         awaitCondition { store.state.value.peers.chats[CHAT] != null }
         graphs[client] = account.test
         val history = account.test.messageHistoryRepository.messageHistoryContext(CHAT, null, anchor, count)
-        history.state.first { it.isLoaded }
+        history.messages.first { it.isLoaded }
         return OpenedHistory(history, client)
     }
 
@@ -202,7 +201,9 @@ class DefaultMessageHistoryRepositoryTest {
     private fun viewed(client: Int): List<Long> =
         tdLib.requestsOf(client).filterIsInstance<ViewMessages>().flatMap { it.messageIds }
 
-    private fun MessageHistoryContext.numbers(): List<Int> = state.value.items.map { (it.id shr SERVER_SHIFT).toInt() }
+    private fun MessageHistoryContext.numbers(): List<Int> = messages.value.items.map {
+        (it.id shr SERVER_SHIFT).toInt()
+    }
 
     private fun numbered(number: Int): Message = message(id = idOf(number), chatId = CHAT, date = number)
 

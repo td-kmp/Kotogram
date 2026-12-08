@@ -62,6 +62,8 @@ class AccountStore(
         changes.tryEmit(StoreChange(action, before, after))
     }
 
+    internal fun update(transform: (AccountState) -> AccountState) = state.update(transform)
+
     companion object {
         internal fun reduce(
             state: AccountState,

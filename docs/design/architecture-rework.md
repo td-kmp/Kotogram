@@ -276,35 +276,60 @@ The rules that keep G1–G3 true:
 ### 6.1 Loaded lists in the state
 
 ```kotlin
-data class LoadedList<T>(
-    val items: PersistentList<T> = persistentListOf(),
+data class LoadedList<out T>(
+    val items: List<T> = [],
     val totalCount: Int? = null,
     val isComplete: Boolean = false,
+    val isLoading: Boolean = false,
+    val error: TelegramError? = null,
 )
+
+interface PagedContext<T, P> {
+    val list: Flow<LoadedList<T>>
+    val firstPage: Flow<P?>
+    suspend fun loadMore(): Either<TelegramError, Unit>
+    suspend fun refresh(): Either<TelegramError, Unit>
+}
 ```
 
-- **API.** A repository exposes `fun blockedSenders(list): Flow<LoadedList<MessageSender>>` and `suspend fun loadMoreBlockedSenders(list): Either<TelegramError, Unit>`.
-- **Where lists live.** In typed fields of their areas, e.g. `privacy.blocked: PersistentMap<BlockList, LoadedList<MessageSender>>`, not in one untyped map. Sixteen repositories have lists today.
-- **First page.** Subscribing to an absent list loads its first page, so a list nobody had open starts afresh, as today.
-- **Viewers and eviction** live in the state too, so a count and its drop are one CAS:
-  - `onStart` adds a viewer;
-  - `onCompletion` does `update { s -> if (s.viewers(key) == 1) s.dropList(key) else s.withViewers(key, -1) }`.
+- **API (changed in step 4, my own design).** A repository returns a `PagedContext`, as iOS returns a context: `blockedMessageSendersContext(blockList)`. The draft's pair of functions per list would repeat up to seven parameters in 26 lists.
+  - The context holds no resources and needs no `close`. Its viewers are the collectors of its flows.
+  - `firstPage` is TDLib's first answer: a gift list's notification switch, a story list's pinned ids.
+  - `error` is the last load's failure, as Paging's `LoadState.Error`. It is the only way the first page's failure reaches the screen. A later `loadMore` retries.
+- **Where lists live.** In typed fields of their areas, e.g. `peers.blockedSenders: PersistentMap<BlockList, ListSlot<MessageSender, MessageSenders>>`, not in one untyped map. The map's key is the context's parameters (a data class in `store/` when there are several).
+  - Updates edit lists in the reducer case that changes the same data, so the old value is at hand. For example, the case for `updateChatBlockList` moves the sender between block lists and knows the old list.
+  - Own commands use named transforms of a slice, `extensions/XStateExt.kt`, applied with `store.update`: `peers.changingInviteLinks(chatId, links)`.
+- **First page.** A viewer of a list with no first page loads it: a new list, or one a transform reset with `reloading()` when TDLib can't say what changed. For example, `setProfilePhoto` answers `Ok` without the photo.
+- **Viewers and eviction** live in the slot, so a count and its drop are one CAS:
+  - the flow's start adds a viewer;
+  - its end removes one;
+  - the last one out drops the slot, unless a page is on its way. That load drops it when it ends.
 
-  A viewer that arrives during a drop can't lose the list. The ViewModels' `WhileSubscribed(5_000)` keeps a list for 5 seconds after its screen stops, which covers rotation and short trips.
-- **One load at a time, without a lock.** `LoadedList.isLoading` is claimed by a CAS: `store.updateIf { s -> if (s.list(key).isLoading || s.list(key).isComplete) null else s.loading(key) }` returns whether the claim won. The screen can show `isLoading` too.
-- **Pages.** The next page starts at TDLib's offset: the loaded count, or TDLib's `next_offset`. A list is complete when TDLib returns an empty offset or a short page.
-- **Edits.** Own commands and updates edit a list with the same transform: insert or replace by key, remove if present.
+  A viewer that arrives during a drop gets the list or a fresh one, never a lost one (`DefaultPagedContextTest`).
+- **The back stack.** The ViewModels' `WhileSubscribed(5_000)` keeps a list for 5 seconds after its screen stops, which covers rotation and short trips. A screen whose pages must survive a long trip collects with `Eagerly` in `viewModelScope`, so it views for as long as its entry lives.
+- **One load at a time, without a lock.** `isLoading` is claimed by a CAS. A reset bumps the slot's `generation`, so a page asked for before the reset is dropped when it arrives.
+- **Pages.** The next page starts at TDLib's offset: `offsetContext` uses `next_offset`, and `listContext` uses the items loaded (their count or the last one). An item a later page repeats is kept once.
+  - A list is complete when TDLib returns an empty offset, or an empty page, or the total.
+  - Each page's `totalCount` replaces the old one, so a count left unknown comes back.
+- **Edits** (`extensions/LoadedListExt.kt`). Insert or replace by identity; place by order; remove.
   - `totalCount` changes only for a loaded item.
-  - A removal of an item that isn't loaded makes `totalCount` unknown (`null`) until the next page, rather than guessing. That is today's block list bug, where every `Removed` counted −1.
+  - A removal of an item that isn't loaded makes `totalCount` unknown (`null`) until the next page, rather than guessing (`removing`).
+  - Where the item is known to belong to the list, the count goes down anyway (`removingMember`, e.g. a block list, whose old value the update case knows). That fixes today's block list bug, where every `Removed` counted −1.
+  - Where it may never have been in the list (a deleted message in the call list, a gift gone from a filtered list), only loaded items count (`removingLoaded`).
+- **Followers of a list.** A list that asks TDLib again on an event follows `updatesOf` from its own flow, for as long as it is viewed. The star transactions refresh their head on `updateOwnedStarCount`.
 
 ### 6.2 Message history
 
 `MessageHistory` is created by the screen with `viewModelScope`.
 - It holds a window around an anchor, paged both ways and keyed by message id.
-- Its edits come from `updatesOf<UpdateNewMessage>`, `UpdateMessageContent`, `UpdateDeleteMessages` and the others. It collects them inline, before it asks for the first page.
+- Its edits come from `UpdateNewMessage`, `UpdateDeleteMessages` and the message changes. It subscribes before it asks for the first page.
+  - One collector takes them all from `client.updates`. Separate `updatesOf` flows don't keep TDLib's order across classes, so a message's deletion could overtake its arrival (found in step 4).
 - The chat stays open while the window lives (`OpenedChats`).
 
 It follows Telegram X's `MessagesLoader`. The details are designed when the chat screen needs them; no screen uses a history today.
+
+**Step 4 kept today's shape.** `MessageHistoryContext` is still created by the repository and closed by its owner. Its state is a `LoadedList<Message>`, newest first, with `hasEarlier` and `hasLater` beside it.
+- **Not solved.** An update that TDLib sends after a page's answer can be applied before that page. A message deleted then comes back with the page, as before step 4. The chat screen's design adds tombstones for deleted ids.
 
 ### 6.3 Chat list
 
@@ -578,6 +603,15 @@ A bridge in both directions would have cost more than the move itself: app singl
 - [x] every target, lint, the desktop app. Committed as `47ba269`.
 
 **Step 2 (order): done.** The update collector is inline (G2 test green), privacy rules are no longer restated after a set (the fake now sends TDLib's update first), and the account scope logs failures and rethrows when `ApplicationBindings.isDebuggable`. The block list count moves to step 4: the Paginator context can't tell an unloaded member from a stranger, and it goes in that step anyway. Steps 3 and 4 run together, lists first, because the contexts follow `store.changes`.
+
+**Step 3, first part (reducers): done, `aa7c519`.** Each area's reducer is `AccountState.reduceX(action)` with a `when`, and the store folds the 32 in their old order. Redux Toolkit's builder and the route table are gone.
+
+**Step 4 (lists): done, apart from the chat list's order.** 26 contexts in 16 repositories and the history moved off Paginator. §6.1 and §6.2 describe what was built.
+- Paginator and `paging/`'s Paginator classes are gone. `paging/` now holds `DefaultPagedContext` over a `ListSlot`.
+- Eleven actions that only lists read are gone, replaced by transforms: `BlockListChanged`, `ProfilePhotosAction`, `CallMessagesDeleted`, `AffiliateProgramsAction`, `GiftsAction`, `StarSubscriptionEdited`, `ChatMemberChanged`, `InviteLinksAction`, `TonWalletTransferSent`, `ChatThemeSet`, `StoryListsAction.Pinned`.
+- The old `PagedList` (similar chats, active stories) became `LoadedList`, so the API has one list type.
+- Tests: `LoadedListExtTest` (counts on removals), `DefaultPagedContextTest` (a drop racing a new viewer, sixteen loads at once asking once), and the 14 repository tests through a test view (`ViewedContext`).
+- **Left for this step:** the chat list's order, chosen by measurement (§6.3).
 
 ## Sources
 

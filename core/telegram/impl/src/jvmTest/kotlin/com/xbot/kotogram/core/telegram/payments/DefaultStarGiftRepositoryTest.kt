@@ -1,9 +1,8 @@
 package com.xbot.kotogram.core.telegram.payments
 
-import com.jamal_aliev.paginator.core.page.PaginatorUiState
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.GetReceivedGifts
@@ -28,7 +27,7 @@ class DefaultStarGiftRepositoryTest {
             ReceivedGifts(totalCount = 3, gifts = [receivedGift("c")])
         val gifts = account.test.starGiftRepository
 
-        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter())
+        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter()).viewed()
         list.state.first { it.items.size == 2 }
         list.loadMore()
         list.state.first { ids(it) == ["a", "b", "c"] }
@@ -37,7 +36,7 @@ class DefaultStarGiftRepositoryTest {
         gifts.sellGift("a")
 
         list.state.first { ids(it) == ["c", "b"] }
-        assertEquals(2, list.totalCount.value)
+        assertEquals(2, list.totalCount)
         list.close()
     }
 
@@ -48,7 +47,7 @@ class DefaultStarGiftRepositoryTest {
             ReceivedGifts(totalCount = 1, gifts = [receivedGift("a")])
         val gifts = account.test.starGiftRepository
 
-        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter(excludeUnsaved = true))
+        val list = gifts.receivedGiftsContext(OWNER, ReceivedGiftsFilter(excludeUnsaved = true)).viewed()
         list.state.first { it.items.size == 1 }
         tdLib.results[GetReceivedGifts(ownerId = OWNER, excludeUnsaved = true, limit = 50)] = ReceivedGifts()
         gifts.toggleGiftIsSaved("a", isSaved = false)
@@ -57,7 +56,7 @@ class DefaultStarGiftRepositoryTest {
         list.close()
     }
 
-    private fun ids(state: PaginatorUiState<ReceivedGift>): List<String> = state.items.map(ReceivedGift::receivedGiftId)
+    private fun ids(state: LoadedList<ReceivedGift>): List<String> = state.items.map(ReceivedGift::receivedGiftId)
 
     private companion object {
         val OWNER = MessageSenderChat(chatId = -100)

@@ -3,6 +3,8 @@ package com.xbot.kotogram.core.telegram.store
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.isMessageChange
+import com.xbot.kotogram.core.telegram.extensions.movingBlockedSender
+import com.xbot.kotogram.core.telegram.extensions.sender
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatAccentColors
@@ -181,7 +183,10 @@ private fun PeersState.reduce(action: Any): PeersState = when (action) {
         copy(viewAsTopics = it.viewAsTopics)
     }
 
-    is UpdateChatBlockList -> changingChat(action, UpdateChatBlockList::chatId) { copy(blockList = it.blockList) }
+    is UpdateChatBlockList -> chats[action.chatId].let { chat ->
+        changingChat(action, UpdateChatBlockList::chatId) { copy(blockList = it.blockList) }
+            .movingBlockedSender(chat?.sender(), was = chat?.blockList, now = action.blockList)
+    }
 
     is UpdateChatHasScheduledMessages -> changingChat(action, UpdateChatHasScheduledMessages::chatId) {
         copy(hasScheduledMessages = it.hasScheduledMessages)

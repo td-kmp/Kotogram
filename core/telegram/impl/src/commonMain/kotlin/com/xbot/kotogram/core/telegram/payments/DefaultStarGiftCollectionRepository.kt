@@ -3,10 +3,10 @@ package com.xbot.kotogram.core.telegram.payments
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.reloadingReceivedGifts
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.GiftCollectionsAction
-import com.xbot.kotogram.core.telegram.store.GiftsAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -105,6 +105,6 @@ internal class DefaultStarGiftCollectionRepository(
         collection: GiftCollection,
     ) {
         store.dispatch(GiftCollectionsAction.Replaced(ownerId, collection))
-        store.dispatch(GiftsAction.OwnerChanged(ownerId, collection.id))
+        store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId, collection.id)) }
     }
 }

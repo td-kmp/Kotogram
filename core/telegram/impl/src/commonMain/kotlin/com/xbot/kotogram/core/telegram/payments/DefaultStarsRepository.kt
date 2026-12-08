@@ -1,17 +1,16 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Patched
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cancelingStarSubscription
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.StarSubscriptionEdited
+import com.xbot.kotogram.core.telegram.store.StarTransactionsKey
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.EditStarSubscription
@@ -28,7 +27,6 @@ import io.xbot.tdlib.api.StarTransactions
 import io.xbot.tdlib.api.TransactionDirection
 import io.xbot.tdlib.api.UpdateOwnedStarCount
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -41,7 +39,6 @@ import kotlinx.coroutines.flow.map
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarsRepository(
     private val store: AccountStore,
-    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StarsRepository {
     override fun ownedStarCount(): Flow<StarAmount?> = flow {
@@ -58,34 +55,33 @@ internal class DefaultStarsRepository(
         subscriptionId: String,
         direction: TransactionDirection?,
     ): PagedContext<StarTransaction, StarTransactions> = store.offsetContext(
-        scope = scope,
+        key = StarTransactionsKey(ownerId, subscriptionId, direction),
+        slots = { it.payments.starTransactions },
+        setSlots = { copy(payments = payments.copy(starTransactions = it)) },
         load = { client.request(GetStarTransactions(ownerId, subscriptionId, direction, offset = it, limit = PAGE)) },
         items = StarTransactions::transactions,
         nextOffset = StarTransactions::nextOffset,
         identity = StarTransaction::id,
-    ) {
-        if (ownerId == store.me) onRefreshHead<UpdateOwnedStarCount>()
-    }
+        follow = { if (ownerId == store.me) client.updatesOf<UpdateOwnedStarCount>().collect { refreshHead() } },
+    )
 
     override fun starSubscriptionsContext(onlyExpiring: Boolean): PagedContext<StarSubscription, StarSubscriptions> =
         store.offsetContext(
-            scope = scope,
+            key = onlyExpiring,
+            slots = { it.payments.starSubscriptions },
+            setSlots = { copy(payments = payments.copy(starSubscriptions = it)) },
             load = { client.request(GetStarSubscriptions(onlyExpiring = onlyExpiring, offset = it)) },
             items = StarSubscriptions::subscriptions,
             nextOffset = StarSubscriptions::nextOffset,
             identity = StarSubscription::id,
-        ) {
-            on<StarSubscriptionEdited> { edited ->
-                Patched(edited.subscriptionId) { it.copy(isCanceled = edited.isCanceled) }
-            }
-        }
+        )
 
     override suspend fun editStarSubscription(
         subscriptionId: String,
         isCanceled: Boolean,
     ): Either<TelegramError, Unit> =
         client.request(EditStarSubscription(subscriptionId = subscriptionId, isCanceled = isCanceled)).map {
-            store.dispatch(StarSubscriptionEdited(subscriptionId, isCanceled))
+            store.update { it.copy(payments = it.payments.cancelingStarSubscription(subscriptionId, isCanceled)) }
         }
 
     override suspend fun reuseStarSubscription(subscriptionId: String): Either<TelegramError, Unit> =

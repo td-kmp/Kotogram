@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Chats
@@ -41,7 +40,7 @@ class DefaultChatSearchRepositoryTest {
             Chats(totalCount = 3, chatIds = [12])
         val search = account.test.chatSearchRepository
 
-        val groups = search.groupsInCommonContext(7)
+        val groups = search.groupsInCommonContext(7).viewed()
         groups.state.first { it.items == [10L, 11L] }
         groups.loadMore()
 

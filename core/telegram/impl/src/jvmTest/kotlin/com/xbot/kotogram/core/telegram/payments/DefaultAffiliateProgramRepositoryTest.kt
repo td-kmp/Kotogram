@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AffiliateProgramInfo
@@ -37,15 +36,15 @@ class DefaultAffiliateProgramRepositoryTest {
             connected("a", bot = 5)
         val affiliates = account.test.affiliateProgramRepository
 
-        val programs = affiliates.connectedAffiliateProgramsContext(AffiliateTypeCurrentUser)
+        val programs = affiliates.connectedAffiliateProgramsContext(AffiliateTypeCurrentUser).viewed()
         programs.state.first { it.items.size == 1 }
         affiliates.connectAffiliateProgram(AffiliateTypeCurrentUser, 6)
         programs.state.first { state -> state.items.map { it.url } == ["b", "a"] }
-        assertEquals(2, programs.totalCount.value)
+        assertEquals(2, programs.totalCount)
         affiliates.disconnectAffiliateProgram(AffiliateTypeCurrentUser, "a")
 
         programs.state.first { state -> state.items.map { it.url } == ["b"] }
-        assertEquals(1, programs.totalCount.value)
+        assertEquals(1, programs.totalCount)
         programs.close()
     }
 
@@ -62,7 +61,7 @@ class DefaultAffiliateProgramRepositoryTest {
         val found = affiliates.foundAffiliateProgramsContext(
             AffiliateTypeCurrentUser,
             AffiliateProgramSortOrderProfitability,
-        )
+        ).viewed()
         found.state.first { it.items.size == 2 }
         found.loadMore()
 

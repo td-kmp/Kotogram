@@ -1,18 +1,16 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Invalidate
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.askedView
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
+import com.xbot.kotogram.core.telegram.extensions.reloadingWalletTransactions
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.TonWalletTransferSent
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CheckWalletBotBalance
@@ -61,7 +59,6 @@ import io.xbot.tdlib.api.UserTonWalletAddress
 import io.xbot.tdlib.api.UserTonWalletAddresses
 import io.xbot.tdlib.api.WalletBotBalance
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -75,7 +72,6 @@ import kotlinx.coroutines.flow.map
 @ContributesBinding(AccountScope::class)
 internal class DefaultWalletRepository(
     private val store: AccountStore,
-    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : WalletRepository {
     // Workaround: TDLib sends the wallet's state and gasless transfers only after they were loaded once.
@@ -88,19 +84,21 @@ internal class DefaultWalletRepository(
     override fun tonWalletTransactionsContext(
         direction: TransactionDirection?,
     ): PagedContext<TonWalletTransaction, TonWalletTransactions> = store.offsetContext(
-        scope = scope,
+        key = direction,
+        slots = { it.wallet.walletTransactions },
+        setSlots = { copy(wallet = wallet.copy(walletTransactions = it)) },
         load = { client.request(GetTonWalletTransactions(direction = direction, offset = it, limit = PAGE)) },
         items = TonWalletTransactions::transactions,
         nextOffset = TonWalletTransactions::nextOffset,
         identity = TonWalletTransaction::id,
-    ) {
-        on<TonWalletTransferSent> { Invalidate }
-    }
+    )
 
     override fun tonTransactionsContext(
         direction: TransactionDirection?,
     ): PagedContext<TonTransaction, TonTransactions> = store.offsetContext(
-        scope = scope,
+        key = direction,
+        slots = { it.wallet.tonTransactions },
+        setSlots = { copy(wallet = wallet.copy(tonTransactions = it)) },
         load = { client.request(GetTonTransactions(direction = direction, offset = it, limit = PAGE)) },
         items = TonTransactions::transactions,
         nextOffset = TonTransactions::nextOffset,
@@ -108,7 +106,9 @@ internal class DefaultWalletRepository(
     )
 
     override fun tonWalletNftsContext(): PagedContext<TonNft, TonNfts> = store.offsetContext(
-        scope = scope,
+        key = Unit,
+        slots = { it.wallet.nfts },
+        setSlots = { copy(wallet = wallet.copy(nfts = it)) },
         load = { client.request(GetTonWalletNfts(offset = it, limit = PAGE)) },
         items = TonNfts::nfts,
         nextOffset = TonNfts::nextOffset,
@@ -135,7 +135,7 @@ internal class DefaultWalletRepository(
             regularTransferData = regularTransferData,
             gaslessTransferData = gaslessTransferData,
         ),
-    ).onRight { store.dispatch(TonWalletTransferSent) }
+    ).onRight { store.update { it.copy(wallet = it.wallet.reloadingWalletTransactions()) } }
 
     override suspend fun sendTonWalletTransaction(
         regularTransactionData: ByteArray,
@@ -145,7 +145,7 @@ internal class DefaultWalletRepository(
             regularTransactionData = regularTransactionData,
             gaslessTransactionData = gaslessTransactionData,
         ),
-    ).onRight { store.dispatch(TonWalletTransferSent) }
+    ).onRight { store.update { it.copy(wallet = it.wallet.reloadingWalletTransactions()) } }
 
     override suspend fun getTonWalletTransaction(transactionId: String): Either<TelegramError, TonWalletTransaction> =
         client.request(GetTonWalletTransaction(transactionId = transactionId))

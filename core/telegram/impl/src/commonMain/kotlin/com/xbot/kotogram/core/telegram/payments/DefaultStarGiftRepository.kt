@@ -1,26 +1,24 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.AfterIdentity
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Batch
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Invalidate
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Patched
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
+import com.xbot.kotogram.core.telegram.extensions.pinningGifts
+import com.xbot.kotogram.core.telegram.extensions.reloadingReceivedGifts
+import com.xbot.kotogram.core.telegram.extensions.replacingGift
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.paging.ListChange
+import com.xbot.kotogram.core.telegram.extensions.savingGift
+import com.xbot.kotogram.core.telegram.extensions.togglingGiftNotifications
+import com.xbot.kotogram.core.telegram.extensions.withoutGifts
+import com.xbot.kotogram.core.telegram.extensions.withoutResaleGift
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.GiftsAction
+import com.xbot.kotogram.core.telegram.store.GiftsForResaleKey
 import com.xbot.kotogram.core.telegram.store.PaymentsAction
+import com.xbot.kotogram.core.telegram.store.ReceivedGiftsKey
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AvailableGift
@@ -79,7 +77,6 @@ import io.xbot.tdlib.api.UpgradedGift
 import io.xbot.tdlib.api.UpgradedGiftAttributeId
 import io.xbot.tdlib.api.UpgradedGiftValueInfo
 import io.xbot.tdlib.client.TdClient
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,7 +90,6 @@ import kotlinx.coroutines.launch
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftRepository(
     private val store: AccountStore,
-    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val client: TdClient,
 ) : StarGiftRepository {
     override fun availableGifts(): Flow<List<AvailableGift>> = channelFlow {
@@ -109,7 +105,9 @@ internal class DefaultStarGiftRepository(
         ownerId: MessageSender,
         filter: ReceivedGiftsFilter,
     ): PagedContext<ReceivedGift, ReceivedGifts> = store.offsetContext(
-        scope = scope,
+        key = ReceivedGiftsKey(ownerId, filter),
+        slots = { it.payments.receivedGifts },
+        setSlots = { copy(payments = payments.copy(receivedGifts = it)) },
         load = { offset ->
             val request = GetReceivedGifts(
                 ownerId = ownerId,
@@ -132,43 +130,19 @@ internal class DefaultStarGiftRepository(
         nextOffset = ReceivedGifts::nextOffset,
         identity = ReceivedGift::receivedGiftId,
         totalCount = ReceivedGifts::totalCount,
-    ) {
-        on<GiftsAction.OwnerChanged> { changed ->
-            val isThisList = changed.collectionId == null || changed.collectionId == filter.collectionId
-            if (changed.ownerId == ownerId && isThisList) Invalidate else null
-        }
-        on<GiftsAction.SavedChanged> { changed -> saving(changed, filter) }
-        on<GiftsAction.Pinned> { pinned -> if (pinned.ownerId == ownerId) pinning(pinned.receivedGiftIds) else null }
-        on<GiftsAction.Gone> { gone -> removing(gone.receivedGiftIds) }
-        onFirstPage<GiftsAction.NotificationsToggled> { toggled ->
-            if (ownerId ==
-                MessageSenderChat(toggled.chatId)
-            ) copy(areNotificationsEnabled = toggled.areEnabled) else this
-        }
-        // Adapted from TelegramCore's ProfileGiftsContext.upgradeStarGift: the gift TDLib has now replaces the old one.
-        on<GiftsAction.Replaced> { replaced ->
-            val old = replaced.receivedGiftId
-            val gift = replaced.gift
-            when {
-                old !in this -> null
-                filter.excludeUpgraded && gift.gift is SentGiftUpgraded -> Removed(old)
-                gift.receivedGiftId == old -> Updated(gift)
-                else -> Batch([Inserted(gift, AfterIdentity(old)), Removed(old)])
-            }
-        }
-    }
+    )
 
     override fun giftsForCraftingContext(regularGiftId: Long): PagedContext<ReceivedGift, GiftsForCrafting> =
         store.offsetContext(
-            scope = scope,
+            key = regularGiftId,
+            slots = { it.payments.giftsForCrafting },
+            setSlots = { copy(payments = payments.copy(giftsForCrafting = it)) },
             load = { client.request(GetGiftsForCrafting(regularGiftId = regularGiftId, offset = it, limit = PAGE)) },
             items = GiftsForCrafting::gifts,
             nextOffset = GiftsForCrafting::nextOffset,
             identity = ReceivedGift::receivedGiftId,
             totalCount = GiftsForCrafting::totalCount,
-        ) {
-            on<GiftsAction.Gone> { gone -> removing(gone.receivedGiftIds) }
-        }
+        )
 
     override fun giftsForResaleContext(
         giftId: Long,
@@ -179,7 +153,9 @@ internal class DefaultStarGiftRepository(
         forFragment: Boolean,
         attributes: List<UpgradedGiftAttributeId>,
     ): PagedContext<GiftForResale, GiftsForResale> = store.offsetContext(
-        scope = scope,
+        key = GiftsForResaleKey(giftId, order, forCrafting, forStars, forGrams, forFragment, attributes),
+        slots = { it.payments.giftsForResale },
+        setSlots = { copy(payments = payments.copy(giftsForResale = it)) },
         load = { offset ->
             client.request(
                 SearchGiftsForResale(
@@ -199,9 +175,7 @@ internal class DefaultStarGiftRepository(
         nextOffset = GiftsForResale::nextOffset,
         identity = { it.gift.name },
         totalCount = GiftsForResale::totalCount,
-    ) {
-        on<GiftsAction.ResaleBought> { if (it.giftName in this) Removed(it.giftName) else null }
-    }
+    )
 
     override suspend fun canSendGift(giftId: Long): Either<TelegramError, CanSendGiftResult> =
         client.request(CanSendGift(giftId = giftId))
@@ -214,7 +188,7 @@ internal class DefaultStarGiftRepository(
         payForUpgrade: Boolean,
     ): Either<TelegramError, Unit> = client.request(
         SendGift(giftId = giftId, ownerId = ownerId, text = text, isPrivate = isPrivate, payForUpgrade = payForUpgrade),
-    ).map { store.dispatch(GiftsAction.OwnerChanged(ownerId)) }
+    ).map { store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId)) } }
 
     override suspend fun giftPremiumWithStars(
         userId: Long,
@@ -236,7 +210,7 @@ internal class DefaultStarGiftRepository(
         isSaved: Boolean,
     ): Either<TelegramError, Unit> =
         client.request(ToggleGiftIsSaved(receivedGiftId = receivedGiftId, isSaved = isSaved)).map {
-            store.dispatch(GiftsAction.SavedChanged(receivedGiftId, isSaved))
+            store.update { it.copy(payments = it.payments.savingGift(receivedGiftId, isSaved)) }
         }
 
     override suspend fun setPinnedGifts(
@@ -244,17 +218,17 @@ internal class DefaultStarGiftRepository(
         receivedGiftIds: List<String>,
     ): Either<TelegramError, Unit> =
         client.request(SetPinnedGifts(ownerId = ownerId, receivedGiftIds = receivedGiftIds)).map {
-            store.dispatch(GiftsAction.Pinned(ownerId, receivedGiftIds))
+            store.update { it.copy(payments = it.payments.pinningGifts(ownerId, receivedGiftIds)) }
         }
 
     override suspend fun sellGift(receivedGiftId: String): Either<TelegramError, Unit> =
         client.request(SellGift(receivedGiftId = receivedGiftId)).map {
-            store.dispatch(GiftsAction.Gone([receivedGiftId]))
+            store.update { it.copy(payments = it.payments.withoutGifts([receivedGiftId])) }
         }
 
     override suspend fun deleteGift(receivedGiftId: String): Either<TelegramError, Unit> =
         client.request(DeleteGift(receivedGiftId = receivedGiftId)).map {
-            store.dispatch(GiftsAction.Gone([receivedGiftId]))
+            store.update { it.copy(payments = it.payments.withoutGifts([receivedGiftId])) }
         }
 
     override suspend fun getGiftUpgradePreview(regularGiftId: Long): Either<TelegramError, GiftUpgradePreview> =
@@ -286,13 +260,13 @@ internal class DefaultStarGiftRepository(
         starCount: Long,
     ): Either<TelegramError, Unit> = client.request(
         BuyGiftUpgrade(ownerId = ownerId, prepaidUpgradeHash = prepaidUpgradeHash, starCount = starCount),
-    ).map { store.dispatch(GiftsAction.OwnerChanged(ownerId)) }
+    ).map { store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId)) } }
 
     override suspend fun craftGift(receivedGiftIds: List<String>): Either<TelegramError, CraftGiftResult> =
         client.request(CraftGift(receivedGiftIds = receivedGiftIds)).onRight { result ->
             if (result is CraftGiftResultSuccess) {
-                store.dispatch(GiftsAction.Gone(receivedGiftIds))
-                store.me?.let { store.dispatch(GiftsAction.OwnerChanged(it)) }
+                store.update { it.copy(payments = it.payments.withoutGifts(receivedGiftIds)) }
+                store.me?.let { me -> store.update { it.copy(payments = it.payments.reloadingReceivedGifts(me)) } }
             }
         }
 
@@ -303,8 +277,8 @@ internal class DefaultStarGiftRepository(
     ): Either<TelegramError, Unit> = client.request(
         TransferGift(receivedGiftId = receivedGiftId, newOwnerId = newOwnerId, starCount = starCount),
     ).map {
-        store.dispatch(GiftsAction.Gone([receivedGiftId]))
-        store.dispatch(GiftsAction.OwnerChanged(newOwnerId))
+        store.update { it.copy(payments = it.payments.withoutGifts([receivedGiftId])) }
+        store.update { it.copy(payments = it.payments.reloadingReceivedGifts(newOwnerId)) }
     }
 
     override suspend fun dropGiftOriginalDetails(
@@ -345,8 +319,8 @@ internal class DefaultStarGiftRepository(
         SendResoldGift(giftName = giftName, ownerId = ownerId, price = price, text = text, isPrivate = isPrivate),
     ).onRight { result ->
         if (result is GiftResaleResultOk) {
-            store.dispatch(GiftsAction.ResaleBought(giftName))
-            store.dispatch(GiftsAction.OwnerChanged(ownerId))
+            store.update { it.copy(payments = it.payments.withoutResaleGift(giftName)) }
+            store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId)) }
         }
     }
 
@@ -358,7 +332,7 @@ internal class DefaultStarGiftRepository(
         areEnabled: Boolean,
     ): Either<TelegramError, Unit> =
         client.request(ToggleChatGiftNotifications(chatId = chatId, areEnabled = areEnabled)).map {
-            store.dispatch(GiftsAction.NotificationsToggled(chatId, areEnabled))
+            store.update { it.copy(payments = it.payments.togglingGiftNotifications(chatId, areEnabled)) }
         }
 
     private suspend fun refreshGift(
@@ -366,44 +340,8 @@ internal class DefaultStarGiftRepository(
         updatedGiftId: String,
     ) {
         client.request(GetReceivedGift(receivedGiftId = updatedGiftId)).onRight { gift ->
-            store.dispatch(GiftsAction.Replaced(receivedGiftId, gift))
+            store.update { it.copy(payments = it.payments.replacingGift(receivedGiftId, gift)) }
         }
-    }
-
-    private fun ListChange<ReceivedGift, *, String>.removing(receivedGiftIds: Collection<String>) =
-        receivedGiftIds.filter { it in this }.takeIf { it.isNotEmpty() }?.let { gone -> Batch(gone.map(::Removed)) }
-
-    // Adapted from TelegramCore's ProfileGiftsContext.updateStarGiftAddedToProfile: a hidden pinned gift goes by its date.
-    private fun ListChange<ReceivedGift, *, String>.saving(
-        changed: GiftsAction.SavedChanged,
-        filter: ReceivedGiftsFilter,
-    ): CursorReactiveEvent<ReceivedGift, String>? {
-        val id = changed.receivedGiftId
-        val gift = this[id] ?: return null
-        val pinned = items.filter { it.isPinned && it.receivedGiftId != id }
-        return when {
-            if (changed.isSaved) filter.excludeSaved else filter.excludeUnsaved -> Removed(id)
-
-            changed.isSaved || !gift.isPinned -> Updated(gift.copy(isSaved = changed.isSaved))
-
-            else -> arranging(
-                pinned +
-                    (items - pinned).map {
-                        if (it ===
-                            gift
-                        ) it.copy(isSaved = false, isPinned = false) else it
-                    }.sortedByDescending { it.date },
-            )
-        }
-    }
-
-    // Adapted from TelegramCore's ProfileGiftsContext.updatePinnedToTopStarGifts: the pinned ones first, the rest by date.
-    private fun ListChange<ReceivedGift, *, String>.pinning(
-        receivedGiftIds: List<String>,
-    ): CursorReactiveEvent<ReceivedGift, String>? {
-        val pinned = receivedGiftIds.mapNotNull(::get).map { it.copy(isPinned = true, isSaved = true) }
-        val rest = items.filter { it.receivedGiftId !in receivedGiftIds }.map { it.copy(isPinned = false) }
-        return arranging(pinned + rest.sortedByDescending { it.date })
     }
 
     private companion object {

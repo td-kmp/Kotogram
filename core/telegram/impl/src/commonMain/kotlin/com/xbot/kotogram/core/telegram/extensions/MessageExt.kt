@@ -1,6 +1,10 @@
 package com.xbot.kotogram.core.telegram.extensions
 
+import io.xbot.tdlib.api.CallDiscardReasonDeclined
+import io.xbot.tdlib.api.CallDiscardReasonMissed
 import io.xbot.tdlib.api.Message
+import io.xbot.tdlib.api.MessageCall
+import io.xbot.tdlib.api.MessageGroupCall
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateMessageContainsUnreadPollVotes
 import io.xbot.tdlib.api.UpdateMessageContent
@@ -43,3 +47,12 @@ private fun Message.patched(update: Update): Message = when (update) {
 internal fun Message.order(): Long = (date.toLong() shl Int.SIZE_BITS) + (id shr SERVER_MESSAGE_ID_SHIFT)
 
 private const val SERVER_MESSAGE_ID_SHIFT = 20
+
+internal fun Message.isCall(): Boolean = content is MessageCall || content is MessageGroupCall
+
+// Copied from TDLib's get_message_content_index_mask: a missed call is incoming and missed or declined.
+internal fun Message.isMissedCall(): Boolean = !isOutgoing && when (val content = content) {
+    is MessageCall -> content.discardReason.let { it is CallDiscardReasonMissed || it is CallDiscardReasonDeclined }
+    is MessageGroupCall -> content.wasMissed
+    else -> false
+}

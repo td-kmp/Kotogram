@@ -2,7 +2,6 @@ package com.xbot.kotogram.core.telegram.calls
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.message
@@ -54,8 +53,8 @@ class DefaultCallRepositoryTest {
         tdLib.results[SearchCallMessages(limit = 50, onlyMissed = true)] = FoundMessages(totalCount = 0)
         val history = account.test.callListRepository
 
-        val all = history.callMessagesContext(onlyMissed = false)
-        val missed = history.callMessagesContext(onlyMissed = true)
+        val all = history.callMessagesContext(onlyMissed = false).viewed()
+        val missed = history.callMessagesContext(onlyMissed = true).viewed()
         all.state.first { it.items.size == 1 }
         missed.state.first { it.isLoaded }
         tdLib.sendUpdate(client, UpdateNewMessage(callMessage(2, outgoing = false)))
@@ -64,7 +63,7 @@ class DefaultCallRepositoryTest {
         tdLib.sendUpdate(client, UpdateDeleteMessages(chatId = CHAT, messageIds = [1], isPermanent = true))
 
         all.state.first { state -> state.items.map { it.id } == [2L] }
-        assertEquals(1, all.totalCount.value)
+        assertEquals(1, all.totalCount)
         all.close()
         missed.close()
     }

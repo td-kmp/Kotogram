@@ -1,8 +1,8 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
-import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.FoundStories
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface StoryListRepository {
-    fun activeStories(storyList: StoryList): Flow<PagedList<ChatActiveStories>>
+    fun activeStories(storyList: StoryList): Flow<LoadedList<ChatActiveStories>>
 
     suspend fun loadMoreActiveStories(storyList: StoryList): Either<TelegramError, Boolean>
 

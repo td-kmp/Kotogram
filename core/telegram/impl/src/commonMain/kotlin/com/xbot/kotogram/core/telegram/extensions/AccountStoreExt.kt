@@ -3,14 +3,14 @@ package com.xbot.kotogram.core.telegram.extensions
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.paging.CursorPagedContext
-import com.xbot.kotogram.core.telegram.paging.LoadedItems
-import com.xbot.kotogram.core.telegram.paging.PagedContextEvents
-import com.xbot.kotogram.core.telegram.paging.PagedContextSpec
+import com.xbot.kotogram.core.telegram.paging.DefaultPagedContext
+import com.xbot.kotogram.core.telegram.paging.ListPages
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.ListSlot
 import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageSenderUser
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,68 +51,53 @@ internal fun <T> AccountStore.refreshedView(
     state.map(read).distinctUntilChanged().collect { send(it) }
 }
 
-internal fun <K : Any, T, P, ID : Any> AccountStore.pagedContext(
-    scope: CoroutineScope,
-    first: K,
-    load: suspend (cursor: K, loaded: LoadedItems<T, P>) -> Either<TelegramError, P>,
-    items: (P) -> List<T>,
-    next: (page: P, loaded: LoadedItems<T, P>) -> K?,
-    identity: (T) -> ID,
-    totalCount: (P) -> Int? = { null },
-    events: PagedContextEvents<T, P, ID>.() -> Unit = {},
-): PagedContext<T, P> = CursorPagedContext(
-    store = this,
-    parent = scope,
-    spec = PagedContextSpec(
-        first = first,
-        load = load,
-        items = items,
-        next = next,
-        previous = { _, _ -> null },
-        identity = identity,
-        totalCount = totalCount,
-        events = PagedContextEvents<T, P, ID>().apply(events),
-    ),
-)
-
 // Adapted from TDLib's next_offset: the offset of the next page, and an empty one ends the list.
-internal fun <T, P, ID : Any> AccountStore.offsetContext(
-    scope: CoroutineScope,
+internal fun <K, T, P> AccountStore.offsetContext(
+    key: K,
+    slots: (AccountState) -> PersistentMap<K, ListSlot<T, P>>,
+    setSlots: AccountState.(PersistentMap<K, ListSlot<T, P>>) -> AccountState,
     load: suspend (offset: String) -> Either<TelegramError, P>,
     items: (P) -> List<T>,
     nextOffset: (P) -> String,
-    identity: (T) -> ID,
+    identity: (T) -> Any,
     totalCount: (P) -> Int? = { null },
-    events: PagedContextEvents<T, P, ID>.() -> Unit = {},
-): PagedContext<T, P> = pagedContext(
-    scope = scope,
-    first = "",
-    load = { offset, _ -> load(offset) },
-    items = items,
-    next = { page, _ -> nextOffset(page).ifEmpty { null } },
-    identity = identity,
-    totalCount = totalCount,
-    events = events,
+    follow: (suspend DefaultPagedContext<K, T, P>.() -> Unit)? = null,
+): PagedContext<T, P> = DefaultPagedContext(
+    store = this,
+    key = key,
+    slots = slots,
+    setSlots = setSlots,
+    pages = ListPages(
+        load = { load(it.nextOffset) },
+        items = items,
+        identity = identity,
+        totalCount = totalCount,
+        nextOffset = nextOffset,
+        isComplete = { page, _ -> nextOffset(page).isEmpty() },
+    ),
+    follow = follow,
 )
 
 // Adapted from TelegramCore's BlockedPeersContext: the next page is asked after the items loaded, until the total.
-internal fun <T, P, ID : Any> AccountStore.listContext(
-    scope: CoroutineScope,
-    load: suspend (loaded: LoadedItems<T, P>) -> Either<TelegramError, P>,
+internal fun <K, T, P> AccountStore.listContext(
+    key: K,
+    slots: (AccountState) -> PersistentMap<K, ListSlot<T, P>>,
+    setSlots: AccountState.(PersistentMap<K, ListSlot<T, P>>) -> AccountState,
+    load: suspend (loaded: ListSlot<T, P>) -> Either<TelegramError, P>,
     items: (P) -> List<T>,
-    identity: (T) -> ID,
+    identity: (T) -> Any,
     totalCount: ((P) -> Int)? = null,
-    events: PagedContextEvents<T, P, ID>.() -> Unit = {},
-): PagedContext<T, P> = pagedContext(
-    scope = scope,
-    first = 0,
-    load = { _, loaded -> load(loaded) },
-    items = items,
-    next = { page, loaded ->
-        val total = totalCount?.invoke(page)
-        loaded.count.takeIf { items(page).isNotEmpty() && (total == null || it < total) }
-    },
-    identity = identity,
-    totalCount = { totalCount?.invoke(it) },
-    events = events,
+): PagedContext<T, P> = DefaultPagedContext(
+    store = this,
+    key = key,
+    slots = slots,
+    setSlots = setSlots,
+    pages = ListPages(
+        load = load,
+        items = items,
+        identity = identity,
+        totalCount = { totalCount?.invoke(it) },
+        nextOffset = { "" },
+        isComplete = { page, count -> items(page).isEmpty() || totalCount?.invoke(page)?.let { count >= it } == true },
+    ),
 )

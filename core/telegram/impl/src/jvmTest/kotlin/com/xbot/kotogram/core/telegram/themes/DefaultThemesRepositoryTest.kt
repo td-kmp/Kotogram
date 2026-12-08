@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Background
@@ -81,7 +80,7 @@ class DefaultThemesRepositoryTest {
         tdLib.results[GetGiftChatThemes(offset = "2", limit = 50)] = GiftChatThemes(themes = [giftTheme(3, "c")])
         val themes = account.test.themesRepository
 
-        val gifts = themes.giftChatThemesContext()
+        val gifts = themes.giftChatThemesContext().viewed()
         gifts.state.first { it.items.size == 2 }
         gifts.loadMore()
         gifts.state.first { it.items.size == 3 }

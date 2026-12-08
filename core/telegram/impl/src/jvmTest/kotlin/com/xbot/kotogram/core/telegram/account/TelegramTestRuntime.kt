@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.account
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.xbot.kotogram.core.telegram.ApplicationBindings
+import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.di.platformAccountRecordsStorage
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
 import dev.zacsweers.metro.createGraphFactory
@@ -66,6 +67,8 @@ internal class TelegramTestRuntime(
         checkNotNull(tdLib.clientOf("${directoryOf(id)}/db")) { "No TDLib client opened ${directoryOf(id)}" }
 
     fun directoryOf(id: AccountRecordId) = "$root/account-${id.value}"
+
+    fun <T, P> PagedContext<T, P>.viewed(): ViewedContext<T, P> = ViewedContext(this, graph.appScope)
 
     suspend fun awaitCondition(condition: () -> Boolean) {
         while (!condition()) delay(10)

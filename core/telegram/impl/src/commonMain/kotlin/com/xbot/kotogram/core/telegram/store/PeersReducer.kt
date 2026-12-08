@@ -1,5 +1,7 @@
 package com.xbot.kotogram.core.telegram.store
 
+import com.xbot.kotogram.core.telegram.extensions.movingBlockedSender
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateBasicGroup
 import io.xbot.tdlib.api.UpdateBasicGroupFullInfo
@@ -43,8 +45,11 @@ private fun PeersState.reduce(action: Any): PeersState = when (action) {
     }
 
     is UpdateUserFullInfo -> action.let { update ->
-        copy(
-            userFullInfos = userFullInfos.putting(update.userId, update.userFullInfo),
+        val known = userFullInfos[update.userId]?.takeIf { update.userId !in chats }
+        copy(userFullInfos = userFullInfos.putting(update.userId, update.userFullInfo)).movingBlockedSender(
+            sender = known?.let { MessageSenderUser(update.userId) },
+            was = known?.blockList,
+            now = update.userFullInfo.blockList,
         )
     }
 

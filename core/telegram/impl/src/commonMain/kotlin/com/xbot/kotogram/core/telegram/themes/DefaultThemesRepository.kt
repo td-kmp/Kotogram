@@ -1,17 +1,16 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.settingGiftTheme
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.store.AccountState
 import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatThemeSet
 import com.xbot.kotogram.core.telegram.store.ThemesAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
@@ -66,31 +65,20 @@ internal class DefaultThemesRepository(
         store.refreshedView({ it.themes.installedBackgrounds[forDarkTheme] }) { loadInstalledBackgrounds(forDarkTheme) }
 
     override fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes> = store.offsetContext(
-        scope = scope,
+        key = Unit,
+        slots = { it.themes.giftChatThemes },
+        setSlots = { copy(themes = themes.copy(giftChatThemes = it)) },
         load = { client.request(GetGiftChatThemes(offset = it, limit = PAGE)) },
         items = GiftChatThemes::themes,
         nextOffset = GiftChatThemes::nextOffset,
         identity = { it.gift.id },
-    ) {
-        // Adapted from TelegramCore's _internal_setChatTheme: a gift's theme belongs to one chat at a time.
-        on<ChatThemeSet> { set ->
-            val changed = items.mapNotNull { theme ->
-                val usedThemeChatId = when {
-                    theme.gift.name == set.giftName -> set.chatId
-                    theme.gift.usedThemeChatId == set.chatId -> 0
-                    else -> return@mapNotNull null
-                }
-                CursorReactiveEvent.Updated(theme.copy(gift = theme.gift.copy(usedThemeChatId = usedThemeChatId)))
-            }
-            if (changed.isEmpty()) null else CursorReactiveEvent.Batch(changed)
-        }
-    }
+    )
 
     override suspend fun setChatTheme(
         chatId: Long,
         theme: InputChatTheme?,
     ): Either<TelegramError, Unit> = client.request(SetChatTheme(chatId = chatId, theme = theme)).map {
-        store.dispatch(ChatThemeSet(chatId, (theme as? InputChatThemeGift)?.name))
+        store.update { it.copy(themes = it.themes.settingGiftTheme(chatId, (theme as? InputChatThemeGift)?.name)) }
     }
 
     override suspend fun setChatBackground(

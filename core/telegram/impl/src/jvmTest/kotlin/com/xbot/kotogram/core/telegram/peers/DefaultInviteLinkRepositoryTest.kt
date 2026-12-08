@@ -2,7 +2,6 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ChatInviteLink
@@ -33,8 +32,8 @@ class DefaultInviteLinkRepositoryTest {
             ChatInviteLinks(totalCount = 1, inviteLinks = [link("new", isRevoked = true)])
         val links = account.test.inviteLinkRepository
 
-        val active = links.chatInviteLinksContext(CHAT, ME, isRevoked = false)
-        val revoked = links.chatInviteLinksContext(CHAT, ME, isRevoked = true)
+        val active = links.chatInviteLinksContext(CHAT, ME, isRevoked = false).viewed()
+        val revoked = links.chatInviteLinksContext(CHAT, ME, isRevoked = true).viewed()
         active.state.first { it.isLoaded }
         revoked.state.first { it.isLoaded }
         links.createChatInviteLink(CHAT, "new", expirationDate = 0, memberLimit = 0, createsJoinRequest = false)
@@ -54,12 +53,12 @@ class DefaultInviteLinkRepositoryTest {
             ChatJoinRequests(totalCount = 2, requests = [ChatJoinRequest(userId = 7), ChatJoinRequest(userId = 8)])
         val links = account.test.inviteLinkRepository
 
-        val requests = links.chatJoinRequestsContext(CHAT, inviteLink = "", query = "")
+        val requests = links.chatJoinRequestsContext(CHAT, inviteLink = "", query = "").viewed()
         requests.state.first { it.isLoaded }
         links.processChatJoinRequest(CHAT, userId = 7, approve = true)
 
         requests.state.first { it.items.map(ChatJoinRequest::userId) == [8L] }
-        assertEquals(1, requests.totalCount.value)
+        assertEquals(1, requests.totalCount)
         requests.close()
     }
 

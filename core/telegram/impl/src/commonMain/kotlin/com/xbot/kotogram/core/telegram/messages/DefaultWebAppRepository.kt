@@ -86,7 +86,9 @@ internal class DefaultWebAppRepository(
     override val webAppMessagesSent: Flow<Long> = events.events
 
     override fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers> = store.offsetContext(
-        scope = scope,
+        key = Unit,
+        slots = { it.webApps.grossingBots },
+        setSlots = { copy(webApps = webApps.copy(grossingBots = it)) },
         load = { client.request(GetGrossingWebAppBots(offset = it, limit = PAGE)) },
         items = FoundUsers::userIds,
         nextOffset = FoundUsers::nextOffset,

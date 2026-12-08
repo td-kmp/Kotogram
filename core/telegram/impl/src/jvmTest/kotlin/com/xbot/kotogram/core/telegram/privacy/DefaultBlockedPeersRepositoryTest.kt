@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.chat
@@ -33,10 +32,10 @@ class DefaultBlockedPeersRepositoryTest {
             MessageSenders(totalCount = 3, senders = [user(2), user(3)])
         tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 2, limit = 50)] =
             MessageSenders(totalCount = 3, senders = [MessageSenderChat(chatId = -100)])
-        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain).viewed()
 
         blocked.state.first { it.items == [user(2), user(3)] }
-        assertEquals(3, blocked.totalCount.value)
+        assertEquals(3, blocked.totalCount)
         blocked.loadMore()
         blocked.state.first { it.items == [user(2), user(3), MessageSenderChat(chatId = -100)] }
         blocked.close()
@@ -54,7 +53,7 @@ class DefaultBlockedPeersRepositoryTest {
         )
         tdLib.sendUpdate(client, UpdateNewChat(chat(4).copy(type = ChatTypePrivate(userId = 4))))
         val repository = account.test.blockedPeersRepository
-        val blocked = repository.blockedMessageSendersContext(BlockListMain)
+        val blocked = repository.blockedMessageSendersContext(BlockListMain).viewed()
 
         blocked.state.first { it.items == [user(2)] }
         tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 4, blockList = BlockListMain))
@@ -63,7 +62,7 @@ class DefaultBlockedPeersRepositoryTest {
         blocked.state.first { it.items == [user(4)] }
         repository.setMessageSenderBlockList(user(5), BlockListMain)
         blocked.state.first { it.items == [user(5), user(4)] }
-        assertEquals(2, blocked.totalCount.value)
+        assertEquals(2, blocked.totalCount)
         blocked.close()
     }
 
@@ -76,28 +75,29 @@ class DefaultBlockedPeersRepositoryTest {
         val blockedChat = chat(9).copy(type = ChatTypePrivate(userId = 9), blockList = BlockListMain)
         tdLib.sendUpdate(client, UpdateNewChat(blockedChat))
         tdLib.sendUpdate(client, UpdateNewChat(chat(8).copy(type = ChatTypePrivate(userId = 8))))
-        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain).viewed()
 
         blocked.state.first { it.items == [user(2), user(3)] }
         tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 9, blockList = null))
-        blocked.totalCount.first { it == 4 }
+        blocked.state.first { it.totalCount == 4 }
         tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 8, blockList = BlockListMain))
         blocked.state.first { it.items == [user(8), user(2), user(3)] }
-        assertEquals(5, blocked.totalCount.value)
+        assertEquals(5, blocked.totalCount)
         blocked.close()
     }
 
     @Test
-    fun aClosedContextNoLongerFollowsTheAccount() = runTelegram(tdLib, root) {
+    fun aListNobodyViewsIsDropped() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetBlockedMessageSenders(BlockListMain, offset = 0, limit = 50)] =
             MessageSenders(totalCount = 1, senders = [user(2)])
         tdLib.sendUpdate(client, UpdateNewChat(chat(4).copy(type = ChatTypePrivate(userId = 4))))
-        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain)
+        val blocked = account.test.blockedPeersRepository.blockedMessageSendersContext(BlockListMain).viewed()
         blocked.state.first { it.items == [user(2)] }
 
         blocked.close()
+        awaitCondition { account.test.accountStore.state.value.peers.blockedSenders.isEmpty() }
         tdLib.sendUpdate(client, UpdateChatBlockList(chatId = 4, blockList = BlockListMain))
 
         assertNull(withTimeoutOrNull(1.seconds) { blocked.state.first { it.items.size == 2 } })

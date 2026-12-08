@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.peers.NotificationSettingsRepository
@@ -31,7 +30,7 @@ class DefaultStoryInteractionRepositoryTest {
         tdLib.results[interactions(offset = "2")] = StoryInteractions(totalCount = 3, interactions = [view(3), view(4)])
         val repository = account.test.storyInteractionRepository
 
-        val viewers = repository.storyInteractionsContext(STORY, "", onlyContacts = false, false, false)
+        val viewers = repository.storyInteractionsContext(STORY, "", onlyContacts = false, false, false).viewed()
         viewers.state.first { it.items.size == 2 }
         viewers.loadMore()
         viewers.state.first { state -> state.items.map { it.actorId } == [sender(2), sender(3), sender(4)] }

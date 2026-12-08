@@ -2,7 +2,6 @@ package com.xbot.kotogram.core.telegram.peers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.isLoaded
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.chat
@@ -56,15 +55,15 @@ class DefaultChatMemberRepositoryTest {
         tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusBanned())
         val members = account.test.chatMemberRepository
 
-        val recent = members.supergroupMembersContext(CHAT, SupergroupMembersFilterRecent)
-        val banned = members.supergroupMembersContext(CHAT, SupergroupMembersFilterBanned())
+        val recent = members.supergroupMembersContext(CHAT, SupergroupMembersFilterRecent).viewed()
+        val banned = members.supergroupMembersContext(CHAT, SupergroupMembersFilterBanned()).viewed()
         recent.state.first { it.items.size == 1 }
         banned.state.first { it.isLoaded }
         tdLib.results[membersPage(SupergroupMembersFilterRecent)] = ChatMembers()
         members.banChatMember(CHAT, USER, bannedUntilDate = 0, revokeMessages = false)
 
         recent.state.first { it.isLoaded && it.items.isEmpty() }
-        assertEquals(0, recent.totalCount.value)
+        assertEquals(0, recent.totalCount)
         banned.state.first { it.items.map(ChatMember::memberId) == [USER] }
         recent.close()
         banned.close()
@@ -87,8 +86,8 @@ class DefaultChatMemberRepositoryTest {
         tdLib.results[GetChatMember(chatId = CHAT, memberId = USER)] = member(ChatMemberStatusMember())
         val members = account.test.chatMemberRepository
 
-        val found = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "petr"))
-        val other = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "sidorov"))
+        val found = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "petr")).viewed()
+        val other = members.supergroupMembersContext(CHAT, SupergroupMembersFilterSearch(query = "sidorov")).viewed()
         found.state.first { it.isLoaded }
         other.state.first { it.isLoaded }
         members.setChatMemberStatus(CHAT, USER, ChatMemberStatusMember())

@@ -4,11 +4,6 @@ import io.xbot.tdlib.api.StoryAlbum
 import io.xbot.tdlib.api.StoryList
 
 internal sealed interface StoryListsAction : AccountAction {
-    data class Pinned(
-        val chatId: Long,
-        val storyIds: List<Int>,
-    ) : StoryListsAction
-
     data class ActiveListLoaded(
         val storyList: StoryList,
         val canLoadMore: Boolean,

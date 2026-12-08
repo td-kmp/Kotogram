@@ -1,27 +1,44 @@
 package com.xbot.kotogram.core.telegram.store
 
+import com.xbot.kotogram.core.telegram.extensions.blockingInteractions
 import com.xbot.kotogram.core.telegram.extensions.fullId
+import com.xbot.kotogram.core.telegram.extensions.sender
 import com.xbot.kotogram.core.telegram.extensions.uploadProgress
 import com.xbot.kotogram.core.telegram.extensions.uploadedFile
 import com.xbot.kotogram.core.telegram.messages.PendingUpload
 import com.xbot.kotogram.core.telegram.messages.StoryStealthMode
+import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryFullId
 import io.xbot.tdlib.api.Update
+import io.xbot.tdlib.api.UpdateChatBlockList
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateStory
 import io.xbot.tdlib.api.UpdateStoryDeleted
 import io.xbot.tdlib.api.UpdateStoryPostFailed
 import io.xbot.tdlib.api.UpdateStoryPostSucceeded
 import io.xbot.tdlib.api.UpdateStoryStealthMode
+import io.xbot.tdlib.api.UpdateUserFullInfo
 
 // Adapted from TelegramCore's PendingStoryManager: TDLib sends a story being posted as an update before its upload.
 internal fun AccountState.reduceStories(action: Any): AccountState {
-    val reduced = stories.reduce(action)
+    val reduced = stories.reduce(action, peers)
     return if (reduced === stories) this else copy(stories = reduced)
 }
 
-private fun StoriesState.reduce(action: Any): StoriesState = when (action) {
+private fun StoriesState.reduce(
+    action: Any,
+    peers: PeersState,
+): StoriesState = when (action) {
+    is UpdateChatBlockList -> peers.chats[action.chatId]?.sender()?.let { blockingInteractions(it, action.blockList) }
+        ?: this
+
+    is UpdateUserFullInfo -> action.let { update ->
+        if (update.userId in
+            peers.chats
+        ) this else blockingInteractions(MessageSenderUser(update.userId), update.userFullInfo.blockList)
+    }
+
     // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
     is StoryLoaded -> action.let { if (it.story.fullId in stories) this else withStory(it.story) }
 

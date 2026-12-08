@@ -35,7 +35,7 @@ class DefaultChatSettingsRepositoryTest {
         tdLib.results[GetChatSimilarChatCount(chatId = CHAT, returnLocal = true)] = Count(count = 2)
         val search = account.test.chatSearchRepository
 
-        assertEquals(listOf(7L, 8L), search.chatSimilarChats(CHAT).first { it.isLoaded }.items)
+        assertEquals(listOf(7L, 8L), search.chatSimilarChats(CHAT).first { it.isComplete }.items)
         assertEquals(2, search.getChatSimilarChatCount(CHAT, returnLocal = true).getOrNull())
     }
 

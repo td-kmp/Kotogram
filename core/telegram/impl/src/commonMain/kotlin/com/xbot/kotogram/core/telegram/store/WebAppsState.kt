@@ -8,4 +8,5 @@ import kotlinx.collections.immutable.persistentMapOf
 internal data class WebAppsState(
     val attachmentMenuBots: List<AttachmentMenuBot> = [],
     val trustedMiniAppBotIds: List<Long> = [],
+    val grossingBots: PersistentMap<Unit, ListSlot<Long, FoundUsers>> = persistentMapOf(),
 ) : StoreState()

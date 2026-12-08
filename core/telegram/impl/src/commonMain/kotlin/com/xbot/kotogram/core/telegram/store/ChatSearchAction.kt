@@ -1,6 +1,6 @@
 package com.xbot.kotogram.core.telegram.store
 
-import com.xbot.kotogram.core.telegram.PagedList
+import com.xbot.kotogram.core.telegram.LoadedList
 import io.xbot.tdlib.api.TopChatCategory
 
 internal sealed interface ChatSearchAction : AccountAction {
@@ -30,12 +30,12 @@ internal sealed interface ChatSearchAction : AccountAction {
 
     data class SimilarChatsLoaded(
         val chatId: Long,
-        val similar: PagedList<Long>,
+        val similar: LoadedList<Long>,
     ) : ChatSearchAction
 
     data class SimilarBotsLoaded(
         val botUserId: Long,
-        val similar: PagedList<Long>,
+        val similar: LoadedList<Long>,
     ) : ChatSearchAction
 
     data class RecommendedLoaded(

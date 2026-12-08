@@ -63,12 +63,12 @@ class DefaultAccountDataRepositoryTest {
             ChatPhotos(totalCount = 2, photos = [ChatPhoto(id = 10), ChatPhoto(id = 11)])
         val data = account.test.accountDataRepository
 
-        val photos = data.userProfilePhotosContext(ME)
+        val photos = data.userProfilePhotosContext(ME).viewed()
         photos.state.first { it.items.size == 2 }
         data.deleteProfilePhoto(10)
 
         photos.state.first { state -> state.items.map { it.id } == [11L] }
-        assertEquals(1, photos.totalCount.value)
+        assertEquals(1, photos.totalCount)
         photos.close()
     }
 
