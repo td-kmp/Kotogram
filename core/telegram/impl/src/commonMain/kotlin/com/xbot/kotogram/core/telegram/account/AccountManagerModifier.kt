@@ -55,6 +55,12 @@ class AccountManagerModifier(
         removeAuth()
     }
 
+    fun adoptAccount(id: AccountRecordId) {
+        val sortOrder = (records.maxOfOrNull(AccountRecord::sortOrder) ?: 0) + 1
+        updateRecord(id) { AccountRecord(id, [AccountRecordAttribute.SortOrder(sortOrder)]) }
+        if (currentId == null) setCurrentId(id)
+    }
+
     // Adapted from TelegramCore's logoutFromAccount.
     fun logoutFromAccount(id: AccountRecordId) {
         updateRecord(id) { record ->

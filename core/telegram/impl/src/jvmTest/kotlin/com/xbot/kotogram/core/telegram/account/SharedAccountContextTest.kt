@@ -127,6 +127,60 @@ class SharedAccountContextTest {
     }
 
     @Test
+    fun aLostRegistryAdoptsTheAccountsSignedInOnDisk() {
+        for ((id, userId) in [3L to 30L, 5L to 50L]) {
+            val database = "${directoryOf(AccountRecordId(id))}/db"
+            File(database).mkdirs()
+            tdLib.sessions[database] = FakeTdLib.Session(userId = userId, isPremium = false)
+        }
+        val interrupted = File("${directoryOf(AccountRecordId(9))}/db").apply { mkdirs() }
+
+        runtime {
+            val active = context.active.first { it.accounts.size == 2 }
+
+            assertEquals(setOf(30L, 50L), active.accounts.map { it.userId }.toSet())
+            assertEquals(setOf(3L, 5L), accountManager.records.first().records.map { it.id.value }.toSet())
+            assertNull(active.currentAuth)
+            assertFalse(interrupted.parentFile.exists())
+        }
+    }
+
+    @Test
+    fun anUnknownDirectoryUnderAnotherKeyGoes() {
+        val database = "${directoryOf(AccountRecordId(7))}/db"
+        val lost = File(database, "td.binlog").apply {
+            parentFile.mkdirs()
+            writeText("lost")
+        }
+        tdLib.openFailures[database] =
+            ConcurrentLinkedQueue([Error(code = 401, message = "Wrong database encryption key")])
+
+        runtime {
+            awaitAuth()
+
+            assertFalse(lost.parentFile.parentFile.exists())
+        }
+    }
+
+    @Test
+    fun anUnknownDirectoryTdlibCantOpenStays() {
+        val database = "${directoryOf(AccountRecordId(7))}/db"
+        val kept = File(database, "td.binlog").apply {
+            parentFile.mkdirs()
+            writeText("kept")
+        }
+        tdLib.sessions[database] = FakeTdLib.Session(userId = 7, isPremium = false)
+        tdLib.openFailures[database] = ConcurrentLinkedQueue([Error(code = 400, message = "Can't lock file")])
+
+        runtime {
+            awaitAuth()
+
+            assertTrue(kept.exists())
+            assertTrue(accountManager.records.first().records.isEmpty())
+        }
+    }
+
+    @Test
     fun aLogOutCutShortResumesAtStart() {
         val id = AccountRecordId(7)
         tdLib.unfinishedLogOuts += "${directoryOf(id)}/db"

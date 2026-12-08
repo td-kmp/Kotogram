@@ -664,6 +664,17 @@ A bridge in both directions would have cost more than the move itself: app singl
   - The draft's single `when` that hands each update only to its areas would win this back. It needs every case in two places, so it waits for a measurement on wasm or a phone that shows a problem. Not measured on wasm: the module has no wasm tests.
   - `isMessageChange` is now a `when` of `is` checks instead of a `KClass` lookup. It made no measurable difference, but needs no reflection.
 
+**Step 5, first part (registry recovery, §3.6): done.**
+- `UnusedAccountDirectories` became `AccountRecovery`. It no longer deletes the directories the registry doesn't name.
+  - Each one is opened as a candidate graph through `TdlibInstances` and waited for, up to 30 s.
+  - A signed-in candidate is adopted: its record goes after the known ones, and it becomes current if there was none. Its open graph is the one the account then uses.
+  - A candidate at a login step, or one that finishes a log-out, is destroyed and deleted.
+  - A refused key starts the database over, so that candidate is at a login step and goes as well.
+  - Any other failure keeps the files and logs.
+- Recovery runs before the first reconcile, so an empty registry doesn't start a sign-in over adopted accounts.
+- Tests: two signed-in directories and an interrupted sign-in under an empty registry, a refused key, a directory TDLib can't open.
+- **Left for step 5:** the structural part, `Accounts` in place of `SharedAccountContext`, `TdlibInstances`, `ManagedCleanupAccounts` and `AccountManager`, with the registry's pure transforms and `DeviceTokenRegistration`.
+
 ## Sources
 
 - **Metro:**

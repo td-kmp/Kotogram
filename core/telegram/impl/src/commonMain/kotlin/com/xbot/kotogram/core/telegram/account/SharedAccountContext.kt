@@ -62,7 +62,7 @@ class SharedAccountContext(
     private val accountManager: AccountManager,
     private val instances: TdlibInstances,
     private val cleanup: ManagedCleanupAccounts,
-    private val unusedDirectories: UnusedAccountDirectories,
+    private val recovery: AccountRecovery,
     private val bindings: ApplicationBindings,
     private val inAppNotificationSettings: InAppNotificationSettingsRepository,
 ) : AccountRepository {
@@ -99,7 +99,7 @@ class SharedAccountContext(
     fun start() {
         appScope.launch {
             tdLib.routeLogToKermit(TelegramApiConfig.TDLIB_LOG_VERBOSITY)
-            unusedDirectories.remove(accountManager.records.first())
+            recovery.recover(accountManager.records.first())
             cleanup.start()
             accountManager.records.collect { records -> mutex.withLock { reconcile(records) } }
         }
