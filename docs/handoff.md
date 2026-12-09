@@ -4,6 +4,19 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 
 ## Where things stand
 
+**2026-12-09: tdlib-kmp `1.8.71-1.0.0-alpha05`**, in the working tree of `refactoring/KTG-13-architecture`, not committed. The log is in [design/architecture-rework.md](design/architecture-rework.md) §13 ("tdlib-kmp alpha05").
+- **The account's client is `AccountClient`, Kotogram's own `SuspendTdClient`** (the developer's call). Its `onUpdate` applies each update to its nested store, `AccountClient.Store` (was `AccountStore`), on TdLib's thread, in TDLib's order, as Telegram X's `Tdlib` and its nested `ClientHolder`. The store's `Unconfined` collector (the #18 workaround) is gone. The graph makes the client in the account's scope, so `AccountGraph.Factory.create` takes only the id.
+- **Nullable fields from the new generator:** `forwardMessages` and `resendMessages` return `List<Message?>`; the rest drop nulls. A null `LanguagePackString.value` counts as `Deleted`.
+- **Bots only:** `setMessageReactions` and `giftPremiumWithStars` are gone from the repositories. Nothing called them.
+- **Sign-in:** `setAuthenticationPhoneNumber` sends the stored login tokens and allows missed calls, as Telegram X; #14's workaround is gone.
+- **Checked:** every JVM test (impl 279, shared 6 with `AppGraphTest` on real TDLib, auth 88, chats 13, resources 30, media 3, navigation 5, components 42). `shared` compiles for Android, the iOS simulator and `iosArm64`, `web-app` for wasm, `android-app` and `jvm-app` compile. spotless and detekt are clean.
+- **Not run:** the desktop app and the apps on Android, iOS and the web.
+- **Findings in tdlib-kmp alpha05** (nothing filed):
+  - The receive loop never stops: `TdReceiver.loop` goes on with `receive(1.seconds) ?: continue` after the last client closes, and `receivers` keeps every `TdLib`. `jvm-app`'s shutdown hook (`closeAll`) is a workaround for a JVM that crashed when it exited inside `td_receive`, and now the loop is always there. `AppGraphTest`'s JVM exited cleanly with real TDLib after `closeAll`; the desktop app wasn't run. In tests, each `FakeTdLib` keeps a thread polling for the life of the JVM.
+  - `updatesOf` lost alpha04's flow per class. Every `updatesOf` collector now wakes for every update. In alpha03 the developer measured 0.3 s of CPU against 4 s over 200000 updates with 40 idle `UpdateFile` collectors (below, KTG-9's notes), and `DefaultFileRepository.file` opens one per file on screen.
+  - `AbstractTdClient` registers itself in its constructor. If its job is already cancelled, it sends `Close` at once, and `onUpdate` can run before a subclass's fields are set. That is rare: a graph would have to be made in a cancelled scope.
+- **Open:** whether `AccountClient.updatesOf` gets a flow per class back (above).
+
 **2026-12-08: KTG-13, the architecture rework**, on branch `refactoring/KTG-13-architecture`. It was pushed on 2026-12-09 without a PR, for the developer to go on from another machine (its setup is in KTG-9's notes below). The design and the log of every step are in [design/architecture-rework.md](design/architecture-rework.md) §13. The KTG-12 notes below describe the parts KTG-13 replaced.
 - **DI is Metro** (`47ba269`): an `AppGraph` per platform, an `AccountGraph` extension per TDLib client with sign-in in it, metrox ViewModels, and NiA-style entries functions. Koin is gone.
 - **Order** (`25372c4`): updates are applied inline on tdlib-kmp's receive loop, so every earlier update is in the state when `send` returns (G2).
@@ -28,7 +41,7 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
   - The log-out follows TDLib (`8249897`). A record is marked only on TDLib's `LoggingOut`, and a mark TDLib contradicts with `Ready` is dropped. A stale mark from a build before KTG-11's close fix had logged a valid session out.
   - Compottie no longer crashes the chat list after a fresh sign-in (`5de8adf`).
 - **Measured and left:** the reducers' fold costs 1.4–2.2 µs per update on the JVM, against 0.71 µs for the old route table. A router `when` wins it back if wasm or a phone shows a problem.
-- **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay).
+- **tdlib-kmp issues filed** for the developer to look at: [#18](https://github.com/td-kmp/tdlib-kmp/issues/18) (answers aren't ordered with later updates; G3 keeps that safe), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19) (the receive loop runs in `GlobalScope` on `Default`), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20) (`updates` has no replay). All three are answered in alpha05 (above).
 - **Checked:** every target compiles. The JVM tests pass: impl 278, components 42, shared 6 (with `AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, navigation 5, media 3. spotless and detekt are clean.
   - The desktop app (`run-desktop`, no sign-in) started into the QR sign-in, stopped through its shutdown hook, and resumed the same sign-in in the same directory on the next start.
   - Not run: switching and adding accounts by hand (they need signed-in accounts), Android, iOS and the web as apps.

@@ -184,7 +184,7 @@ val chatsNavKeys: SerializersModule = SerializersModule {
 
 - **Models** are TDLib's generated classes (`io.xbot.tdlib.api`), not copies. Own types only for what TDLib doesn't have: `AccountRecordId`, `ChatListEntry`, `LoadedList`, `Loadable`, errors.
 - **Repositories** are interfaces in `core:telegram:api`: `Flow` to observe and `suspend` commands that return `Either<…Error, T>`. Implementations are `Default{Noun}Repository` in `core:telegram:impl`, bound in the account graph.
-- **The store** is one `AccountState` per account. TDLib's updates are applied inline on tdlib-kmp's receive loop, and the account's own writes are named transforms of a slice. Followers react to TDLib's events through `updatesOf`. See [design/architecture-rework.md](design/architecture-rework.md) §4–§5.
+- **The store**, `AccountClient.Store`, is one `AccountState` per account. `AccountClient`, a tdlib-kmp `SuspendTdClient`, applies TDLib's updates to it on TdLib's thread, in TDLib's order, and the account's own writes are named transforms of a slice. Followers react to TDLib's events through `updatesOf`. See [design/architecture-rework.md](design/architecture-rework.md) §4–§5.
 - **Lists** iOS keeps as contexts are `PagedContext`s, whose pages live in the store while viewed ([design/architecture-rework.md](design/architecture-rework.md) §6).
 - **A ViewModel calls repositories directly.** There are no use cases.
 

@@ -211,26 +211,33 @@ Telegram X also has a recovery mode after a TDLib crash. Its instances wait unti
 
 ```kotlin
 @Inject @SingleIn(AccountScope::class)
-internal class AccountStore(
-    private val client: TdClient,
-    @ForScope(AccountScope::class) private val scope: CoroutineScope,
-) {
-    val state: StateFlow<AccountState>
-        field = MutableStateFlow(AccountState())
-
-    fun start() {
-        // Workaround: tdlib-kmp#18. Applied inside the receive loop's tryEmit, before any later answer completes.
-        scope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-            client.updates.collect { update ->
-                runCatching { state.update { it.reduce(update) } }
-                    .onFailure { Logger.e(it) { "${update::class.simpleName} wasn't applied" } }
-            }
-        }
+class AccountClient(
+    tdLib: TdLib,
+    @ForScope(AccountScope::class) scope: CoroutineScope,
+    private val store: Store,
+) : SuspendTdClient(tdLib, Job(scope.coroutineContext[Job])) {
+    override fun onUpdate(update: Update) {
+        store.apply(update)
+        if (update is UpdateAuthorizationState) authorizationState.value = update.authorizationState
+        val _ = updates.tryEmit(update)
     }
 
-    fun update(transform: (AccountState) -> AccountState) = state.update(transform)
+    @Inject @SingleIn(AccountScope::class)
+    class Store {
+        val state: StateFlow<AccountState>
+            field = MutableStateFlow(AccountState())
+
+        fun apply(update: Update) {
+            runCatching { state.update { reduce(it, update) } }
+                .onFailure { Logger.e(it) { "${update::class.simpleName} wasn't applied" } }
+        }
+
+        fun update(transform: (AccountState) -> AccountState) = state.update(transform)
+    }
 }
 ```
+
+Since tdlib-kmp `1.8.71-1.0.0-alpha05` (§13) the account's client is Kotogram's `AccountClient`, a `SuspendTdClient`: `onUpdate` runs on TdLib's thread, one update at a time in TDLib's order, as Telegram X's `Tdlib.ClientHolder.onResult` calls `processUpdate`. The store is nested in the client, as Telegram X nests `ClientHolder` in `Tdlib`, and both stay injectable on their own, so a class that only sends can't write the store. Before, the store collected `TdClient.updates` in `Dispatchers.Unconfined`.
 
 - **Reducers.** `AccountState.reduce(update)` is a `when` that hands each update to its area. Each area keeps its own `when` in its own file, e.g. `PeersState.reduce(update: Update): PeersState`.
   - A `when` over classes is a chain of `is` checks, about 160 handled classes. That costs nanoseconds against today's 0.7 µs reduce. Step 2 measures it with the existing cost probe, on the JVM and on wasm.
@@ -271,13 +278,13 @@ internal class AccountStore(
 ## 5. Order of updates and answers
 
 - **G1.** One collector applies the updates, in TDLib's order.
-- **G2.** When `send()` returns, every update TDLib sent before the answer is already in `state`. tdlib-kmp emits an update before it handles the next event, and an `Unconfined` collector resumes inside `tryEmit` (tdlib-kmp `TdReceiver.kt:80-100`, `UpdateFlows.kt:28-31`).
+- **G2.** When `send()` returns, every update TDLib sent before the answer is already in `state`. `AccountClient.onUpdate` applies an update on TdLib's thread before the next event is handled, and the answer's callback, which resumes `send`, comes after it (tdlib-kmp alpha05 `AbstractTdClient`, `TdReceiver.dispatch`).
 - **G3, a rule.**
   - An answer never overwrites what an update carries.
   - If an answer fills a value that updates also set, it fills it only when the value is absent.
   - Values TDLib never pushes are the answers' to write.
-- **Not solved.** An answer can't be ordered against the updates TDLib sends after it (tdlib-kmp#18). G3 keeps that safe.
-- **Test.** `FakeTdLib` sends updates and then an answer; when `send` returns, the state holds the updates. This replaces `AccountStoreOrderTest`.
+- **Not used yet.** alpha05's protected callback `send` runs on TdLib's thread between the updates before and after the answer, so an answer could be written in order (tdlib-kmp#18). Commands still use the suspending `send`, which resumes the caller on its own dispatcher, so G3 stays.
+- **Test.** `AccountClientOrderTest`: `FakeTdLib` sends updates and then an answer; when `send` returns, the state holds the updates.
 
 The rules that keep G1–G3 true:
 
@@ -691,7 +698,7 @@ A bridge in both directions would have cost more than the move itself: app singl
 - **Confinement, not a coroutine-local map.** Its state is shared by the reconcile coroutine, one follower per graph and the closes, so all of them run on `Dispatchers.Default.limitedParallelism(1)`. That is Kotlin's thread confinement. `closeAll` runs there too, so it sees every open or closing graph.
 - **The registry** is `DataStore<AccountRecords>` with the pure transforms of §3.2, tested in `AccountRecordsExtTest`.
 - **Startup is the graph's.** `@OnGraphInit` runs `AccountStartup`, which Metro calls inside `AccountGraph.Factory.create`:
-  - the store subscribes first; it is no longer in the follower set;
+  - the store takes updates from `AccountClient.onUpdate`, so it subscribes to nothing (since alpha05; before, it subscribed first);
   - then the followers subscribe;
   - then a coroutine sends the options and `AccountDatabase` sends `setTdlibParameters`, with the device key and Postbox's rule for a refused key.
   - `AppGraphTest` on real TDLib proves that `@OnGraphInit` runs for a graph extension.
@@ -732,6 +739,33 @@ A bridge in both directions would have cost more than the move itself: app singl
 - **Tests** set a test `Main` dispatcher on `runTest`'s scheduler and read `state.value`, instead of orbit-test.
 - **ViewModel bindings.** With Orbit's second supertype gone, `@ContributesIntoMap` no longer needs `binding<ViewModel>()` (S2).
 
+**tdlib-kmp `1.8.71-1.0.0-alpha05` (2026-12-09, the developer's call: an own `SuspendTdClient`).**
+- **What alpha05 changed** (tag `v1.8.71-1.0.0-alpha05`):
+  - `TdClient.create(tdLib, scope)` returns at once. The client lives in the scope: cancelling it closes the instance.
+  - `AbstractTdClient` and `SuspendTdClient`: `onUpdate` and the callbacks of the protected `send` run on TdLib's thread, one at a time in TDLib's order (#18).
+  - The receive loop runs on a thread of its own (#19), and `TdClient.updates` replays up to 1000 updates to its first collector (#20).
+  - `updatesOf` is an extension, `updates.filterIsInstance<T>()`: alpha04's flow per class is gone.
+  - The generator reads td_api.tl's "may be null", "pass null" and "must be null" in objects too. 77 fields of input objects became nullable. A "may be null" vector now has nullable elements: `Messages.messages` is `List<Message?>`.
+  - td_api.tl's bots-only and test-only declarations carry `@TdBotsOnly` and `@TdTestOnly`, opt-ins that warn.
+- **`AccountClient`** (`store/AccountClient.kt`) is the account's `SuspendTdClient`, with the store nested in it as `AccountClient.Store` (the developer's call: one entry, as Telegram X's `Tdlib`; the store's file is in `store` beside its reducers).
+  - `onUpdate` applies the update to the store, then sets `authorizationState`, then emits to `updates` for followers. Telegram X does the same: `Tdlib.ClientHolder.onResult` calls `processUpdate` on TDLib's thread.
+  - `TdClient` is final, so `AccountClient` keeps its own `updates` (no replay: the followers subscribe before the first request) and `authorizationState`. `updatesOf` is in `AccountClientExt.kt`.
+  - The graph makes the client in the account's scope, so `AccountGraph.Factory.create` takes only the id. A graph closed before its instance (`AccountRecovery`'s unopened directory) now closes the instance too.
+  - `AccountStore` became `AccountClient.Store`. It doesn't know the client; `start()` and the `Unconfined` collector are gone. The extensions are `AccountClientExt.kt` and `AccountClientStoreExt.kt`.
+  - `AccountStoreOrderTest` became `AccountClientOrderTest`.
+- **#14's workaround is gone:** `setAuthenticationPhoneNumber` sends `PhoneNumberAuthenticationSettings` with missed calls and the stored login tokens, as Telegram X (`Tdlib.java:6061-6080`; research [08-auth.md](../research/core-telegram/08-auth.md) §10). Flash calls, the SIM flags and SMS Retriever stay off; Firebase is for official apps only.
+- **Bytes compare by content now,** so `FakeTdLib.resultsByClass` is gone and the two tests that needed it answer their request itself.
+- **Nullable fields:**
+  - `forwardMessages` and `resendMessages` return `List<Message?>`. td_api.tl says null takes the place of a message that couldn't be sent.
+  - The album, a history page and the scheduled messages drop nulls.
+  - TDLib never sends a null `LanguagePackString.value` (`LanguagePackManager.cpp:789-835`). The schema's null means "take it from the built-in English pack", so it is read as `Deleted`.
+- **Bots only:** `setMessageReactions` and `giftPremiumWithStars` left `ReactionRepository` and `StarGiftRepository`. Nothing called them, and TDLib refuses them for a user.
+- **Checked:**
+  - impl's 278 JVM tests (the order test included), shared 6 (`AppGraphTest` on real TDLib), auth 88, chats 13, resources 30, media 3, navigation 5, components 42;
+  - `shared` compiles for Android, the iOS simulator and `iosArm64`, `web-app` for wasm, `android-app` (`compileDebugKotlin`), `jvm-app`;
+  - spotless and detekt.
+  - **Not run:** the desktop app (alpha05's receive loop never stops, see the handoff), Android, iOS and the web as apps.
+
 ## Sources
 
 - **Metro:**
@@ -742,5 +776,6 @@ A bridge in both directions would have cost more than the move itself: app singl
   - [ConferenceService](https://github.com/JetBrains/kotlinconf-app/blob/main/app/shared/src/commonMain/kotlin/org/jetbrains/kotlinconf/ConferenceService.kt), which injects its factory;
   - [SessionViewModel](https://github.com/JetBrains/kotlinconf-app/blob/main/app/shared/src/commonMain/kotlin/org/jetbrains/kotlinconf/screens/SessionViewModel.kt), an assisted ViewModel.
 - **TDLib:** [Client.h:26-27](https://github.com/tdlib/td/blob/fb93d53452290a7d3baa471e0e527e2a81e3411d/td/telegram/Client.h#L26-L27), on applying in the order received; [td_api.tl:11759](https://github.com/tdlib/td/blob/fb93d53452290a7d3baa471e0e527e2a81e3411d/td/generate/scheme/td_api.tl#L11759), on `updateNewChat` coming before its id.
-- **tdlib-kmp:** [#18](https://github.com/td-kmp/tdlib-kmp/issues/18), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20).
+- **tdlib-kmp:** [#18](https://github.com/td-kmp/tdlib-kmp/issues/18), [#19](https://github.com/td-kmp/tdlib-kmp/issues/19), [#20](https://github.com/td-kmp/tdlib-kmp/issues/20), all three answered in `1.8.71-1.0.0-alpha05`; [docs/client.md at the tag](https://github.com/td-kmp/tdlib-kmp/blob/v1.8.71-1.0.0-alpha05/docs/client.md) ("Order").
+- **Telegram X:** [`Tdlib.java`](https://github.com/TGX-Android/Telegram-X/blob/e220807/app/src/main/java/org/thunderdog/challegram/telegram/Tdlib.java) at `e220807`, `ClientHolder.onResult` (lines 377-381).
 - **Android:** [data layer](https://developer.android.com/topic/architecture/data-layer), [coroutines best practices](https://developer.android.com/kotlin/coroutines/coroutines-best-practices), [Now in Android](https://github.com/android/nowinandroid).
