@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -22,7 +23,6 @@ import io.xbot.tdlib.api.WebProxyCarrierErrorPaused
 import io.xbot.tdlib.api.WebProxyCarrierErrorRefused
 import io.xbot.tdlib.api.WebProxyCarrierErrorUnsupported
 import io.xbot.tdlib.api.WebProxyCarrierMessage
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class ManagedWebProxyCarriers(
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val bindings: ApplicationBindings,
     private val wakeupManager: DefaultSharedWakeupManager,

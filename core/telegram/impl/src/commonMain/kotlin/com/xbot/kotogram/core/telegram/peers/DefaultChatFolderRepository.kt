@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.chatFolders
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -16,7 +16,6 @@ import io.xbot.tdlib.api.CreateChatFolder
 import io.xbot.tdlib.api.DeleteChatFolder
 import io.xbot.tdlib.api.EditChatFolder
 import io.xbot.tdlib.api.ReorderChatFolders
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,9 +28,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultChatFolderRepository(
-    store: AccountStore,
+    store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ChatFolderRepository {
     override val folders: StateFlow<ChatFolders?> = store.state
         .distinctUntilChanged { old, new ->

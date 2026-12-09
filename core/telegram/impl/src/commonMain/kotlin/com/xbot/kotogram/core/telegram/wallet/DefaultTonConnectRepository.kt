@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.acknowledgingTonConnectDisconnects
 import com.xbot.kotogram.core.telegram.store.disconnectingTonConnectSession
 import com.xbot.kotogram.core.telegram.store.fillingTonConnectSessions
@@ -30,12 +30,8 @@ import io.xbot.tdlib.api.TonConnectChallenge
 import io.xbot.tdlib.api.TonConnectRequests
 import io.xbot.tdlib.api.TonConnectSession
 import io.xbot.tdlib.api.TonConnectSessionEventId
-import io.xbot.tdlib.api.UpdateTonWalletTonConnectSessionDisconnectRequired
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's WalletTonConnect.swift, over TDLib's TON Connect.
 @Inject
@@ -43,8 +39,8 @@ import kotlinx.coroutines.flow.map
 @ContributesBinding(AccountScope::class, binding = binding<TonConnectRepository>())
 internal class DefaultTonConnectRepository(
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : TonConnectRepository {
 
     override val tonConnectSessionsToDisconnect: Flow<Set<Long>> = store.view {

@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.fillingGiftAuction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
@@ -21,16 +21,11 @@ import io.xbot.tdlib.api.GiftAuctionState
 import io.xbot.tdlib.api.IncreaseGiftAuctionBid
 import io.xbot.tdlib.api.OpenGiftAuction
 import io.xbot.tdlib.api.PlaceGiftAuctionBid
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 // Adapted from TelegramCore's GiftAuctionContext: the auction is open in TDLib while it is viewed.
@@ -38,9 +33,9 @@ import kotlinx.coroutines.withContext
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftAuctionRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : StarGiftAuctionRepository {
     override val activeGiftAuctions: StateFlow<List<GiftAuctionState>> =
         store.stateView(scope) { it.payments.activeGiftAuctions }

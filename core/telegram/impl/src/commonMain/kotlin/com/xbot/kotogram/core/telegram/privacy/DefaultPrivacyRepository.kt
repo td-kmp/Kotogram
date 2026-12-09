@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.fillingPrivacyRules
 import com.xbot.kotogram.core.telegram.store.withAccountTtl
 import com.xbot.kotogram.core.telegram.store.withArchiveSettings
@@ -38,7 +38,6 @@ import io.xbot.tdlib.api.SetReadDatePrivacySettings
 import io.xbot.tdlib.api.SetUserPrivacySettingRules
 import io.xbot.tdlib.api.UserPrivacySetting
 import io.xbot.tdlib.api.UserPrivacySettingRules
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's TelegramEngine.Privacy: what a screen asks for stays in the store for every screen.
@@ -47,8 +46,8 @@ import kotlinx.coroutines.flow.Flow
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultPrivacyRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : PrivacyRepository {
     override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<Loadable<UserPrivacySettingRules>> =
         store.cached({ it.privacy.rules[setting] }) {

@@ -4,8 +4,7 @@ import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -23,20 +22,15 @@ import io.xbot.tdlib.api.Supergroup
 import io.xbot.tdlib.api.SupergroupFullInfo
 import io.xbot.tdlib.api.User
 import io.xbot.tdlib.api.UserFullInfo
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's EngineData peer items, read from the account's store.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultPeerRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : PeerRepository {
     override fun chat(chatId: Long): Flow<Loadable<Chat>> = store.cached(
         read = { it.peers.chats[chatId] },

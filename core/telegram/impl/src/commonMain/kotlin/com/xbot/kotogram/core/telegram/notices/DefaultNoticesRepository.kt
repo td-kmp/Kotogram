@@ -7,8 +7,8 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.withApplicationConfig
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
@@ -19,7 +19,6 @@ import io.xbot.tdlib.api.GetApplicationConfig
 import io.xbot.tdlib.api.HideSuggestedAction
 import io.xbot.tdlib.api.JsonValue
 import io.xbot.tdlib.api.SuggestedAction
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,9 +32,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultNoticesRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : NoticesRepository {
     override val suggestedActions: StateFlow<List<SuggestedAction>> =
         store.stateView(scope) { it.notices.suggestedActions }

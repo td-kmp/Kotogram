@@ -3,11 +3,11 @@ package com.xbot.kotogram.core.telegram.account
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import io.xbot.tdlib.api.OptionValue
 import io.xbot.tdlib.api.SetOption
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 @Inject
 class InstanceOptions(
     private val owners: Set<TdlibOptions>,
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val accountId: AccountRecordId,
 ) {

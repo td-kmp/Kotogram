@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.viewSource
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -50,7 +51,6 @@ import io.xbot.tdlib.api.SendMessageAlbum
 import io.xbot.tdlib.api.SetChatDraftMessage
 import io.xbot.tdlib.api.SetChatMessageSender
 import io.xbot.tdlib.api.ViewMessages
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.StateFlow
 
 @Suppress("TooManyFunctions")
@@ -58,7 +58,7 @@ import kotlinx.coroutines.flow.StateFlow
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultMessagesRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
     pending: PendingMessages,
 ) : MessagesRepository {
     override val pendingMessageCount: StateFlow<Map<Long, Int>> = pending.pendingMessageCount
@@ -93,7 +93,7 @@ internal class DefaultMessagesRepository(
             options = options,
             inputMessageContents = contents,
         ),
-    ).map { it.messages.orEmpty() }
+    ).map { it.messages.filterNotNull() }
 
     override suspend fun sendInlineQueryResultMessage(
         chatId: Long,
@@ -190,8 +190,8 @@ internal class DefaultMessagesRepository(
     override suspend fun resendMessages(
         chatId: Long,
         messageIds: List<Long>,
-    ): Either<TelegramError, List<Message>> =
-        client.request(ResendMessages(chatId = chatId, messageIds = messageIds)).map { it.messages.orEmpty() }
+    ): Either<TelegramError, List<Message?>> =
+        client.request(ResendMessages(chatId = chatId, messageIds = messageIds)).map { it.messages }
 
     override suspend fun editMessageText(
         chatId: Long,
@@ -215,7 +215,7 @@ internal class DefaultMessagesRepository(
         options: MessageSendOptions?,
         sendCopy: Boolean,
         removeCaption: Boolean,
-    ): Either<TelegramError, List<Message>> = client.request(
+    ): Either<TelegramError, List<Message?>> = client.request(
         ForwardMessages(
             chatId = chatId,
             topicId = topicId,
@@ -225,7 +225,7 @@ internal class DefaultMessagesRepository(
             sendCopy = sendCopy,
             removeCaption = removeCaption,
         ),
-    ).map { it.messages.orEmpty() }
+    ).map { it.messages }
 
     override suspend fun viewMessages(
         chatId: Long,

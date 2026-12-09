@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -17,14 +18,13 @@ import io.xbot.tdlib.api.MarkChecklistTasksAsDone
 import io.xbot.tdlib.api.PollVoters
 import io.xbot.tdlib.api.SetPollAnswer
 import io.xbot.tdlib.api.StopPoll
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's poll and to-do requests in TelegramEngine.Messages.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultPollRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : PollRepository {
     override suspend fun setPollAnswer(
         chatId: Long,

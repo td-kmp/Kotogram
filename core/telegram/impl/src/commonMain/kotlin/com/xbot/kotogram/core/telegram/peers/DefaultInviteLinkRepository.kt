@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.InviteLinkMembersKey
 import com.xbot.kotogram.core.telegram.store.InviteLinksKey
 import com.xbot.kotogram.core.telegram.store.JoinRequestsKey
@@ -45,7 +45,6 @@ import io.xbot.tdlib.api.ProcessChatJoinRequests
 import io.xbot.tdlib.api.ReplacePrimaryChatInviteLink
 import io.xbot.tdlib.api.RevokeChatInviteLink
 import io.xbot.tdlib.api.StarSubscriptionPricing
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's PeerExportedInvitationsContext, PeerInvitationImportersContext and JoinLink.
 @Suppress("TooManyFunctions")
@@ -53,8 +52,8 @@ import io.xbot.tdlib.client.TdClient
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultInviteLinkRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : InviteLinkRepository {
     override fun chatInviteLinksContext(
         chatId: Long,

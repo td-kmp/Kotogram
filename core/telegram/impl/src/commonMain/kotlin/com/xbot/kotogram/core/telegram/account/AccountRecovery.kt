@@ -11,9 +11,7 @@ import com.xbot.kotogram.core.telegram.extensions.isSignedIn
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateClosed
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -26,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 @SingleIn(AppScope::class)
 class AccountRecovery(
     private val registry: DataStore<AccountRecords>,
-    private val tdLib: TdLib,
     private val graphs: AccountGraph.Factory,
     private val directories: AccountDirectories,
 ) {
@@ -42,7 +39,7 @@ class AccountRecovery(
     }
 
     private suspend fun adopt(id: AccountRecordId): AccountGraph? {
-        val graph = graphs.create(id, TdClient.create(tdLib))
+        val graph = graphs.create(id)
         val state = withTimeoutOrNull(SETTLING) {
             graph.authorizationState.first { it.isSignedIn || it.isLoginStep || it is AuthorizationStateClosed }
         }

@@ -3,6 +3,8 @@ package com.xbot.kotogram.core.telegram.auth
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -15,7 +17,6 @@ import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
 import io.xbot.tdlib.api.UpdateFileGenerationStart
 import io.xbot.tdlib.api.WriteGeneratedFilePart
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,7 @@ import kotlin.uuid.Uuid
 @SingleIn(AccountScope::class)
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class GeneratedPhotos(
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, ByteArray>())

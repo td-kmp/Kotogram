@@ -9,8 +9,7 @@ import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.acknowledgingWebAppMessageSent
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
@@ -48,19 +47,12 @@ import io.xbot.tdlib.api.SendWebAppData
 import io.xbot.tdlib.api.ThemeParameters
 import io.xbot.tdlib.api.ToggleBotCanManageEmojiStatus
 import io.xbot.tdlib.api.ToggleBotIsAddedToAttachmentMenu
-import io.xbot.tdlib.api.UpdateWebAppMessageSent
 import io.xbot.tdlib.api.WebAppInfo
 import io.xbot.tdlib.api.WebAppOpenParameters
 import io.xbot.tdlib.api.WebAppUrl
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's BotWebView.swift and AttachMenuBots.swift, over TDLib's Web Apps.
 @Suppress("TooManyFunctions")
@@ -68,9 +60,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<WebAppRepository>())
 internal class DefaultWebAppRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : WebAppRepository {
 
     override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =

@@ -8,8 +8,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.reloadingWalletTransactions
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -48,23 +47,16 @@ import io.xbot.tdlib.api.TonTransactions
 import io.xbot.tdlib.api.TonWalletCard
 import io.xbot.tdlib.api.TonWalletGaslessTransfersInfo
 import io.xbot.tdlib.api.TonWalletOwnershipProof
-import io.xbot.tdlib.api.TonWalletOwnershipProofChallenge
 import io.xbot.tdlib.api.TonWalletSecretPhrase
 import io.xbot.tdlib.api.TonWalletState
 import io.xbot.tdlib.api.TonWalletTransaction
 import io.xbot.tdlib.api.TonWalletTransactions
 import io.xbot.tdlib.api.TonWalletTransferResult
 import io.xbot.tdlib.api.TransactionDirection
-import io.xbot.tdlib.api.UpgradedGiftCollectionNames
 import io.xbot.tdlib.api.UserTonWalletAddress
 import io.xbot.tdlib.api.UserTonWalletAddresses
 import io.xbot.tdlib.api.WalletBotBalance
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's TelegramEngine.Wallet; transactions come signed, the signing lives elsewhere.
 @Suppress("TooManyFunctions")
@@ -72,8 +64,8 @@ import kotlinx.coroutines.flow.map
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultWalletRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : WalletRepository {
     // Workaround: TDLib sends the wallet's state and gasless transfers only after they were loaded once.
     override fun tonWalletState(): Flow<Loadable<TonWalletState>> =

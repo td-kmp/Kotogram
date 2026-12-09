@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -12,14 +13,13 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.PinChatMessage
 import io.xbot.tdlib.api.UnpinAllChatMessages
 import io.xbot.tdlib.api.UnpinChatMessage
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's requestUpdatePinnedMessage and requestUnpinAllMessages.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultPinnedMessageRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : PinnedMessageRepository {
     override suspend fun pinChatMessage(
         chatId: Long,

@@ -19,7 +19,8 @@ import io.xbot.tdlib.api.MessageTopicForum
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.VideoChat
 
-internal fun AccountState.reduced(vararg updates: Update): AccountState = updates.fold(this, AccountStore::reduce)
+internal fun AccountState.reduced(vararg updates: Update): AccountState =
+    updates.fold(this, AccountClient.Store::reduce)
 
 internal fun chat(
     id: Long,

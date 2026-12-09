@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -27,7 +27,6 @@ import io.xbot.tdlib.api.SetChatNotificationSettings
 import io.xbot.tdlib.api.SetForumTopicNotificationSettings
 import io.xbot.tdlib.api.SetReactionNotificationSettings
 import io.xbot.tdlib.api.SetScopeNotificationSettings
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,9 +40,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultNotificationSettingsRepository(
-    store: AccountStore,
+    store: AccountClient.Store,
     @ForScope(AccountScope::class) accountScope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : NotificationSettingsRepository {
     override val scopeNotificationSettings: StateFlow<Map<NotificationSettingsScope, ScopeNotificationSettings>> =
         store.stateView(accountScope) { it.scopeNotificationSettings }

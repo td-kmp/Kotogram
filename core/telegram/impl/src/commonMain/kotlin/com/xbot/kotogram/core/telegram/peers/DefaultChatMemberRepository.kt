@@ -9,7 +9,7 @@ import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.query
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.takes
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.SupergroupMembersKey
 import com.xbot.kotogram.core.telegram.store.changingSupergroupMember
 import dev.zacsweers.metro.ContributesBinding
@@ -43,7 +43,6 @@ import io.xbot.tdlib.api.SetChatMemberTag
 import io.xbot.tdlib.api.SupergroupMembersFilter
 import io.xbot.tdlib.api.TransferChatOwnership
 import io.xbot.tdlib.api.User
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -54,8 +53,8 @@ import kotlinx.coroutines.flow.map
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultChatMemberRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
     private val tokenizer: StringIndexTokenizer,
 ) : ChatMemberRepository {
     override fun onlineMemberCount(chatId: Long): Flow<Int> = store.state

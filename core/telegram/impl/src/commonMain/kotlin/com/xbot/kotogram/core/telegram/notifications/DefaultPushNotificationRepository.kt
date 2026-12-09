@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.extensions.executeRequest
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject

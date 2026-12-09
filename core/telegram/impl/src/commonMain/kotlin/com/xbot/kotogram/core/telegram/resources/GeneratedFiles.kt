@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -16,7 +17,6 @@ import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
 import io.xbot.tdlib.api.UpdateFileGenerationStart
 import io.xbot.tdlib.api.UpdateFileGenerationStop
-import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +34,7 @@ import kotlin.uuid.Uuid
 @SingleIn(AccountScope::class)
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class GeneratedFiles(
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, suspend (String) -> Unit>())

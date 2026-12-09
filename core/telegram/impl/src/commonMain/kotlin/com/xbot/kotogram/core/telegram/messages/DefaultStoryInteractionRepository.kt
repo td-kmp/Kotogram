@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.uniqueId
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.ChatStoryInteractionsKey
 import com.xbot.kotogram.core.telegram.store.StoryInteractionsKey
 import dev.zacsweers.metro.ContributesBinding
@@ -16,15 +16,14 @@ import io.xbot.tdlib.api.GetStoryInteractions
 import io.xbot.tdlib.api.ReactionType
 import io.xbot.tdlib.api.StoryInteraction
 import io.xbot.tdlib.api.StoryInteractions
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's EngineStoryViewListContext: viewers, reactions and reposts, page by page.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStoryInteractionRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : StoryInteractionRepository {
     override fun storyInteractionsContext(
         storyId: Int,

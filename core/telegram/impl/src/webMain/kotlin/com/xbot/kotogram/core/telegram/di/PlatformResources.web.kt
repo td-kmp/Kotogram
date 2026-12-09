@@ -11,14 +11,14 @@ import com.xbot.kotogram.core.telegram.resources.MountedInputFiles
 import com.xbot.kotogram.core.telegram.resources.WebFileCache
 import com.xbot.kotogram.core.telegram.resources.WebFileRepository
 import com.xbot.kotogram.core.telegram.resources.WorkerFiles
-import io.xbot.tdlib.client.TdClient
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import kotlinx.coroutines.CoroutineScope
 
 internal actual fun platformFileRepository(
     files: DefaultFileRepository,
     accountId: AccountRecordId,
     directories: AccountDirectories,
-    client: TdClient,
+    client: AccountClient,
     scope: CoroutineScope,
 ): FileRepository =
     WebFileRepository(files, WebFileCache(accountId, directories), client, scope, accountId, fileStreams)

@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.GiftsForResaleKey
 import com.xbot.kotogram.core.telegram.store.ReceivedGiftsKey
 import com.xbot.kotogram.core.telegram.store.pinningGifts
@@ -44,7 +44,6 @@ import io.xbot.tdlib.api.GetUpgradedGiftValueInfo
 import io.xbot.tdlib.api.GetUpgradedGiftVariants
 import io.xbot.tdlib.api.GiftForResale
 import io.xbot.tdlib.api.GiftForResaleOrder
-import io.xbot.tdlib.api.GiftPremiumWithStars
 import io.xbot.tdlib.api.GiftResalePrice
 import io.xbot.tdlib.api.GiftResaleResult
 import io.xbot.tdlib.api.GiftResaleResultOk
@@ -54,8 +53,6 @@ import io.xbot.tdlib.api.GiftUpgradeVariants
 import io.xbot.tdlib.api.GiftsForCrafting
 import io.xbot.tdlib.api.GiftsForResale
 import io.xbot.tdlib.api.MessageSender
-import io.xbot.tdlib.api.MessageSenderChat
-import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.PremiumGiftPaymentOptions
 import io.xbot.tdlib.api.ReceivedGift
 import io.xbot.tdlib.api.ReceivedGifts
@@ -63,7 +60,6 @@ import io.xbot.tdlib.api.SearchGiftsForResale
 import io.xbot.tdlib.api.SellGift
 import io.xbot.tdlib.api.SendGift
 import io.xbot.tdlib.api.SendResoldGift
-import io.xbot.tdlib.api.SentGiftUpgraded
 import io.xbot.tdlib.api.SetGiftResalePrice
 import io.xbot.tdlib.api.SetGiftSettings
 import io.xbot.tdlib.api.SetPinnedGifts
@@ -76,7 +72,6 @@ import io.xbot.tdlib.api.UpgradeGiftResult
 import io.xbot.tdlib.api.UpgradedGift
 import io.xbot.tdlib.api.UpgradedGiftAttributeId
 import io.xbot.tdlib.api.UpgradedGiftValueInfo
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -89,8 +84,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : StarGiftRepository {
     override fun availableGifts(): Flow<List<AvailableGift>> = channelFlow {
         launch {
@@ -189,15 +184,6 @@ internal class DefaultStarGiftRepository(
     ): Either<TelegramError, Unit> = client.request(
         SendGift(giftId = giftId, ownerId = ownerId, text = text, isPrivate = isPrivate, payForUpgrade = payForUpgrade),
     ).map { store.update { it.copy(payments = it.payments.reloadingReceivedGifts(ownerId)) } }
-
-    override suspend fun giftPremiumWithStars(
-        userId: Long,
-        starCount: Long,
-        monthCount: Int,
-        text: FormattedText,
-    ): Either<TelegramError, Unit> = client.request(
-        GiftPremiumWithStars(userId = userId, starCount = starCount, monthCount = monthCount, text = text),
-    ).map { }
 
     override suspend fun getPremiumGiftPaymentOptions(): Either<TelegramError, PremiumGiftPaymentOptions> =
         client.request(GetPremiumGiftPaymentOptions)

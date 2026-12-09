@@ -3,13 +3,13 @@ package com.xbot.kotogram.core.telegram.account
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.Inject
-import io.xbot.tdlib.client.TdClient
 
 @Inject
 class AccountDatabase(
     private val id: AccountRecordId,
-    private val client: TdClient,
+    private val client: AccountClient,
     private val arguments: InitializationArguments,
     private val directories: AccountDirectories,
     private val encryptionKey: DeviceEncryptionKey,

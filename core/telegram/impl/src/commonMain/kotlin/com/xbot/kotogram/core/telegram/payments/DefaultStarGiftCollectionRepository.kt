@@ -4,7 +4,7 @@ import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.addingGiftCollection
 import com.xbot.kotogram.core.telegram.store.deletingGiftCollection
 import com.xbot.kotogram.core.telegram.store.reloadingReceivedGifts
@@ -24,7 +24,6 @@ import io.xbot.tdlib.api.RemoveGiftCollectionGifts
 import io.xbot.tdlib.api.ReorderGiftCollectionGifts
 import io.xbot.tdlib.api.ReorderGiftCollections
 import io.xbot.tdlib.api.SetGiftCollectionName
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -36,8 +35,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftCollectionRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : StarGiftCollectionRepository {
     override fun giftCollections(ownerId: MessageSender): Flow<List<GiftCollection>> = channelFlow {
         launch {

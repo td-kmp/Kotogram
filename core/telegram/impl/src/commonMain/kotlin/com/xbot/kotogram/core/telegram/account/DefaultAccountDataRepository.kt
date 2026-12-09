@@ -8,8 +8,8 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.acceptingTermsOfService
 import com.xbot.kotogram.core.telegram.store.clearingRecentEmojiStatuses
 import com.xbot.kotogram.core.telegram.store.reloadingProfilePhotos
@@ -54,7 +54,6 @@ import io.xbot.tdlib.api.SetPersonalChat
 import io.xbot.tdlib.api.SetProfileAccentColor
 import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.ToggleHasSponsoredMessagesEnabled
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,9 +68,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultAccountDataRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : AccountDataRepository {
     override val accentColors: StateFlow<AccentColors?> =
         view({ it.accountData.accentColors }) { AccentColors(it.colors, it.availableAccentColorIds) }

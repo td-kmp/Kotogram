@@ -11,8 +11,9 @@ import com.xbot.kotogram.core.telegram.extensions.isMessageChange
 import com.xbot.kotogram.core.telegram.extensions.removingLoaded
 import com.xbot.kotogram.core.telegram.extensions.replacing
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetMessageThread
@@ -26,7 +27,6 @@ import io.xbot.tdlib.api.UpdateDirectMessagesChatTopic
 import io.xbot.tdlib.api.UpdateForumTopic
 import io.xbot.tdlib.api.UpdateMessageInteractionInfo
 import io.xbot.tdlib.api.UpdateNewMessage
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -45,8 +45,8 @@ import kotlinx.coroutines.launch
 // Adapted from Postbox's MutableMessageHistoryView: a history opened at an anchor, kept current until it is closed.
 @Suppress("TooManyFunctions")
 internal class DefaultMessageHistoryContext(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
     parent: CoroutineScope,
     opened: OpenedChats,
     private val source: MessageHistorySource,
@@ -73,7 +73,7 @@ internal class DefaultMessageHistoryContext(
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { opened.whileOpen(source.chatId) { awaitCancellation() } }
-        // Workaround: tdlib-kmp's flows of one class don't keep order across classes, so one collector takes all.
+        // Workaround: collectors of updatesOf aren't ordered against each other, so one collector takes all.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             client.updates
                 .filter { it is UpdateNewMessage || it is UpdateDeleteMessages || it.isMessageChange }

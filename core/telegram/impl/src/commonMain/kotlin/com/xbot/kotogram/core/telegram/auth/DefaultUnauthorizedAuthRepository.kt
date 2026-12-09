@@ -1,7 +1,9 @@
 package com.xbot.kotogram.core.telegram.auth
 
+import androidx.datastore.core.DataStore
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.account.AccountRepository
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
@@ -16,6 +18,7 @@ import com.xbot.kotogram.core.telegram.extensions.toExportAuthTransferTokenError
 import com.xbot.kotogram.core.telegram.extensions.toPasswordRecoveryError
 import com.xbot.kotogram.core.telegram.extensions.toRequestTwoStepVerificationPasswordRecoveryCodeError
 import com.xbot.kotogram.core.telegram.extensions.toSignUpError
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -29,6 +32,7 @@ import io.xbot.tdlib.api.CheckAuthenticationPasswordRecoveryCode
 import io.xbot.tdlib.api.DeleteAccount
 import io.xbot.tdlib.api.EmailAddressAuthenticationCode
 import io.xbot.tdlib.api.InputChatPhotoStatic
+import io.xbot.tdlib.api.PhoneNumberAuthenticationSettings
 import io.xbot.tdlib.api.RecoverAuthenticationPassword
 import io.xbot.tdlib.api.RegisterUser
 import io.xbot.tdlib.api.ReportAuthenticationCodeMissing
@@ -42,7 +46,6 @@ import io.xbot.tdlib.api.SetAuthenticationPhoneNumber
 import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdObject
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
@@ -55,16 +58,25 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultUnauthorizedAuthRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val accounts: AccountRepository,
+    private val registry: DataStore<AccountRecords>,
     private val photos: GeneratedPhotos,
 ) : UnauthorizedAuthRepository {
     override val authorizationState: Flow<AuthorizationState> = client.authorizationState.filterNotNull()
 
-    // Workaround: tdlib-kmp#14 makes firebase_authentication_settings non-null; settings and login tokens can't go yet.
-    override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) =
-        call(SetAuthenticationPhoneNumber(phoneNumber = phoneNumber), TelegramError::toAuthorizationCodeRequestError)
+    // Adapted from Telegram X's Tdlib.phoneNumberAuthenticationSettings: missed calls and the stored login tokens.
+    override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) = call(
+        SetAuthenticationPhoneNumber(
+            phoneNumber = phoneNumber,
+            settings = PhoneNumberAuthenticationSettings(
+                allowMissedCall = true,
+                authenticationTokens = registry.data.first().storedLoginTokens,
+            ),
+        ),
+        TelegramError::toAuthorizationCodeRequestError,
+    )
 
     override suspend fun resendAuthenticationCode() = call(
         ResendAuthenticationCode(reason = ResendCodeReasonUserRequest),

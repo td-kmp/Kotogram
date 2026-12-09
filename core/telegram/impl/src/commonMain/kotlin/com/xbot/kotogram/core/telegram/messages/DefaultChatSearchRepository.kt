@@ -18,8 +18,8 @@ import com.xbot.kotogram.core.telegram.extensions.withRecommendedChats
 import com.xbot.kotogram.core.telegram.extensions.withSimilarBots
 import com.xbot.kotogram.core.telegram.extensions.withSimilarChats
 import com.xbot.kotogram.core.telegram.extensions.withTopChats
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -46,7 +46,6 @@ import io.xbot.tdlib.api.SearchPublicChat
 import io.xbot.tdlib.api.SearchPublicChats
 import io.xbot.tdlib.api.SearchRecentlyFoundChats
 import io.xbot.tdlib.api.TopChatCategory
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -59,8 +58,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultChatSearchRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : ChatSearchRepository {
     override fun recentlyFoundChats(): Flow<Loadable<List<Long>>> = store.cached({
         it.chatSearch.recentlyFoundChatIds

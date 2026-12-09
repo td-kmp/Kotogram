@@ -2,8 +2,9 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
 import com.xbot.kotogram.core.telegram.extensions.viewSource
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -12,7 +13,6 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.MessageTopic
 import io.xbot.tdlib.api.UpdateNewMessage
 import io.xbot.tdlib.api.ViewMessages
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
@@ -25,8 +25,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultMessageHistoryRepository(
-    private val client: TdClient,
-    private val store: AccountStore,
+    private val client: AccountClient,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val opened: OpenedChats,
 ) : MessageHistoryRepository {

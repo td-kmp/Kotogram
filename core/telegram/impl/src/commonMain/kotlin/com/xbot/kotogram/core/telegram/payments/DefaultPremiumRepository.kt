@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.acknowledgingSpeedLimitNotification
 import com.xbot.kotogram.core.telegram.store.withPremiumState
 import dev.zacsweers.metro.ContributesBinding
@@ -43,13 +43,9 @@ import io.xbot.tdlib.api.StarGiveawayPaymentOptions
 import io.xbot.tdlib.api.Sticker
 import io.xbot.tdlib.api.StorePaymentPurpose
 import io.xbot.tdlib.api.StoreTransaction
-import io.xbot.tdlib.api.UpdateSpeedLimitNotification
 import io.xbot.tdlib.api.ViewPremiumFeature
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's Premium in TelegramEngine.Payments and GiftCodes.swift, over TDLib's Premium.
 @Suppress("TooManyFunctions")
@@ -58,8 +54,8 @@ import kotlinx.coroutines.flow.map
 @ContributesBinding(AccountScope::class, binding = binding<PremiumRepository>())
 internal class DefaultPremiumRepository(
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : PremiumRepository {
 
     override val speedLimitNotification: Flow<SpeedLimitNotification?> = store.view {

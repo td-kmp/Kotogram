@@ -7,6 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -19,7 +20,6 @@ import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageSendFailed
 import io.xbot.tdlib.api.UpdateMessageSendSucceeded
 import io.xbot.tdlib.api.UpdateNewMessage
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -31,14 +31,14 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultScheduledMessageRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ScheduledMessageRepository {
     override fun scheduledMessages(chatId: Long): Flow<List<Message>> = channelFlow {
         val updates = Channel<Update>(Channel.UNLIMITED)
         launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect { updates.send(it) } }
         var messages = client.request(GetChatScheduledMessages(chatId = chatId))
             .onLeft { Logger.e { "Scheduled messages of chat $chatId weren't loaded: $it" } }
-            .getOrNull()?.messages.orEmpty()
+            .getOrNull()?.messages.orEmpty().filterNotNull()
         send(messages)
         for (update in updates) {
             val applied = messages.applying(chatId, update)

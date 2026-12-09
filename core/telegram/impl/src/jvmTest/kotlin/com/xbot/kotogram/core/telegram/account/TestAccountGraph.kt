@@ -55,7 +55,7 @@ import com.xbot.kotogram.core.telegram.resources.FileRepository
 import com.xbot.kotogram.core.telegram.resources.GeneratedFiles
 import com.xbot.kotogram.core.telegram.secureid.SecureIdRepository
 import com.xbot.kotogram.core.telegram.stickers.StickersRepository
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.themes.ThemesRepository
 import com.xbot.kotogram.core.telegram.wallet.TonConnectRepository
 import com.xbot.kotogram.core.telegram.wallet.WalletRepository
@@ -64,7 +64,7 @@ import dev.zacsweers.metro.ContributesTo
 @ContributesTo(AccountScope::class)
 internal interface TestAccountGraph {
     val accountDataRepository: AccountDataRepository
-    val accountStore: AccountStore
+    val accountStore: AccountClient.Store
     val activeSessionsRepository: ActiveSessionsRepository
     val affiliateProgramRepository: AffiliateProgramRepository
     val aiComposeRepository: AiComposeRepository

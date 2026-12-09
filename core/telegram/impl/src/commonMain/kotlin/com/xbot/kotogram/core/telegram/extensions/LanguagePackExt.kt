@@ -16,6 +16,9 @@ private fun Map<String, LanguagePackStringValue>.applying(
     changes: List<LanguagePackString>,
 ): Map<String, LanguagePackStringValue> = toMutableMap().apply {
     for (change in changes) {
-        if (change.value is LanguagePackStringValueDeleted) remove(change.key) else put(change.key, change.value)
+        when (val value = change.value) {
+            null, is LanguagePackStringValueDeleted -> remove(change.key)
+            else -> put(change.key, value)
+        }
     }
 }

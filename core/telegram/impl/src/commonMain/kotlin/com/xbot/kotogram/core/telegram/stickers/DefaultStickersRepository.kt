@@ -7,8 +7,8 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -48,7 +48,6 @@ import io.xbot.tdlib.api.StickerSetInfo
 import io.xbot.tdlib.api.StickerSets
 import io.xbot.tdlib.api.StickerType
 import io.xbot.tdlib.api.TrendingStickerSets
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -67,9 +66,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStickersRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : StickersRepository {
     override val recentStickers: StateFlow<List<Sticker>> = refreshed({ it.stickers.recentStickerIds }) {
         client.request(GetRecentStickers(isAttached = false)).map { it.stickers }

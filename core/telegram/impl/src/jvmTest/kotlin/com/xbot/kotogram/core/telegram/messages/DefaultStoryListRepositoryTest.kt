@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.account.values
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FormattedText

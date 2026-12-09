@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -29,9 +29,7 @@ import io.xbot.tdlib.api.ReactionType
 import io.xbot.tdlib.api.RemoveMessageReaction
 import io.xbot.tdlib.api.RemovePendingPaidMessageReactions
 import io.xbot.tdlib.api.SetDefaultReactionType
-import io.xbot.tdlib.api.SetMessageReactions
 import io.xbot.tdlib.api.SetPaidMessageReactionType
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,9 +43,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultReactionRepository(
-    store: AccountStore,
+    store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ReactionRepository {
     override val activeEmojiReactions: StateFlow<List<String>> =
         store.stateView(scope) { it.reactions.activeEmojiReactions }
@@ -86,15 +84,6 @@ internal class DefaultReactionRepository(
         reactionType: ReactionType,
     ): Either<TelegramError, Unit> = client.request(
         RemoveMessageReaction(chatId = chatId, messageId = messageId, reactionType = reactionType),
-    ).map { }
-
-    override suspend fun setMessageReactions(
-        chatId: Long,
-        messageId: Long,
-        reactionTypes: List<ReactionType>,
-        isBig: Boolean,
-    ): Either<TelegramError, Unit> = client.request(
-        SetMessageReactions(chatId = chatId, messageId = messageId, reactionTypes = reactionTypes, isBig = isBig),
     ).map { }
 
     override suspend fun getMessageAvailableReactions(

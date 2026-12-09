@@ -9,7 +9,7 @@ import com.xbot.kotogram.core.telegram.account.AccountStartup
 import com.xbot.kotogram.core.telegram.account.SelfUserOptions
 import com.xbot.kotogram.core.telegram.notifications.NotificationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.CloseableGraph
 import dev.zacsweers.metro.ContributesTo
@@ -21,7 +21,6 @@ import dev.zacsweers.metro.OnGraphInit
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -34,8 +33,8 @@ interface AccountGraph :
     CloseableGraph,
     ViewModelGraph {
     val id: AccountRecordId
-    val client: TdClient
-    val store: AccountStore
+    val client: AccountClient
+    val store: AccountClient.Store
     val selfUserOptions: SelfUserOptions
     val notifications: NotificationRepository
     val peers: PeerRepository
@@ -70,9 +69,6 @@ interface AccountGraph :
     @ContributesTo(AppScope::class)
     @GraphExtension.Factory
     fun interface Factory {
-        fun create(
-            @Provides id: AccountRecordId,
-            @Provides client: TdClient,
-        ): AccountGraph
+        fun create(@Provides id: AccountRecordId): AccountGraph
     }
 }

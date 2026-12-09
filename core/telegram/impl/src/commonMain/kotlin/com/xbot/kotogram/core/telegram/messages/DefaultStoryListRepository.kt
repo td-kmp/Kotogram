@@ -11,9 +11,8 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.StoryAlbumKey
 import com.xbot.kotogram.core.telegram.store.addingStoryAlbum
 import com.xbot.kotogram.core.telegram.store.changingStoryAlbum
@@ -52,15 +51,9 @@ import io.xbot.tdlib.api.Stories
 import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryAlbum
 import io.xbot.tdlib.api.StoryList
-import io.xbot.tdlib.api.UpdateStory
-import io.xbot.tdlib.api.UpdateStoryDeleted
-import io.xbot.tdlib.api.UpdateStoryPostSucceeded
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,8 +65,8 @@ import kotlinx.coroutines.sync.withLock
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStoryListRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : StoryListRepository {
     private val activeLoading = Mutex()
 

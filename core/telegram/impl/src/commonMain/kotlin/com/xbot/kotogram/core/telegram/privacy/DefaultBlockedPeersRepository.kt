@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.sender
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.blockingInteractions
 import com.xbot.kotogram.core.telegram.store.blockingSender
 import dev.zacsweers.metro.ContributesBinding
@@ -21,15 +21,14 @@ import io.xbot.tdlib.api.MessageSenderChat
 import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.MessageSenders
 import io.xbot.tdlib.api.SetMessageSenderBlockList
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's BlockedPeersContext and Telegram X's SettingsBlockedController.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultBlockedPeersRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : BlockedPeersRepository {
     override fun blockedMessageSendersContext(blockList: BlockList): PagedContext<MessageSender, MessageSenders> =
         store.listContext(

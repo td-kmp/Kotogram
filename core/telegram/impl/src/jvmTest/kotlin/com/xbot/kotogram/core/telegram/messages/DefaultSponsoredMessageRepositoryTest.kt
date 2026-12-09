@@ -24,7 +24,8 @@ class DefaultSponsoredMessageRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetChatSponsoredMessages(chatId = CHAT)] =
             SponsoredMessages(messages = [sponsored(1), sponsored(2)], messagesBetween = 10)
-        tdLib.resultsByClass[ReportChatSponsoredMessage::class] = ReportSponsoredResultOk
+        tdLib.results[ReportChatSponsoredMessage(chatId = CHAT, messageId = 1, optionId = OPTION)] =
+            ReportSponsoredResultOk
         val sponsored = account.test.sponsoredMessageRepository
 
         watching(sponsored.chatSponsoredMessages(CHAT)) { messages ->

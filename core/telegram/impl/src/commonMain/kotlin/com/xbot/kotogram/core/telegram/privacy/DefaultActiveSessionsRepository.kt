@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.confirmingSession
 import com.xbot.kotogram.core.telegram.store.terminatingOtherSessions
 import com.xbot.kotogram.core.telegram.store.terminatingSession
@@ -26,7 +26,6 @@ import io.xbot.tdlib.api.TerminateSession
 import io.xbot.tdlib.api.ToggleSessionCanAcceptCalls
 import io.xbot.tdlib.api.ToggleSessionCanAcceptSecretChats
 import io.xbot.tdlib.api.UpdateUnconfirmedSession
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,9 +41,9 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultActiveSessionsRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ActiveSessionsRepository {
     override val unconfirmedSessions: StateFlow<UnconfirmedSessions> = store.state
         .map { it.privacy.unconfirmedSession }

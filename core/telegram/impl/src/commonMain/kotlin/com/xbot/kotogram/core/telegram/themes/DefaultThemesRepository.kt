@@ -9,8 +9,7 @@ import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.removingInstalledBackground
 import com.xbot.kotogram.core.telegram.store.settingGiftTheme
 import com.xbot.kotogram.core.telegram.store.withInstalledBackgrounds
@@ -38,14 +37,9 @@ import io.xbot.tdlib.api.SearchBackground
 import io.xbot.tdlib.api.SetChatBackground
 import io.xbot.tdlib.api.SetChatTheme
 import io.xbot.tdlib.api.SetDefaultBackground
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's TelegramEngine.Themes, telegramWallpapers and UniqueGiftChatThemesContext.
 @Suppress("TooManyFunctions")
@@ -53,9 +47,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultThemesRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ThemesRepository {
     override val emojiChatThemes: StateFlow<List<EmojiChatTheme>> =
         store.stateView(scope) { it.themes.emojiChatThemes }

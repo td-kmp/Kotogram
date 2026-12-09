@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.peers
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.ChatFolderIcon
 import io.xbot.tdlib.api.ChatFolderInfo
 import io.xbot.tdlib.api.ChatFolderName

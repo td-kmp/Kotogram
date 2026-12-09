@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.account.TestAccountGraph
 import com.xbot.kotogram.core.telegram.account.isLoaded
 import com.xbot.kotogram.core.telegram.account.runTelegram
 import com.xbot.kotogram.core.telegram.account.test
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.chat
 import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.CloseChat

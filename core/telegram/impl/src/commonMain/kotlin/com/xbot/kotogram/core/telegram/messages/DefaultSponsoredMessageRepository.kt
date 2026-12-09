@@ -5,7 +5,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -26,13 +26,10 @@ import io.xbot.tdlib.api.SponsoredMessages
 import io.xbot.tdlib.api.VideoMessageAdvertisements
 import io.xbot.tdlib.api.ViewSponsoredChat
 import io.xbot.tdlib.api.ViewVideoMessageAdvertisement
-import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's AdMessagesHistoryContext and AdPeers, over TDLib's sponsored messages.
@@ -41,8 +38,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultSponsoredMessageRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : SponsoredMessageRepository {
     override fun chatSponsoredMessages(chatId: Long): Flow<SponsoredMessages?> = channelFlow {
         launch {

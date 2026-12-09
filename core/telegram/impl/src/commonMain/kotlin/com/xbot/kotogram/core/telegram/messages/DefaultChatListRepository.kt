@@ -11,7 +11,7 @@ import com.xbot.kotogram.core.telegram.extensions.chatListEntries
 import com.xbot.kotogram.core.telegram.extensions.forumTopicEntries
 import com.xbot.kotogram.core.telegram.extensions.hasSameRowsAs
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.ForumTopicsOffset
 import com.xbot.kotogram.core.telegram.store.withForumTopicsPage
 import dev.zacsweers.metro.ContributesBinding
@@ -26,7 +26,6 @@ import io.xbot.tdlib.api.ReadChatList
 import io.xbot.tdlib.api.SetPinnedChats
 import io.xbot.tdlib.api.ToggleChatIsMarkedAsUnread
 import io.xbot.tdlib.api.ToggleChatIsPinned
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -39,8 +38,8 @@ import kotlinx.coroutines.sync.withLock
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultChatListRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : ChatListRepository {
     private val forumTopicPages = Mutex()
 

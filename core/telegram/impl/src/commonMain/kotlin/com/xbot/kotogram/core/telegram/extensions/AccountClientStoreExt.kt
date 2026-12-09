@@ -6,8 +6,8 @@ import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.paging.DefaultPagedContext
 import com.xbot.kotogram.core.telegram.paging.ListPages
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ListSlot
 import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.MessageSenderUser
@@ -24,19 +24,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-internal val AccountStore.me: MessageSender?
+internal val AccountClient.Store.me: MessageSender?
     get() = state.value.options.myUserId.takeIf { it != 0L }?.let { MessageSenderUser(userId = it) }
 
-internal fun <T> AccountStore.view(read: (AccountState) -> T): Flow<T> =
+internal fun <T> AccountClient.Store.view(read: (AccountState) -> T): Flow<T> =
     state.map(read).distinctUntilChanged { old, new -> old === new }
 
-internal fun <T> AccountStore.stateView(
+internal fun <T> AccountClient.Store.stateView(
     scope: CoroutineScope,
     read: (AccountState) -> T,
 ): StateFlow<T> = view(read).stateIn(scope, SharingStarted.Eagerly, read(state.value))
 
 // Workaround: TDLib answers some requests without an update, so what the store lacks is asked for before it is viewed.
-internal fun <T : Any> AccountStore.cached(
+internal fun <T : Any> AccountClient.Store.cached(
     read: (AccountState) -> T?,
     asksAgain: Boolean = false,
     ask: suspend () -> Either<TelegramError, *>,
@@ -54,7 +54,7 @@ internal fun <T : Any> AccountStore.cached(
 }
 
 // Adapted from TDLib's next_offset: the offset of the next page, and an empty one ends the list.
-internal fun <K, T, P> AccountStore.offsetContext(
+internal fun <K, T, P> AccountClient.Store.offsetContext(
     key: K,
     slots: (AccountState) -> PersistentMap<K, ListSlot<T, P>>,
     setSlots: AccountState.(PersistentMap<K, ListSlot<T, P>>) -> AccountState,
@@ -81,7 +81,7 @@ internal fun <K, T, P> AccountStore.offsetContext(
 )
 
 // Adapted from TelegramCore's BlockedPeersContext: the next page is asked after the items loaded, until the total.
-internal fun <K, T, P> AccountStore.listContext(
+internal fun <K, T, P> AccountClient.Store.listContext(
     key: K,
     slots: (AccountState) -> PersistentMap<K, ListSlot<T, P>>,
     setSlots: AccountState.(PersistentMap<K, ListSlot<T, P>>) -> AccountState,

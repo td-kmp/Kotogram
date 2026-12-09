@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.MessageKey
 import com.xbot.kotogram.core.telegram.store.reloadingCallMessages
 import dev.zacsweers.metro.ContributesBinding
@@ -23,15 +23,14 @@ import io.xbot.tdlib.api.SearchCallMessages
 import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateNewMessage
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's CallList: the call history as live pages, all calls or the missed ones.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultCallListRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : CallListRepository {
     override fun callMessagesContext(onlyMissed: Boolean): PagedContext<Message, FoundMessages> = store.offsetContext(
         key = onlyMissed,

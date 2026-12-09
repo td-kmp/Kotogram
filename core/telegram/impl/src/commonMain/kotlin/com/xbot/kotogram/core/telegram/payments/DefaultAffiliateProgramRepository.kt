@@ -6,7 +6,7 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.FoundAffiliateProgramsKey
 import com.xbot.kotogram.core.telegram.store.connectingAffiliateProgram
 import com.xbot.kotogram.core.telegram.store.disconnectingAffiliateProgram
@@ -28,7 +28,6 @@ import io.xbot.tdlib.api.GetConnectedAffiliatePrograms
 import io.xbot.tdlib.api.SearchAffiliatePrograms
 import io.xbot.tdlib.api.SearchChatAffiliateProgram
 import io.xbot.tdlib.api.SetChatAffiliateProgram
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's EngineSuggestedStarRefBotsContext and EngineConnectedStarRefBotsContext.
@@ -36,8 +35,8 @@ import kotlinx.coroutines.flow.Flow
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultAffiliateProgramRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : AffiliateProgramRepository {
     override fun foundAffiliateProgramsContext(
         affiliate: AffiliateType,

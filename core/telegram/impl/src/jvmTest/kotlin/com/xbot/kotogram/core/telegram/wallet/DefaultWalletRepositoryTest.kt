@@ -37,7 +37,7 @@ class DefaultWalletRepositoryTest {
         val client = clientOf(account.id)
         val first = GetTonWalletTransactions(limit = 50)
         tdLib.results[first] = TonWalletTransactions(transactions = [transaction("a")])
-        tdLib.resultsByClass[SendTonWalletTransaction::class] = TonWalletTransferResult()
+        tdLib.results[SendTonWalletTransaction(regularTransactionData = byteArrayOf(1))] = TonWalletTransferResult()
         val wallet = account.test.walletRepository
 
         watching(wallet.tonWalletState().values()) { state ->

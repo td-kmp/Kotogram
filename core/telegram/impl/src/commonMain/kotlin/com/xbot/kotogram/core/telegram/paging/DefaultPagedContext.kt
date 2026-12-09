@@ -6,8 +6,8 @@ import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.ListSlot
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentList
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's list contexts: TDLib's pages, kept in AccountState while someone views them.
 internal class DefaultPagedContext<K, T, P>(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     private val key: K,
     private val slots: (AccountState) -> PersistentMap<K, ListSlot<T, P>>,
     private val setSlots: AccountState.(PersistentMap<K, ListSlot<T, P>>) -> AccountState,

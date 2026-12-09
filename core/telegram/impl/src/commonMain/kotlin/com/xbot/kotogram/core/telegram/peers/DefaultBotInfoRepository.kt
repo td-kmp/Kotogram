@@ -7,7 +7,7 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.BotMediaPreviewsKey
 import com.xbot.kotogram.core.telegram.store.addingMediaPreview
 import com.xbot.kotogram.core.telegram.store.deletingMediaPreviews
@@ -53,7 +53,6 @@ import io.xbot.tdlib.api.SetBotSettings
 import io.xbot.tdlib.api.SetMessageSenderBotVerification
 import io.xbot.tdlib.api.ToggleBotUsernameIsActive
 import io.xbot.tdlib.api.User
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,9 +67,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultBotInfoRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : BotInfoRepository {
     override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> =
         store.stateView(scope) { it.bots.allowedUsernamePremiumSuffixes }

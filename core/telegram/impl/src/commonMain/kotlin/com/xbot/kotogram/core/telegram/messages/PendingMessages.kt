@@ -2,7 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.MessageKey
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 @Inject
 @SingleIn(AccountScope::class)
 class PendingMessages(
-    store: AccountStore,
+    store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) {
     val pendingMessageCount: StateFlow<Map<Long, Int>> = store.view { it.pendingMessages.messageIds }

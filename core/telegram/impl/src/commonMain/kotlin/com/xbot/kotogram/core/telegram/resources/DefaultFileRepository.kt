@@ -8,6 +8,8 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
@@ -25,7 +27,6 @@ import io.xbot.tdlib.api.PreliminaryUploadFile
 import io.xbot.tdlib.api.ReadFilePart
 import io.xbot.tdlib.api.StorageStatistics
 import io.xbot.tdlib.api.UpdateFile
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +44,7 @@ import kotlinx.coroutines.withContext
 @Inject
 @SingleIn(AccountScope::class)
 class DefaultFileRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
     private val downloads: FileDownloads,
     private val inputFiles: InputFiles,
 ) : FileRepository {

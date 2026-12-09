@@ -5,6 +5,7 @@ import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ExposeImplBinding
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.DeleteMessages
 import io.xbot.tdlib.api.ToggleAllDownloadsArePaused
-import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
@@ -83,7 +83,7 @@ class DefaultSharedWakeupManager(
 
     fun update(
         id: AccountRecordId,
-        client: TdClient,
+        client: AccountClient,
         tasks: AccountTasks,
     ) = accounts.update { it.putting(id, AccountEntry(client, tasks)) }
 
@@ -96,7 +96,7 @@ class DefaultSharedWakeupManager(
 }
 
 private class AccountEntry(
-    val client: TdClient,
+    val client: AccountClient,
     val tasks: AccountTasks,
 )
 

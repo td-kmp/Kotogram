@@ -104,7 +104,7 @@ interface MessagesRepository {
     suspend fun resendMessages(
         chatId: Long,
         messageIds: List<Long>,
-    ): Either<TelegramError, List<Message>>
+    ): Either<TelegramError, List<Message?>>
 
     suspend fun editMessageText(
         chatId: Long,
@@ -126,7 +126,7 @@ interface MessagesRepository {
         options: MessageSendOptions?,
         sendCopy: Boolean,
         removeCaption: Boolean,
-    ): Either<TelegramError, List<Message>>
+    ): Either<TelegramError, List<Message?>>
 
     suspend fun viewMessages(
         chatId: Long,

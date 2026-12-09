@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
@@ -11,7 +12,6 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.GetContacts
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class ManagedContacts(
-    private val client: TdClient,
+    private val client: AccountClient,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
     override fun start() {

@@ -6,9 +6,8 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.toTelegramError
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.acknowledgingStoryPostResult
 import com.xbot.kotogram.core.telegram.store.fillingStory
 import dev.zacsweers.metro.ContributesBinding
@@ -43,19 +42,12 @@ import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryFullId
 import io.xbot.tdlib.api.StoryPrivacySettings
 import io.xbot.tdlib.api.ToggleStoryIsPostedToChatPage
-import io.xbot.tdlib.api.Update
-import io.xbot.tdlib.api.UpdateStoryPostFailed
-import io.xbot.tdlib.api.UpdateStoryPostSucceeded
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's stories in TelegramEngine.Messages and PendingStoryManager, over TDLib's stories.
@@ -64,9 +56,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<StoryRepository>())
 internal class DefaultStoryRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : StoryRepository {
 
     override val stealthMode: StateFlow<StoryStealthMode> = store.state

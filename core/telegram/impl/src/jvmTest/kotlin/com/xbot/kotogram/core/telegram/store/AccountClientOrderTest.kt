@@ -4,7 +4,6 @@ import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import io.xbot.tdlib.api.GetOption
 import io.xbot.tdlib.api.OptionValueInteger
 import io.xbot.tdlib.api.UpdateOption
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,15 +15,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
-class AccountStoreOrderTest {
+class AccountClientOrderTest {
     @Test
     fun anAnswerFindsEveryUpdateSentBeforeIt() = runTest {
         withContext(Dispatchers.Default) {
             val tdLib = FakeTdLib()
-            val client = TdClient.create(tdLib)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val store = AccountStore(client, scope)
-            store.start()
+            val store = AccountClient.Store()
+            val client = AccountClient(tdLib, scope, store)
             try {
                 repeat(ROUNDS) { round ->
                     repeat(UPDATES) {
@@ -35,8 +33,8 @@ class AccountStoreOrderTest {
                     assertEquals((round + 1L) * UPDATES, store.state.value.options.myUserId, "round $round")
                 }
             } finally {
-                scope.cancel()
                 withTimeoutOrNull(5.seconds) { client.close() }
+                scope.cancel()
             }
         }
     }

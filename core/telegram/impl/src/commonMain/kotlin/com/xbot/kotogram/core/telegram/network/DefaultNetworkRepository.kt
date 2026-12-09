@@ -2,7 +2,7 @@ package com.xbot.kotogram.core.telegram.network
 
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.ForScope
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 class DefaultNetworkRepository(
-    store: AccountStore,
+    store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : NetworkRepository {
     override val networkState: StateFlow<ConnectionState> = store.stateView(scope) { it.connectionState }

@@ -33,7 +33,6 @@ import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateClosed
 import io.xbot.tdlib.api.AuthorizationStateLoggingOut
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -149,7 +148,7 @@ class Accounts(
         val ids = records.records.map(AccountRecord::id) + listOfNotNull(records.currentAuth?.id)
         val gone = (opened.keys - ids.toSet()).mapNotNull(opened::remove)
         for (id in ids) {
-            if (id !in opened) opened[id] = follow(graphs.create(id, TdClient.create(tdLib)))
+            if (id !in opened) opened[id] = follow(graphs.create(id))
         }
         publish()
         gone.forEach(::close)

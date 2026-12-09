@@ -7,7 +7,8 @@ import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.StarTransactionsKey
 import com.xbot.kotogram.core.telegram.store.cancelingStarSubscription
 import dev.zacsweers.metro.ContributesBinding
@@ -17,7 +18,6 @@ import io.xbot.tdlib.api.EditStarSubscription
 import io.xbot.tdlib.api.GetStarSubscriptions
 import io.xbot.tdlib.api.GetStarTransactions
 import io.xbot.tdlib.api.MessageSender
-import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.ReuseStarSubscription
 import io.xbot.tdlib.api.StarAmount
 import io.xbot.tdlib.api.StarSubscription
@@ -26,7 +26,6 @@ import io.xbot.tdlib.api.StarTransaction
 import io.xbot.tdlib.api.StarTransactions
 import io.xbot.tdlib.api.TransactionDirection
 import io.xbot.tdlib.api.UpdateOwnedStarCount
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -38,8 +37,8 @@ import kotlinx.coroutines.flow.map
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultStarsRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : StarsRepository {
     override fun ownedStarCount(): Flow<StarAmount?> = flow {
         // Adapted from TDLib's StarManager.reload_owned_star_count: one transaction asked, the balance comes as an update.

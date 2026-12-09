@@ -4,7 +4,7 @@ import com.xbot.kotogram.core.telegram.account.ManagedOperation
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.fillingDownloads
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.ExposeImplBinding
@@ -16,7 +16,6 @@ import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.UpdateFileDownloads
-import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +27,8 @@ import kotlinx.coroutines.launch
 @SingleIn(AccountScope::class)
 @ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
 class FileDownloads(
-    private val client: TdClient,
-    private val store: AccountStore,
+    private val client: AccountClient,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
     val pausedFileIds: StateFlow<PersistentSet<Int>> = store.stateView(scope) { it.files.pausedFileIds }

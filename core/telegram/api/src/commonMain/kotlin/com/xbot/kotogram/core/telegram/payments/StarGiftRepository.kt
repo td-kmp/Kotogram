@@ -59,13 +59,6 @@ interface StarGiftRepository {
         payForUpgrade: Boolean,
     ): Either<TelegramError, Unit>
 
-    suspend fun giftPremiumWithStars(
-        userId: Long,
-        starCount: Long,
-        monthCount: Int,
-        text: FormattedText,
-    ): Either<TelegramError, Unit>
-
     suspend fun getPremiumGiftPaymentOptions(): Either<TelegramError, PremiumGiftPaymentOptions>
 
     suspend fun getReceivedGift(receivedGiftId: String): Either<TelegramError, ReceivedGift>

@@ -7,20 +7,20 @@ import arrow.core.right
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.DeleteFile
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.GetFile
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.job
 
-// Adapted from tdweb's TdClient.saveFile: a finished download moves into the browser's storage on its first read.
+// Adapted from tdweb's AccountClient.saveFile: a finished download moves into the browser's storage on its first read.
 internal class WebFileRepository(
     private val files: FileRepository,
     private val cache: WebFileCache,
-    private val client: TdClient,
+    private val client: AccountClient,
     private val scope: CoroutineScope,
     private val accountId: AccountRecordId,
     private val streams: FileStreams,

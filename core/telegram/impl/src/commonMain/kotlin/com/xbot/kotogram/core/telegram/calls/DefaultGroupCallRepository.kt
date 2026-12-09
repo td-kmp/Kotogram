@@ -8,8 +8,8 @@ import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
 import com.xbot.kotogram.core.telegram.store.acknowledgingPaidReaction
 import com.xbot.kotogram.core.telegram.store.fillingGroupCall
 import com.xbot.kotogram.core.telegram.store.fillingTopDonors
@@ -94,7 +94,6 @@ import io.xbot.tdlib.api.ToggleGroupCallScreenSharingIsPaused
 import io.xbot.tdlib.api.ToggleVideoChatEnabledStartNotification
 import io.xbot.tdlib.api.ToggleVideoChatMuteNewParticipants
 import io.xbot.tdlib.api.UpdateNewGroupCallPaidReaction
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -112,9 +111,9 @@ import kotlinx.coroutines.flow.stateIn
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class, binding = binding<GroupCallRepository>())
 internal class DefaultGroupCallRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : GroupCallRepository {
 
     override val groupCallMessageLevels: StateFlow<List<GroupCallMessageLevel>> =

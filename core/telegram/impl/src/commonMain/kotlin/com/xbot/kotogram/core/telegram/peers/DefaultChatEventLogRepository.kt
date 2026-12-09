@@ -4,7 +4,7 @@ import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.ChatEventLogKey
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -13,15 +13,14 @@ import io.xbot.tdlib.api.ChatEvent
 import io.xbot.tdlib.api.ChatEventLogFilters
 import io.xbot.tdlib.api.ChatEvents
 import io.xbot.tdlib.api.GetChatEventLog
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's ChannelAdminEventLogContext, over TDLib's event log.
 @Inject
 @SingleIn(AccountScope::class)
 @ContributesBinding(AccountScope::class)
 internal class DefaultChatEventLogRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : ChatEventLogRepository {
     override fun chatEventLogContext(
         chatId: Long,
