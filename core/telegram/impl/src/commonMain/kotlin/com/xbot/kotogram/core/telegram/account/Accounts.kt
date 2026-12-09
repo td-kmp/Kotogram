@@ -104,7 +104,7 @@ class Accounts(
         }
     }
 
-    // Workaround: the desktop JVM crashes if it exits while TDLib waits in td_receive.
+    // Adapted from TDLib's td_json_client.h and Java example: every client is closed before the process ends, for its databases' consistency.
     suspend fun closeAll() = withContext(confined) {
         scope.coroutineContext.cancelChildren()
         val toClose = opened.values.map(OpenAccount::graph) + closing
