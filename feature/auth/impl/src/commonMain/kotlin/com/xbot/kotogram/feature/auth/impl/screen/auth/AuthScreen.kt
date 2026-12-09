@@ -44,7 +44,6 @@ internal fun AuthScreen(
     val onFirstStep = !state.hasLeftFirstStep
 
     Box(modifier.fillMaxSize()) {
-        if (state.backStack.isEmpty()) return@Box
         AuthSteps(
             backStack = state.backStack,
             canUseQr = state.canUseQr,
@@ -113,7 +112,6 @@ private fun AuthSteps(
                 PhoneScreen(
                     viewModel = metroViewModel(),
                     canUseQr = canUseQr,
-                    onSubmit = { onAction(AuthScreenAction.OnEntrySubmitted) },
                     onQrLoginClick = { onAction(AuthScreenAction.OnQrLoginClick) },
                     footer = firstStepFooter,
                 )

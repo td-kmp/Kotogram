@@ -30,7 +30,7 @@ internal class FakeAccountRepository(
 
     override suspend fun restartAuth() {
         restarts++
-        auth?.authorizationState?.value = io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+        auth?.state?.value = io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
     }
 
     override suspend fun switchToAccount(id: AccountRecordId): Either<AccountError, Unit> = Unit.right()

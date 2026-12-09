@@ -36,7 +36,7 @@ class AuthViewModelTest {
 
     @Test
     fun pastAStepTheEntryIsThePhone() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber, AuthStep.Code],
             backStack(LoginFlow.QrCodeFirst),
@@ -45,7 +45,7 @@ class AuthViewModelTest {
 
     @Test
     fun aStepTheUserWentBackFromStaysHidden() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber],
             backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack),
@@ -54,12 +54,21 @@ class AuthViewModelTest {
 
     @Test
     fun aNewStepShowsAfterGoingBackFromAnother() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber, AuthStep.Password],
             backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack) {
-                repository.authorizationState.value = AuthorizationStateWaitPassword()
+                repository.state.value = AuthorizationStateWaitPassword()
             },
+        )
+    }
+
+    @Test
+    fun aStepTdlibSendsAgainShowsAgain() = runTest {
+        repository.state.value = waitCode
+        assertEquals(
+            [AuthStep.PhoneNumber, AuthStep.Code],
+            backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack) { repository.resendState() },
         )
     }
 
@@ -70,7 +79,7 @@ class AuthViewModelTest {
 
     @Test
     fun leavingTheQrCodeKeepsItsSignIn() = runTest {
-        repository.authorizationState.value =
+        repository.state.value =
             AuthorizationStateWaitOtherDeviceConfirmation(link = "tg://login")
         assertEquals(
             [AuthStep.PhoneNumber],
@@ -81,7 +90,7 @@ class AuthViewModelTest {
 
     @Test
     fun theQrCodePastAStepRestartsTheSignIn() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.QrCode],
             backStack(LoginFlow.QrCodeFirst, AuthScreenAction.OnQrLoginClick),
@@ -98,14 +107,14 @@ class AuthViewModelTest {
     fun leavingTheFirstStepIsForGood() = runTest {
         assertTrue(
             state(LoginFlow.QrCodeFirst, AuthScreenAction.OnPhoneLoginClick) {
-                repository.authorizationState.value = AuthorizationStateWaitPhoneNumber
+                repository.state.value = AuthorizationStateWaitPhoneNumber
             }.hasLeftFirstStep,
         )
     }
 
     @Test
     fun theFirstStepIsTdlibsNotTheEntrysGuess() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertFalse(state(LoginFlow.QrCodeFirst).hasLeftFirstStep)
     }
 

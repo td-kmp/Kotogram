@@ -64,20 +64,12 @@ import io.xbot.tdlib.api.CountryInfo
 internal fun PhoneScreen(
     viewModel: PhoneViewModel,
     canUseQr: Boolean,
-    onSubmit: () -> Unit,
     onQrLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
     footer: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
-    val submitted by rememberUpdatedState(onSubmit)
-    LaunchedEffect(state.isSubmitted) {
-        if (state.isSubmitted) {
-            submitted()
-            viewModel.onSubmitShown()
-        }
-    }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     PhoneScreenContent(
         state = state,

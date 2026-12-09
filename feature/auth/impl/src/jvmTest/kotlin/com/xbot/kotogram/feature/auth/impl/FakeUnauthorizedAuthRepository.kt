@@ -6,11 +6,22 @@ import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeRequestError
 import com.xbot.kotogram.core.telegram.auth.UnauthorizedAuthRepository
 import io.xbot.tdlib.api.AuthorizationState
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.merge
 
 @Suppress("TooManyFunctions")
 internal class FakeUnauthorizedAuthRepository : UnauthorizedAuthRepository {
-    override val authorizationState = MutableStateFlow<AuthorizationState>(AuthorizationStateWaitPhoneNumber)
+    val state = MutableStateFlow<AuthorizationState>(AuthorizationStateWaitPhoneNumber)
+
+    private val resent = MutableSharedFlow<AuthorizationState>(extraBufferCapacity = RESENT_CAPACITY)
+
+    override val authorizationState: Flow<AuthorizationState> = merge(state, resent)
+
+    fun resendState() {
+        val _ = resent.tryEmit(state.value)
+    }
 
     val phoneNumbers = mutableListOf<String>()
 
@@ -57,3 +68,5 @@ internal class FakeUnauthorizedAuthRepository : UnauthorizedAuthRepository {
         photo: ByteArray?,
     ) = Unit.right()
 }
+
+private const val RESENT_CAPACITY = 8

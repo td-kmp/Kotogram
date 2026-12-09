@@ -159,11 +159,9 @@ internal class PhoneViewModel(
         state.update { it.copy(isSubmitting = true, error = null) }
         authRepository.setAuthenticationPhoneNumber(phoneNumber.international).fold(
             ifLeft = { error -> state.update { it.copy(isSubmitting = false, error = error.localizedMessage()) } },
-            ifRight = { state.update { it.copy(isSubmitting = false, isSubmitted = true) } },
+            ifRight = { state.update { it.copy(isSubmitting = false) } },
         )
     }
-
-    fun onSubmitShown() = state.update { it.copy(isSubmitted = false) }
 
     @AssistedFactory
     @ViewModelAssistedFactoryKey(PhoneViewModel::class)

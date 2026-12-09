@@ -43,7 +43,7 @@ class PhoneViewModelTest {
 
     @Test
     fun aNumberDuringQrConfirmationGoesToTheNextAccount() = runTest {
-        repository.authorizationState.value =
+        repository.state.value =
             AuthorizationStateWaitOtherDeviceConfirmation(link = "tg://login")
         phoneScreen(
             { phoneNumber.setTextAndPlaceCursorAtEnd(entered.callingCode + entered.number) },

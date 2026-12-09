@@ -46,10 +46,13 @@ import io.xbot.tdlib.api.SetAuthenticationPhoneNumber
 import io.xbot.tdlib.api.SetProfilePhoto
 import io.xbot.tdlib.api.TdFunction
 import io.xbot.tdlib.api.TdObject
+import io.xbot.tdlib.api.UpdateAuthorizationState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's TelegramEngineUnauthorized.Auth and Authorization.swift, over TDLib's sign-in requests.
@@ -64,7 +67,11 @@ internal class DefaultUnauthorizedAuthRepository(
     private val registry: DataStore<AccountRecords>,
     private val photos: GeneratedPhotos,
 ) : UnauthorizedAuthRepository {
-    override val authorizationState: Flow<AuthorizationState> = client.authorizationState.filterNotNull()
+    // Adapted from Telegram X's MainActivity: every updateAuthorizationState counts, an unchanged one too.
+    override val authorizationState: Flow<AuthorizationState> = client.updates
+        .onSubscription { client.authorizationState.value?.let { emit(UpdateAuthorizationState(it)) } }
+        .filterIsInstance<UpdateAuthorizationState>()
+        .map { it.authorizationState }
 
     // Adapted from Telegram X's Tdlib.phoneNumberAuthenticationSettings: missed calls and the stored login tokens.
     override suspend fun setAuthenticationPhoneNumber(phoneNumber: String) = call(
