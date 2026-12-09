@@ -1,5 +1,9 @@
 package com.xbot.kotogram.core.telegram.account
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
@@ -53,6 +57,9 @@ import platform.Security.kSecReturnRef
 
 // Adapted from Apple's "Using Keys for Encryption": ECIES with AES-GCM by an EC key kept in the Keychain.
 @OptIn(ExperimentalForeignApi::class)
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class KeychainStorageCipher : StorageCipher {
     private val mutex = Mutex()
 

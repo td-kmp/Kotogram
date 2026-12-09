@@ -12,6 +12,7 @@ class AccountImageLoader(
     private val memoryCache: MemoryCache,
     private val keyPrefix: String,
     files: FileRepository,
+    source: TdlibFileSource,
 ) : AutoCloseable {
     val imageLoader: ImageLoader = ImageLoader.Builder(platformContext)
         .memoryCache(memoryCache)
@@ -19,7 +20,7 @@ class AccountImageLoader(
         .components {
             add(PhotoSizeMapper())
             add(TdlibFileKeyer(keyPrefix))
-            add(TdlibFileFetcher.Factory(files))
+            add(TdlibFileFetcher.Factory(files, source))
         }
         .build()
 

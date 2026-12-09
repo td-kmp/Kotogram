@@ -9,6 +9,7 @@ For the next agent or machine. Durable rules are in [CLAUDE.md](../CLAUDE.md). T
 - **Nullable fields from the new generator:** `forwardMessages` and `resendMessages` return `List<Message?>`; the rest drop nulls. A null `LanguagePackString.value` counts as `Deleted`.
 - **Bots only:** `setMessageReactions` and `giftPremiumWithStars` are gone from the repositories. Nothing called them.
 - **Sign-in:** `setAuthenticationPhoneNumber` sends the stored login tokens and allows missed calls, as Telegram X; #14's workaround is gone.
+- **Platform bindings are in the graph** (the developer's picks, design §13): per-platform containers and `@ContributesBinding` on platform classes, as the KotlinConf app; no `expect` function feeds the graph and the own `PlatformContext` is gone. Former utilities: `DataStoreFiles`, a `FileSystem` binding, KotlinCrypto's `CryptoRand`, `@ProxiesSupported`, `@SecureStorageLocation`, media's `TdlibFileSource`. Not committed yet.
 - **Checked:** every JVM test (impl 279, shared 6 with `AppGraphTest` on real TDLib, auth 88, chats 13, resources 30, media 3, navigation 5, components 42). `shared` compiles for Android, the iOS simulator and `iosArm64`, `web-app` for wasm, `android-app` and `jvm-app` compile. spotless and detekt are clean.
 - **Not run:** the desktop app and the apps on Android, iOS and the web.
 - **Findings in tdlib-kmp alpha05** (nothing filed):

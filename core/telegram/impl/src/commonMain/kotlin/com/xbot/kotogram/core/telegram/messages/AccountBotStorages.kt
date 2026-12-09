@@ -4,10 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.DataStoreFiles
 import com.xbot.kotogram.core.telegram.account.JsonSerializer
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.core.telegram.di.platformDataStore
-import com.xbot.kotogram.core.telegram.di.platformPreferencesDataStore
 import dev.zacsweers.metro.ForScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -23,12 +22,13 @@ class AccountBotStorages(
     @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val accountId: AccountRecordId,
     private val directories: AccountDirectories,
+    private val files: DataStoreFiles,
 ) {
     private val opening = Mutex()
     private var devices = persistentMapOf<Long, DataStore<Preferences>>()
 
     val biometrics: DataStore<BotBiometricsStates> by lazy {
-        platformDataStore(
+        files.open(
             location = directories.storage(accountId, BIOMETRICS),
             serializer = JsonSerializer(BotBiometricsStates.serializer(), BotBiometricsStates()),
             scope = scope,
@@ -36,7 +36,7 @@ class AccountBotStorages(
     }
 
     suspend fun device(botUserId: Long): DataStore<Preferences> = opening.withLock {
-        devices[botUserId] ?: platformPreferencesDataStore(
+        devices[botUserId] ?: files.openPreferences(
             location = directories.storage(accountId, "bot-$botUserId.preferences_pb"),
             scope = scope,
         ).also { devices = devices.putting(botUserId, it) }

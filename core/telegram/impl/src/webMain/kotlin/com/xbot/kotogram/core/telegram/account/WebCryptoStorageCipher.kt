@@ -3,6 +3,10 @@
 package com.xbot.kotogram.core.telegram.account
 
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.io.encoding.Base64
@@ -15,6 +19,9 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Adapted from the WebCrypto API's guide: an AES-GCM key the page can't read, kept by IndexedDB.
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class WebCryptoStorageCipher : StorageCipher {
     private val mutex = Mutex()
     private var key: JsAny? = null

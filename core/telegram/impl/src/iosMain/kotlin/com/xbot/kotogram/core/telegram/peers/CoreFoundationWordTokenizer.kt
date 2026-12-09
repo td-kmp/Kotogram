@@ -1,5 +1,9 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.useContents
@@ -17,6 +21,9 @@ import platform.CoreFoundation.kCFStringTokenizerUnitWord
 
 // Adapted from Telegram iOS's stringIndexTokens: CFStringTokenizer's words in the current locale.
 @OptIn(ExperimentalForeignApi::class)
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class CoreFoundationWordTokenizer : WordTokenizer {
     override fun words(string: String): List<String> {
         val text = CFStringCreateWithCString(null, string, kCFStringEncodingUTF8) ?: return []

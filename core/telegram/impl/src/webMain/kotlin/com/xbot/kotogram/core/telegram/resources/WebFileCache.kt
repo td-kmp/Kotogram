@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.Inject
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.ExperimentalWasmJsInterop
@@ -17,6 +18,7 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Adapted from tdweb's InboundFileSystem: a finished download's data, kept in OPFS under its remote id.
+@Inject
 internal class WebFileCache(
     private val accountId: AccountRecordId,
     private val directories: AccountDirectories,

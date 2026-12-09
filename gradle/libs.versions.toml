@@ -32,6 +32,7 @@ arrow = "2.2.3"
 kermit = "2.2.0"
 androidx-datastore = "1.3.0-rc01"
 okio = "3.18.2"
+kotlincrypto-random = "0.6.0"
 androidx-lifecycle = "2.11.0"
 androidx-window = "1.5.0"
 androidx-navigation3 = "1.2.0"
@@ -99,6 +100,7 @@ arrow-core = { group = "io.arrow-kt", name = "arrow-core", version.ref = "arrow"
 androidx-datastore-preferences-core = { group = "androidx.datastore", name = "datastore-preferences-core", version.ref = "androidx-datastore" }
 androidx-datastore-core-okio = { group = "androidx.datastore", name = "datastore-core-okio", version.ref = "androidx-datastore" }
 okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+kotlincrypto-random = { group = "org.kotlincrypto.random", name = "crypto-rand", version.ref = "kotlincrypto-random" }
 kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

@@ -755,6 +755,21 @@ A bridge in both directions would have cost more than the move itself: app singl
   - `AccountStoreOrderTest` became `AccountClientOrderTest`.
 - **#14's workaround is gone:** `setAuthenticationPhoneNumber` sends `PhoneNumberAuthenticationSettings` with missed calls and the stored login tokens, as Telegram X (`Tdlib.java:6061-6080`; research [08-auth.md](../research/core-telegram/08-auth.md) §10). Flash calls, the SIM flags and SMS Retriever stay off; Firebase is for official apps only.
 - **Bytes compare by content now,** so `FakeTdLib.resultsByClass` is gone and the two tests that needed it answer their request itself.
+
+**Platform bindings in the graph (2026-12-09, the developer's picks).** Before, 20 `expect` functions in impl, one in auth and a flag in media fed common `@Provides`, and an own `PlatformContext` carried Android's `Context` into them.
+- **Source:** Metro's [multiplatform docs](https://github.com/ZacSweers/metro/blob/main/docs/multiplatform.md): a graph in `commonMain` can't see platform contributions, so the graph is in the platform source set (ours are, in `shared`). The KotlinConf app does the rest this way: an `AndroidBindings`/`IosBindings`/`JvmBindings`/`WebBindings` container per platform, `@ContributesBinding` on its own platform classes (`OkioAssetStorage` in `nonWebMain`), `expect`/`actual` only for small functions outside the graph.
+- **Containers, one per platform** (the developer's pick): `{Platform}TelegramBindings` and `NonWebTelegramBindings` in impl, `{Platform}AuthBindings`, `{Platform}MediaBindings`. `{Platform}EnvironmentBindings` (data directory, `InitializationArguments`, `Flow<NetworkType>`) is split off because the test graphs replace exactly it, as they excluded `EnvironmentBindings` before.
+- **Own classes are contributed:** the storage ciphers, the device keys, the account directories, transliteration and word tokenizers, input files. `DefaultFileRepository` is the `FileRepository` everywhere but the web, where `WebFileRepository` wraps it with `priority` (Metro's `@ContributesBinding.priority`; the wrapped class keeps its own binding).
+- **Optional:** `PlatformLanguage?` comes from Android (API 33+) and iOS; JVM and web give none, and `DefaultLocalizationRepository` takes `= null` (Metro's optional bindings).
+- **Former utilities:**
+  - `platformDataStore`/`platformPreferencesDataStore` are `DataStoreFiles` (my own interface), `OkioDataStoreFiles` in `nonWebMain` and `OpfsDataStoreFiles` on the web;
+  - `systemFileSystem` is a `FileSystem` binding per platform;
+  - `secureRandomBytes` is KotlinCrypto's `CryptoRand` (`org.kotlincrypto.random:crypto-rand` 0.6.0, the developer's pick);
+  - `platformSupportsProxies` and the secure storage's location are qualified bindings (`@ProxiesSupported`, `@SecureStorageLocation`);
+  - the web's TDLib worker is a `Worker` binding;
+  - media's `platformReadsFilePaths` is a `TdlibFileSource` (paths in `nonWebMain`, `readFilePart` on the web), the shape of KotlinConf's `AssetStorage`.
+- **detekt:** `FunctionOnlyReturningConstant` ignores `@Provides`, so a provider may return a constant.
+- **Checked:** spotless, detekt; JVM tests of impl (279), auth (88), media (3), shared (6, `AppGraphTest`); `shared` for Android, the iOS simulator and `iosArm64`, `web-app` for wasm, `android-app`, `jvm-app` (Metro checks each platform graph there). An auth screenshot test failed once on Compose's `SnapshotStateObserver` threading and passed on the rerun.
 - **Nullable fields:**
   - `forwardMessages` and `resendMessages` return `List<Message?>`. td_api.tl says null takes the place of a message that couldn't be sent.
   - The album, a history page and the scheduled messages drop nulls.

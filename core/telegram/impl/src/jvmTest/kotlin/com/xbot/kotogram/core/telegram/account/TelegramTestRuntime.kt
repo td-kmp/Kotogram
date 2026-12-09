@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.xbot.kotogram.core.telegram.ApplicationBindings
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.di.AccountGraph
-import com.xbot.kotogram.core.telegram.di.platformAccountRecordsStorage
+import com.xbot.kotogram.core.telegram.di.NonWebTelegramBindings
 import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
 import dev.zacsweers.metro.createGraphFactory
@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.FileSystem
 import okio.Path.Companion.toPath
 import kotlin.time.Duration.Companion.seconds
 
@@ -105,7 +106,10 @@ internal fun runTelegram(
             val networkTypes = MutableSharedFlow<NetworkType>(replay = 1).apply { tryEmit(networkType) }
             val storageScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val registry: DataStore<AccountRecords> =
-                DataStoreFactory.create(storage = platformAccountRecordsStorage(root), scope = storageScope)
+                DataStoreFactory.create(
+                    storage = NonWebTelegramBindings.accountRecordsStorage(FileSystem.SYSTEM, root),
+                    scope = storageScope,
+                )
             registry.updateData(before)
             // Workaround: DataStore holds its file until its scope ends, so a restart in one process needs its own scope.
             val preferences = PreferenceDataStoreFactory.createWithPath(scope = storageScope) {

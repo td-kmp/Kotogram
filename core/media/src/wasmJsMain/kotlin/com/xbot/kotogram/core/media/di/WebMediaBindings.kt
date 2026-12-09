@@ -1,0 +1,14 @@
+package com.xbot.kotogram.core.media.di
+
+import coil3.PlatformContext
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+object WebMediaBindings {
+    @Provides
+    fun platformContext(): PlatformContext = PlatformContext.INSTANCE
+}

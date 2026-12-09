@@ -4,6 +4,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.memory.MemoryCache
 import com.xbot.kotogram.core.media.image.AccountImageLoader
+import com.xbot.kotogram.core.media.image.TdlibFileSource
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.resources.FileRepository
@@ -22,7 +23,9 @@ object AccountMediaBindings {
         memoryCache: MemoryCache,
         accountId: AccountRecordId,
         files: FileRepository,
-    ): AccountImageLoader = AccountImageLoader(context, memoryCache, keyPrefix = "account-${accountId.value}_", files)
+        source: TdlibFileSource,
+    ): AccountImageLoader =
+        AccountImageLoader(context, memoryCache, keyPrefix = "account-${accountId.value}_", files, source)
 
     @Provides
     @SingleIn(AccountScope::class)

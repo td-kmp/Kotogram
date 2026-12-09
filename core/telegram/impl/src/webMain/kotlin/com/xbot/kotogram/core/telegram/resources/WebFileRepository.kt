@@ -6,8 +6,13 @@ import arrow.core.raise.ensure
 import arrow.core.right
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.DeleteFile
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.GetFile
@@ -16,12 +21,15 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.job
 
-// Adapted from tdweb's AccountClient.saveFile: a finished download moves into the browser's storage on its first read.
+// Adapted from tdweb's TdClient.saveFile: a finished download moves into the browser's storage on its first read.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, priority = 1)
 internal class WebFileRepository(
-    private val files: FileRepository,
+    private val files: DefaultFileRepository,
     private val cache: WebFileCache,
     private val client: AccountClient,
-    private val scope: CoroutineScope,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
     private val accountId: AccountRecordId,
     private val streams: FileStreams,
 ) : FileRepository by files {

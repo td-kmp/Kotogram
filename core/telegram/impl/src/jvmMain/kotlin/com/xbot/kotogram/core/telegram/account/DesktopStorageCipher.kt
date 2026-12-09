@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.kotlincrypto.random.CryptoRand
 import java.security.GeneralSecurityException
 import java.util.Base64
 import javax.crypto.AEADBadTagException
@@ -64,7 +65,7 @@ internal class DesktopStorageCipher(
     }
 
     private fun created(): SecretKey {
-        val bytes = secureRandomBytes(KEY_SIZE)
+        val bytes = CryptoRand.Default.nextBytes(ByteArray(KEY_SIZE))
         if (!secretStore("written") { write(Base64.getEncoder().encodeToString(bytes)) }) {
             throw StorageCipherException("The system's secret store didn't keep the key")
         }

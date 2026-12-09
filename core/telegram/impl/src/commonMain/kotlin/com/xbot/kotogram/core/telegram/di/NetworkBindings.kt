@@ -24,11 +24,12 @@ object NetworkBindings {
         preferences: DataStore<Preferences>,
         appClient: AppClient,
         bindings: ApplicationBindings,
+        @ProxiesSupported areProxiesSupported: Boolean,
     ): DefaultProxyRepository = DefaultProxyRepository(
         appScope = appScope,
         preferences = preferences,
         appClient = appClient,
-        areProxiesSupported = platformSupportsProxies,
+        areProxiesSupported = areProxiesSupported,
         webProxyCarrierHost = bindings.webProxyCarrierHost,
     )
 

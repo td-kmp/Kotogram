@@ -3,12 +3,19 @@ package com.xbot.kotogram.core.telegram.resources
 import arrow.core.Either
 import arrow.core.left
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.WebFile
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileLocal
 
 // Adapted from tdweb's inputFileBlob: a picked file is mounted in the worker with WORKERFS, read as TDLib reads it.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class MountedInputFiles(
     private val files: WorkerFiles,
 ) : InputFiles {

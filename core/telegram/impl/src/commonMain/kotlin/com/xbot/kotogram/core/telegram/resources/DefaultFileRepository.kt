@@ -10,6 +10,8 @@ import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
 import com.xbot.kotogram.core.telegram.extensions.updatesOf
 import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
@@ -42,7 +44,9 @@ import kotlinx.coroutines.withContext
 // Adapted from TelegramCore's TelegramEngine.Resources: fetches by priority, statuses, data and storage, over TDLib's files.
 @Suppress("TooManyFunctions")
 @Inject
+@ExposeImplBinding
 @SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 class DefaultFileRepository(
     private val client: AccountClient,
     private val downloads: FileDownloads,

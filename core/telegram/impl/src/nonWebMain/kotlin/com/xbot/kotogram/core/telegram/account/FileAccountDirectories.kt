@@ -1,12 +1,20 @@
 package com.xbot.kotogram.core.telegram.account
 
 import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class FileAccountDirectories(
-    private val root: String,
+    @TelegramDataDirectory private val root: String,
 ) : AccountDirectories {
     override fun database(id: AccountRecordId): String = "${directory(id)}/db"
 

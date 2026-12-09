@@ -1,7 +1,6 @@
 package com.xbot.kotogram.core.telegram.account
 
 import androidx.datastore.core.DataStore
-import com.xbot.kotogram.core.telegram.di.platformDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.serializer
+import okio.FileSystem
 import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.Test
@@ -44,7 +44,7 @@ class EncryptedSerializerTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val serializer = EncryptedSerializer(JsonSerializer(String.serializer(), ""), cipher)
         return try {
-            block(platformDataStore(location, serializer, scope))
+            block(OkioDataStoreFiles(FileSystem.SYSTEM).open(location, serializer, scope))
         } finally {
             scope.coroutineContext.job.cancelAndJoin()
         }

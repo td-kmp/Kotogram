@@ -42,6 +42,7 @@ kotlin {
     sourceSets {
         getByName("nonWebMain").dependencies {
             implementation(libs.kotlinx.io.core)
+            implementation(libs.kotlincrypto.random)
         }
         getByName("webMain").dependencies {
             implementation(libs.kotlinx.browser)

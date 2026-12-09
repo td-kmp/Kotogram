@@ -5,13 +5,15 @@ package com.xbot.kotogram.core.telegram.account
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.core.telegram.di.EnvironmentBindings
+import com.xbot.kotogram.core.telegram.di.JvmEnvironmentBindings
+import com.xbot.kotogram.core.telegram.di.JvmTelegramBindings
+import com.xbot.kotogram.core.telegram.di.NonWebTelegramBindings
+import com.xbot.kotogram.core.telegram.di.ProxiesSupported
+import com.xbot.kotogram.core.telegram.di.SecureStorageLocation
 import com.xbot.kotogram.core.telegram.di.StorageBindings
-import com.xbot.kotogram.core.telegram.di.TdLibBindings
 import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.network.DefaultSharedWakeupManager
-import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
 import com.xbot.kotogram.core.telegram.network.ProxyRepository
 import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
 import com.xbot.kotogram.core.telegram.notifications.DeviceTokenRegistration
@@ -28,8 +30,17 @@ import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.NetworkType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import okio.FileSystem
 
-@DependencyGraph(AppScope::class, excludes = [EnvironmentBindings::class, StorageBindings::class, TdLibBindings::class])
+@DependencyGraph(
+    AppScope::class,
+    excludes = [
+        JvmEnvironmentBindings::class,
+        JvmTelegramBindings::class,
+        NonWebTelegramBindings::class,
+        StorageBindings::class,
+    ],
+)
 internal interface TestAppGraph : CloseableGraph {
     val accounts: Accounts
     val deviceTokenRegistration: DeviceTokenRegistration
@@ -45,11 +56,20 @@ internal interface TestAppGraph : CloseableGraph {
     val appScope: CoroutineScope
 
     @Provides
+    fun fileSystem(): FileSystem = FileSystem.SYSTEM
+
+    @Provides
     @SingleIn(AppScope::class)
-    fun networkTypeManager(
-        @ForScope(AppScope::class) appScope: CoroutineScope,
-        networkTypes: Flow<NetworkType>,
-    ): NetworkTypeManager = NetworkTypeManager(appScope, networkTypes)
+    fun deviceEncryptionKey(@TelegramDataDirectory root: String): DeviceEncryptionKey =
+        FileDeviceEncryptionKey("$root/device.key")
+
+    @Provides
+    @ProxiesSupported
+    fun proxiesSupported(): Boolean = true
+
+    @Provides
+    @SecureStorageLocation
+    fun secureStorageLocation(@TelegramDataDirectory root: String): String = "$root/secure_storage"
 
     @DependencyGraph.Factory
     fun interface Factory {

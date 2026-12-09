@@ -25,6 +25,8 @@ style:
     ignoreAnnotated: ['Composable', 'Preview']
   UnusedPrivateFunction:
     ignoreAnnotated: ['Preview']
+  FunctionOnlyReturningConstant:
+    ignoreAnnotated: ['Provides']
   ForbiddenComment:
     comments:
       - value: '\A'

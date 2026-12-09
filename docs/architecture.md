@@ -80,7 +80,7 @@ The design and what the move taught are in [design/architecture-rework.md](desig
 - **An `AppGraph` per platform** in `shared` (`createAppGraph`; Android's takes `Context`).
 - **An `AccountGraph` extension per TDLib client** in `core:telegram:impl`, created through `AccountGraph.Factory` and closed by `Accounts` after its client. It starts itself: `@OnGraphInit` runs `AccountStartup`.
 - **Classes are `@Inject`**, with `@SingleIn(AppScope::class)` or `@SingleIn(AccountScope::class)`, and contribute themselves: `@ContributesBinding`, `@ContributesIntoSet`, `@ContributesIntoMap`.
-- **What isn't a constructor is `@Provides`** in a `@BindingContainer`, one per area. Platform functions take `PlatformContext`.
+- **What isn't a constructor is `@Provides`** in a `@BindingContainer`, one per area. Platform bindings live in platform source sets: `@ContributesBinding` on an own platform class, otherwise a `{Platform}{Area}Bindings` container (`{Platform}EnvironmentBindings` for what tests replace), as the KotlinConf app.
 - **Visibility.** `metro.generateContributionProviders=true`, so an implementation behind an interface stays `internal`. A type others inject by its concrete type is public, with `internal` members. A contributed class that is also injected by its own type needs `@ExposeImplBinding`.
 - **ViewModels** are `@ContributesIntoMap(AccountScope::class)` with `@ViewModelKey`, or assisted for a `SavedStateHandle` or arguments. Entries call `metroViewModel()` and `assistedMetroViewModel()`. The shell provides `LocalMetroViewModelFactory` per account.
 - **Startup** that must run with the graph is `@OnGraphInit` on a contributed interface.
@@ -323,8 +323,8 @@ Androidx habits, applied:
 - **One responsibility per class.** A new entity is one more reducer in the list, not one more branch.
 - **Extensions live in each module's `extensions` package, one `<Receiver>Ext.kt` per receiver type** (`ErrorExt`, `TdSenderExt`,
   `NavigatorExt`), never `util/`. A private member extension that is an implementation detail of one class stays in that class.
-- **`platform*` lives in each module's `di` package**: the `expect` declaration and its `actual`s. A platform class it builds
-  (`DirectoryAccountStorage`) stays with its entity.
+- **A platform's containers live in its `di` package**; a platform class stays with its entity and contributes itself.
+  `expect`/`actual` is only for platform functions outside the graph (`core:resources`' date formats).
 
 - Prefer `internal`. Feature implementation details, repository implementations and helpers **must**
   be `internal`.
