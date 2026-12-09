@@ -1,5 +1,9 @@
 package com.xbot.kotogram.shared.root
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,171 +13,108 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
-import coil3.ImageLoader
+import androidx.navigation3.ui.NavDisplay
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.LocalImageLoader
-import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.navigation.DefaultNavigator
 import com.xbot.kotogram.core.navigation.NavKey
 import com.xbot.kotogram.core.navigation.NavigationSuiteDisplay
 import com.xbot.kotogram.core.navigation.rememberNavigationState
 import com.xbot.kotogram.core.navigation.rememberSharedViewModelStoreNavEntryDecorator
+import com.xbot.kotogram.core.resources.ProvideLocalization
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.emptypeer_description
 import com.xbot.kotogram.core.resources.stringResource
-import com.xbot.kotogram.core.telegram.account.Account
-import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.di.AccountGraph
-import com.xbot.kotogram.core.telegram.extensions.authorizationState
-import com.xbot.kotogram.core.telegram.extensions.isLoginStep
 import com.xbot.kotogram.feature.auth.api.AuthRoute
-import com.xbot.kotogram.feature.auth.impl.navigation.authEntries
-import com.xbot.kotogram.feature.auth.impl.navigation.authNavKeys
 import com.xbot.kotogram.feature.chats.api.ChatListRoute
-import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
-import com.xbot.kotogram.feature.chats.impl.navigation.chatsEntries
-import com.xbot.kotogram.feature.chats.impl.navigation.chatsNavKeys
-import com.xbot.kotogram.feature.settings.api.SettingsRoute
-import com.xbot.kotogram.feature.settings.impl.navigation.settingsEntries
-import com.xbot.kotogram.feature.settings.impl.navigation.settingsNavKeys
-import com.xbot.kotogram.shared.screen.splash.SplashScreen
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.serialization.modules.plus
 
+// Adapted from Bitwarden's RootNavScreen: the root back stack is the state's routes, replaced when the state changes.
 @Composable
 internal fun RootNavigation(
-    accounts: Accounts,
+    state: RootNavState.Ready,
+    navEntries: NavEntries,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val active by accounts.active.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-
-    Surface(modifier.fillMaxSize()) {
-        val primary = active.primary
-        val auth = active.signIn
-        when {
-            primary != null -> AuthorizedContext(primary, covered = auth != null)
-            auth == null -> SplashScreen()
-        }
-
-        if (auth != null) {
-            val onRootBack: (() -> Unit)? = if (primary != null) {
-                { scope.launch { accounts.cancelNewAuth() } }
-            } else {
-                null
-            }
-            UnauthorizedContext(auth, onRootBack)
-        }
-    }
-}
-
-// Adapted from Telegram for iOS's AuthorizedApplicationContext: an account is shown only once it is signed in.
-@Composable
-private fun AuthorizedContext(
-    account: Account,
-    covered: Boolean,
-) {
-    key(account.id) {
-        ProvideAccountGraph(account.graph) { destinations ->
-            AccountNavigation(destinations, root = ChatListRoute(), covered = covered, onRootBack = null)
-        }
-    }
-}
-
-// Adapted from Telegram for iOS's UnauthorizedApplicationContext: it holds only the sign-in, to its end.
-@Composable
-private fun UnauthorizedContext(
-    auth: AccountGraph,
-    onRootBack: (() -> Unit)?,
-) {
-    key(auth.id) {
-        val started by produceState(auth.authorizationState.value.isLoginStep, auth) {
-            auth.authorizationState.first { it.isLoginStep }
-            value = true
-        }
-        ProvideAccountGraph(auth) { destinations ->
-            if (started) {
-                AccountNavigation(destinations, root = AuthRoute, covered = false, onRootBack = onRootBack)
-            } else {
-                SplashScreen()
-            }
-        }
+    ProvideLocalization(state.localization) {
+        NavDisplay(
+            backStack = state.routes,
+            modifier = modifier.fillMaxSize(),
+            onBack = onBack,
+            entryDecorators = [
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ],
+            transitionSpec = { RootTransition },
+            popTransitionSpec = { RootTransition },
+            predictivePopTransitionSpec = { RootTransition },
+            entryProvider = entryProvider {
+                entry<RootRoute.Authorized>(clazzContentKey = { "authorized-${it.account.id.value}" }) { route ->
+                    AccountContent(route.account.graph, navEntries, root = ChatListRoute())
+                }
+                entry<RootRoute.Unauthorized>(clazzContentKey = { "unauthorized-${it.graph.id.value}" }) { route ->
+                    AccountContent(route.graph, navEntries, root = AuthRoute)
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun ProvideAccountGraph(
+private fun AccountContent(
     graph: AccountGraph,
-    content: @Composable (destinations: List<NavigationSuiteDestination>) -> Unit,
+    navEntries: NavEntries,
+    root: NavKey,
 ) {
     CompositionLocalProvider(LocalMetroViewModelFactory provides graph.metroViewModelFactory) {
-        AccountShell(content = content)
+        AccountShell { shell -> AccountNavigation(shell, navEntries, root) }
     }
 }
 
 @Composable
 private fun AccountShell(
-    shell: AccountShellViewModel = metroViewModel(viewModelStoreOwner = rememberViewModelStoreOwner()),
-    content: @Composable (destinations: List<NavigationSuiteDestination>) -> Unit,
+    shell: AccountShellViewModel = metroViewModel(),
+    content: @Composable (shell: AccountShellViewModel) -> Unit,
 ) {
     CompositionLocalProvider(LocalImageLoader provides shell.imageLoader) {
-        Surface(Modifier.fillMaxSize()) { content(shell.destinations) }
+        Surface(Modifier.fillMaxSize()) { content(shell) }
     }
 }
 
 @Composable
 private fun AccountNavigation(
-    destinations: List<NavigationSuiteDestination>,
+    shell: AccountShellViewModel,
+    navEntries: NavEntries,
     root: NavKey,
-    covered: Boolean,
-    onRootBack: (() -> Unit)?,
 ) {
-    val state = rememberNavigationState(startRoute = root, serializersModule = AccountNavKeys)
+    val state = rememberNavigationState(startRoute = root, serializersModule = navEntries.navKeys)
     val navigator = remember(state) { DefaultNavigator(state) }
-
-    if (onRootBack != null) {
-        NavigationBackHandler(
-            state = rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = navigator.backStack.size <= 1,
-            onBackCompleted = onRootBack,
-        )
-    }
-
-    val entries = remember {
-        entryProvider<NavKey> {
-            authEntries()
-            chatsEntries()
-            settingsEntries()
-        }
-    }
+    val chatFolders by shell.chatFolders.collectAsStateWithLifecycle()
     NavigationSuiteDisplay(
         state = state,
         navigator = navigator,
-        destinations = destinations,
-        entryProvider = entries,
+        items = topLevelNavItems(chatFolders),
+        searchItem = searchNavItem(),
+        entryProvider = navEntries.provider,
         entryDecorators = {
-            [rememberSaveableStateHolderNavEntryDecorator(), rememberSharedViewModelStoreNavEntryDecorator()]
+            [
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberSharedViewModelStoreNavEntryDecorator()
+            ]
         },
         placeholder = { ListDetailPlaceholder() },
-        visible = !covered,
     )
 }
 
@@ -191,6 +132,6 @@ private fun ListDetailPlaceholder() {
     }
 }
 
-private val PlaceholderShape = RoundedCornerShape(16.dp)
+private val RootTransition: ContentTransform = fadeIn() togetherWith fadeOut()
 
-private val AccountNavKeys = authNavKeys + chatsNavKeys + settingsNavKeys
+private val PlaceholderShape = RoundedCornerShape(16.dp)

@@ -28,12 +28,12 @@ import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chatlist_filter_all
 import com.xbot.kotogram.core.resources.stringResource
+import com.xbot.kotogram.core.telegram.extensions.hasUnmutedUnread
+import com.xbot.kotogram.core.telegram.extensions.unreadCount
 import com.xbot.kotogram.core.telegram.peers.ChatFolderEntry
 import com.xbot.kotogram.feature.chats.impl.component.customEmojiContent
 import com.xbot.kotogram.feature.chats.impl.component.toPreviewString
 import com.xbot.kotogram.feature.chats.impl.extensions.customEmojiIds
-import com.xbot.kotogram.feature.chats.impl.extensions.hasUnmutedUnread
-import com.xbot.kotogram.feature.chats.impl.extensions.unreadCount
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.Sticker
 

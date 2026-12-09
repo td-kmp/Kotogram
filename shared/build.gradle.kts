@@ -44,6 +44,7 @@ kotlin {
             api(projects.core.telegram.impl)
             api(libs.metro.runtime)
             implementation(projects.core.designsystem.components)
+            implementation(projects.core.designsystem.icons)
             implementation(projects.core.media)
             implementation(projects.core.navigation.impl)
             implementation(projects.core.resources)

@@ -10,7 +10,7 @@ import kotlin.test.Test
 class ChatsNavigationTest {
     @Test
     fun `every entry is made and hashed as NavDisplay does`() {
-        val screens = entryProvider<NavKey> { chatsEntries() }
+        val screens = entryProvider<NavKey> { with(ChatsEntryProviderInstaller()) { install() } }
         listOf(ChatListRoute(), ChatSearchRoute, ChatRoute(chatId = 1)).forEach { screens(it).hashCode() }
     }
 }

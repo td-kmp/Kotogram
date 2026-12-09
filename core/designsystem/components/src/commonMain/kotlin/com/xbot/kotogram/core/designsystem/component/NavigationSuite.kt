@@ -102,14 +102,6 @@ data class NavigationSuiteBadge(
     val muted: Boolean,
 )
 
-interface NavigationSuiteDestination {
-    val key: Any
-    val isSearch: Boolean get() = false
-
-    @Composable
-    fun item(): NavigationSuiteItem
-}
-
 @Stable
 class NavigationSuiteSearch(
     val key: Any,

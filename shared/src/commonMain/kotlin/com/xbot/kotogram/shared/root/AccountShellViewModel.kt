@@ -2,23 +2,21 @@ package com.xbot.kotogram.shared.root
 
 import androidx.lifecycle.ViewModel
 import coil3.ImageLoader
-import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.telegram.di.AccountScope
-import com.xbot.kotogram.feature.chats.api.ChatListRoute
-import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
-import com.xbot.kotogram.feature.settings.api.SettingsRoute
+import com.xbot.kotogram.core.telegram.peers.ChatFolderRepository
+import com.xbot.kotogram.core.telegram.peers.ChatFolders
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlin.reflect.KClass
+import kotlinx.coroutines.flow.StateFlow
 
+// Adapted from Now in Android's NiaAppState: the shell loads what its tabs show, the features give only screens.
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AccountScope::class)
 internal class AccountShellViewModel(
     val imageLoader: ImageLoader,
-    destinations: Set<NavigationSuiteDestination>,
+    folderRepository: ChatFolderRepository,
 ) : ViewModel() {
-    val destinations: List<NavigationSuiteDestination> = destinations.sortedBy { TopLevelOrder.indexOf(it.key::class) }
+    val chatFolders: StateFlow<ChatFolders?> = folderRepository.folders
 }
-private val TopLevelOrder: List<KClass<*>> = [ChatListRoute::class, SettingsRoute::class, ChatSearchRoute::class]

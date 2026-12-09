@@ -16,7 +16,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +30,6 @@ import androidx.navigation3.ui.NavDisplay
 import com.xbot.kotogram.core.designsystem.animation.rememberNavTransitions
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteBar
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteBarLayout
-import com.xbot.kotogram.core.designsystem.component.NavigationSuiteDestination
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteItem
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteScaffold
 import com.xbot.kotogram.core.designsystem.component.NavigationSuiteSearch
@@ -44,11 +42,11 @@ import kotlin.reflect.KClass
 fun NavigationSuiteDisplay(
     state: NavigationState,
     navigator: DefaultNavigator,
-    destinations: List<NavigationSuiteDestination>,
+    items: List<NavigationSuiteItem>,
+    searchItem: NavigationSuiteItem?,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     entryDecorators: @Composable () -> List<NavEntryDecorator<NavKey>>,
     placeholder: @Composable () -> Unit,
-    visible: Boolean = true,
 ) {
     val type = currentNavigationSuiteType()
     SideEffect { state.returnsToStartTab = type.returnsToStartTab }
@@ -58,7 +56,7 @@ fun NavigationSuiteDisplay(
             if (navigator.currentTopLevel == null) {
                 Scenes(entries, navigator, suite = null, placeholder = placeholder)
             } else {
-                val suite = rememberSuite(type, state, destinations)
+                val suite = rememberSuite(type, state, items, searchItem)
                 NavigationSuiteScaffold(
                     type = type,
                     items = suite.items,
@@ -67,7 +65,6 @@ fun NavigationSuiteDisplay(
                     onSelectChild = { key -> navigator.navigate(key as NavKey) },
                     search = suite.search,
                     atRoot = state.currentStack.size == 1,
-                    visible = visible,
                 ) {
                     Scenes(entries, navigator, suite, placeholder)
                 }
@@ -88,10 +85,9 @@ private class Suite(
 private fun rememberSuite(
     type: NavigationSuiteType,
     state: NavigationState,
-    destinations: List<NavigationSuiteDestination>,
+    items: List<NavigationSuiteItem>,
+    searchItem: NavigationSuiteItem?,
 ): Suite {
-    val items = destinations.filterNot { it.isSearch }.map { key(it.key) { it.item() } }
-    val searchItem = destinations.firstOrNull { it.isSearch }?.let { key(it.key) { it.item() } }
     val query = rememberTextFieldState()
     val search = remember(searchItem?.key, searchItem?.label, query) {
         searchItem?.let { NavigationSuiteSearch(it.key, query, it.label) }
