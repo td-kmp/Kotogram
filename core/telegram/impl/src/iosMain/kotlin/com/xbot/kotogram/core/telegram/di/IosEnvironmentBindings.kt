@@ -39,7 +39,6 @@ object IosEnvironmentBindings {
         return InitializationArguments.of(
             systemLanguageCode = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en",
             deviceModel = device.model,
-            systemVersion = "${device.systemName} ${device.systemVersion}",
             applicationVersion =
                 NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "",
         )

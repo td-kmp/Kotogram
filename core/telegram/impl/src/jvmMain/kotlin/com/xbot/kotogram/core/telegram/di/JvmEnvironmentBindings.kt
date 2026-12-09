@@ -17,6 +17,10 @@ import io.xbot.tdlib.api.NetworkType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.Locale
 
@@ -32,8 +36,7 @@ object JvmEnvironmentBindings {
     @SingleIn(AppScope::class)
     fun initializationArguments(): InitializationArguments = InitializationArguments.of(
         systemLanguageCode = Locale.getDefault().toLanguageTag(),
-        deviceModel = "Desktop",
-        systemVersion = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
+        deviceModel = deviceModel(),
         applicationVersion = System.getProperty("jpackage.app-version") ?: "dev",
     )
 
@@ -65,3 +68,25 @@ private fun appDataDirectory(): File {
         else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share")
     }
 }
+
+// Adapted from Telegram Desktop's DeviceModelPretty: the Mac's name and chip from system_profiler, "Desktop" elsewhere.
+private fun deviceModel(): String =
+    if (System.getProperty("os.name").startsWith("Mac")) macModel() ?: "Mac" else "Desktop"
+
+private fun macModel(): String? = runCatching {
+    val process = ProcessBuilder("system_profiler", "-json", "SPHardwareDataType", "-detailLevel", "mini")
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    val _ = process.waitFor()
+    val hardware = Json.parseToJsonElement(
+        output,
+    ).jsonObject["SPHardwareDataType"]?.jsonArray?.firstOrNull()?.jsonObject
+    val name = hardware?.get("machine_name")?.jsonPrimitive?.content.orEmpty()
+    val chip = hardware?.get("chip_type")?.jsonPrimitive?.content.orEmpty()
+    when {
+        name.isEmpty() -> null
+        chip.startsWith("Apple ") -> name + chip.removePrefix("Apple")
+        else -> name
+    }
+}.getOrNull()

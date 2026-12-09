@@ -29,7 +29,6 @@ object AndroidEnvironmentBindings {
     fun initializationArguments(context: Context): InitializationArguments = InitializationArguments.of(
         systemLanguageCode = Locale.getDefault().toLanguageTag(),
         deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-        systemVersion = "Android ${Build.VERSION.RELEASE}",
         applicationVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
     )
 

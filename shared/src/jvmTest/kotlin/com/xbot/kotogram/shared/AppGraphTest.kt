@@ -79,6 +79,5 @@ private val testArguments = InitializationArguments(
     useTestDc = true,
     systemLanguageCode = "en",
     deviceModel = "kotogram test",
-    systemVersion = "jvm",
     applicationVersion = "test",
 )

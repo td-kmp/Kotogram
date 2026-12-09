@@ -23,11 +23,23 @@ object WebEnvironmentBindings {
     @SingleIn(AppScope::class)
     fun initializationArguments(): InitializationArguments = InitializationArguments.of(
         systemLanguageCode = window.navigator.language,
-        deviceModel = "Web",
-        systemVersion = window.navigator.userAgent,
+        deviceModel = browserName(window.navigator.userAgent),
         applicationVersion = "web",
     )
 
     @Provides
     fun networkTypes(): Flow<NetworkType> = BrowserNetworkMonitor().networkTypes()
 }
+
+private fun browserName(userAgent: String): String = BROWSERS.firstNotNullOfOrNull { browser ->
+    Regex("${browser.second}/(\\d+)").find(userAgent)?.let { "${browser.first} ${it.groupValues[1]}" }
+} ?: "Web"
+
+private val BROWSERS: List<Pair<String, String>> = [
+    "Edge" to "Edg",
+    "Opera" to "OPR",
+    "Vivaldi" to "Vivaldi",
+    "Firefox" to "Firefox",
+    "Chrome" to "Chrome",
+    "Safari" to "Version",
+]
