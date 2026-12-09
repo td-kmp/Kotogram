@@ -19,7 +19,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.scene.NavigationBackHandler
@@ -46,7 +45,6 @@ fun NavigationSuiteDisplay(
     searchItem: NavigationSuiteItem?,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
     entryDecorators: @Composable () -> List<NavEntryDecorator<NavKey>>,
-    placeholder: @Composable () -> Unit,
 ) {
     val type = currentNavigationSuiteType()
     SideEffect { state.returnsToStartTab = type.returnsToStartTab }
@@ -54,7 +52,7 @@ fun NavigationSuiteDisplay(
     CompositionLocalProvider(LocalNavigator provides navigator) {
         SharedTransitionLayout {
             if (navigator.currentTopLevel == null) {
-                Scenes(entries, navigator, suite = null, placeholder = placeholder)
+                Scenes(entries, navigator, suite = null)
             } else {
                 val suite = rememberSuite(type, state, items, searchItem)
                 NavigationSuiteScaffold(
@@ -66,7 +64,7 @@ fun NavigationSuiteDisplay(
                     search = suite.search,
                     atRoot = state.currentStack.size == 1,
                 ) {
-                    Scenes(entries, navigator, suite, placeholder)
+                    Scenes(entries, navigator, suite)
                 }
             }
         }
@@ -113,7 +111,6 @@ private fun SharedTransitionScope.Scenes(
     entries: List<NavEntry<NavKey>>,
     navigator: DefaultNavigator,
     suite: Suite?,
-    placeholder: @Composable () -> Unit,
 ) {
     val sharedTransitionScope = this
     val atRoot = navigator.currentDestination is TopLevelNavKey
@@ -125,7 +122,7 @@ private fun SharedTransitionScope.Scenes(
         fromTab != toTab && fromTab in suiteTabs && toTab in suiteTabs
     }
     BoxWithConstraints {
-        val listDetail = rememberListDetailSceneStrategy<NavKey>(ListPaneWidth, placeholder)
+        val listDetail = rememberListDetailPanes(maxWidth)
         val bar = rememberNavigationBarSceneDecoratorStrategy<NavKey>(
             sharedTransitionScope = sharedTransitionScope,
             hasBar = { scene ->
@@ -144,7 +141,7 @@ private fun SharedTransitionScope.Scenes(
         }
         val sceneState = rememberSceneState(
             entries = entries,
-            sceneStrategies = if (maxWidth >= TwoPaneWidth) [listDetail] else [],
+            sceneStrategies = [listDetail],
             sceneDecoratorStrategies = [bar],
             sharedTransitionScope = sharedTransitionScope,
             onBack = navigator::navigateBack,
@@ -180,6 +177,4 @@ private fun Scene<*>.tab(): KClass<*>? =
 private val TabTransition: ContentTransform =
     fadeIn(tween(TAB_MILLIS)) togetherWith fadeOut(tween(TAB_MILLIS))
 
-private val ListPaneWidth = 300.dp
-private val TwoPaneWidth = 660.dp
 private const val TAB_MILLIS = 150

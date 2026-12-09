@@ -35,9 +35,9 @@ wasn't checked; "own design" what no library or platform prescribes.
   `NavigationSuiteBarLayout`): items with children, a selected key, a search, the visibility hint (`atRoot`) and
   `visible`; `currentNavigationSuiteType()` picks the look; screens learn through `LocalNavigationSuite` the insets of a
   bar over them, whether the suite shows the children (folders), and whether it hosts the search field.
-- **One display** (`core:navigation:impl`, `NavigationSuiteDisplay`): the tabs' entries, the suite, the scenes (list and
-  detail from 660 of width), the phone bar's decorator, back handling and the tab fade, for `shared` (destinations from
-  the account's Koin scope) and `:prototype` (sample destinations) alike. Since 2026-12-03 night; before, `shared` and
+- **One display** (`core:navigation:impl`, `NavigationSuiteDisplay`): the tabs' entries, the suite, the scenes (Material's
+  list-detail from 660 of width, its list dragged between 260 and 540), the phone bar's decorator, back handling and the
+  tab fade, for `shared` (items from the shell) and `:prototype` (sample destinations) alike. Since 2026-12-03 night; before, `shared` and
   the prototype each had a copy.
 - **Android's bar in the top bar's style** (the developer: "в том же стиле с блюром как топ бар в кантрипикере с таким
   же разделителем"): the scene runs under the bar, and behind the bar lies the top bar's scroll edge effect mirrored
@@ -97,7 +97,7 @@ images, as the glass buttons do.
 ## 5. Sizes
 
 The desktop window's minimum is 576 × 480 (the column's 216 and one pane of 360; the height a guess to check on the
-canvas). The list and its chat stand side by side from 660 of content width. The web page gets the same minimum as CSS
+canvas). The list and its chat stand side by side from 660 of content width; the list starts 300 wide and is dragged between Telegram Desktop's 260 and 540, the chat keeping 360. The web page gets the same minimum as CSS
 `min-width` and `min-height` on the body that `ComposeViewport` fills, the page scrolling below it [U: not run in a
 browser].
 

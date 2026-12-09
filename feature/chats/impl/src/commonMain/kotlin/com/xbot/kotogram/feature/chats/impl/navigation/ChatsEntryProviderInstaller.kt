@@ -13,6 +13,7 @@ import com.xbot.kotogram.feature.chats.api.ChatRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.chats.api.extensions.navigateToChat
 import com.xbot.kotogram.feature.chats.api.extensions.navigateToChatSearch
+import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatPlaceholder
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatScreen
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatViewModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreen
@@ -39,7 +40,7 @@ internal class ChatsEntryProviderInstaller : EntryProviderInstaller {
     }
 
     override fun EntryProviderScope<NavKey>.install() {
-        entry<ChatListRoute>(clazzContentKey = { CHAT_LIST_CONTENT_KEY }, metadata = ListDetailPanes.list()) { route ->
+        entry<ChatListRoute>(clazzContentKey = { CHAT_LIST_CONTENT_KEY }, metadata = ListPane) { route ->
             val navigator = LocalNavigator.current
             val lifecycleOwner = LocalLifecycleOwner.current
             val searchInSuite = LocalNavigationSuite.current.search != null
@@ -58,7 +59,7 @@ internal class ChatsEntryProviderInstaller : EntryProviderInstaller {
             )
         }
 
-        entry<ChatSearchRoute>(metadata = ListDetailPanes.list()) {
+        entry<ChatSearchRoute>(metadata = ListPane) {
             val navigator = LocalNavigator.current
             val lifecycleOwner = LocalLifecycleOwner.current
             ChatSearchScreen(
@@ -83,3 +84,5 @@ internal class ChatsEntryProviderInstaller : EntryProviderInstaller {
 
 // Hack: one entry for every folder, so choosing a folder changes the list's argument instead of making a new screen.
 private const val CHAT_LIST_CONTENT_KEY = "ChatList"
+
+private val ListPane: Map<String, Any> = ListDetailPanes.list { ChatPlaceholder() }

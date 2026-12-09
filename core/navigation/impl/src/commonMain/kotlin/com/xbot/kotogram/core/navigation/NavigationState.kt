@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.get
 import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.xbot.kotogram.core.navigation.extensions.listDetailPanes
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -91,7 +92,8 @@ private fun tabEntryProvider(
 ): (NavKey) -> NavEntry<NavKey> = { key ->
     val entry = entryProvider(key)
     val root = if (key is TopLevelNavKey) metadata { put(TopLevelKey, key) } else emptyMap()
-    NavEntry(key = key, contentKey = "$tab/${entry.contentKey}", metadata = entry.metadata + root) { entry.Content() }
+    val metadata = entry.metadata + entry.listDetailPanes(tab) + root
+    NavEntry(key = key, contentKey = "$tab/${entry.contentKey}", metadata = metadata) { entry.Content() }
 }
 
 private fun tabName(stack: List<NavKey>): String = stack.first()::class.simpleName.orEmpty()
