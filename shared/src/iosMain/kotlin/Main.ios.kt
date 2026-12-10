@@ -1,6 +1,6 @@
 import androidx.compose.ui.window.ComposeUIViewController
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.shared.App
+import com.xbot.kotogram.shared.KotogramApp
 import com.xbot.kotogram.shared.applicationInForeground
 import com.xbot.kotogram.shared.di.createAppGraph
 import com.xbot.kotogram.shared.webproxy.IosWebProxyCarrierHost
@@ -19,5 +19,7 @@ private val appGraph by lazy {
 
 @Suppress("ktlint:standard:function-naming", "FunctionNaming")
 fun MainViewController(): UIViewController {
-    return ComposeUIViewController { App(appGraph) }.also { webProxyCarriers.attachContainer(it.view) }
+    return ComposeUIViewController {
+        KotogramApp(appGraph)
+    }.also { webProxyCarriers.attachContainer(it.view) }
 }

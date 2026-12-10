@@ -1,4 +1,4 @@
-package com.xbot.kotogram.shared.screen.splash
+package com.xbot.kotogram.shared
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface

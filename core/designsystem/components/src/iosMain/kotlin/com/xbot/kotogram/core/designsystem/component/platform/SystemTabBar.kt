@@ -1,14 +1,14 @@
 package com.xbot.kotogram.core.designsystem.component.platform
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.xbot.kotogram.core.designsystem.component.NavigationSuiteItem
-import com.xbot.kotogram.core.designsystem.component.isSelected
+import com.xbot.kotogram.core.designsystem.component.NavigationBarItem
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGPoint
+import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGRectZero
 import platform.UIKit.UIColor
 import platform.UIKit.UIDevice
@@ -26,28 +26,27 @@ import platform.UIKit.UITab
 import platform.UIKit.UITabBarController
 import platform.UIKit.UITabBarControllerDelegateProtocol
 import platform.UIKit.UITabBarControllerModeTabBar
-import platform.UIKit.UITabBarControllerModeTabSidebar
 import platform.UIKit.UITabBarControllerSidebar
 import platform.UIKit.UITabBarControllerSidebarAnimatingProtocol
 import platform.UIKit.UITabBarControllerSidebarDelegateProtocol
-import platform.UIKit.UITabGroup
 import platform.UIKit.UIUserInterfaceIdiomPad
-import platform.UIKit.UIUserInterfaceSizeClassRegular
+import platform.UIKit.UIUserInterfaceSizeClassCompact
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import platform.UIKit.navigationItem
+import platform.UIKit.traitOverrides
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 // Hack: UIKit's tab bar lies over the Compose scene with tabs that show nothing, and what is not a bar lets touches through.
+@Suppress("TooManyFunctions")
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class SystemTabBar {
     val controller = TabBarController()
     val view: UIView = PassthroughView()
     val isPad = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
     var onSelect: ((Any) -> Unit)? = null
-    var onSelectChild: ((Any) -> Unit)? = null
     var onQueryChange: ((String) -> Unit)? = null
     var onLayoutChange: (() -> Unit)? = null
 
@@ -56,11 +55,10 @@ internal class SystemTabBar {
     private val delegate = TabBarDelegate(this)
     private var structure: List<Any>? = null
     private var itemTabs: Map<Any, UITab> = emptyMap()
-    private var childTabs: Map<Any, UITab> = emptyMap()
     private var searchTab: UITab? = null
-    private var items: List<NavigationSuiteItem> = emptyList()
+    private var items: List<NavigationBarItem> = emptyList()
     private var searchKey: Any? = null
-    private var isVisible = true
+    private var isVisible = false
 
     init {
         view.addSubview(controller.view)
@@ -72,67 +70,52 @@ internal class SystemTabBar {
         searchController.searchResultsUpdater = delegate
         searchController.delegate = delegate
         searchHost.navigationItem.searchController = searchController
+        // Hack: a compact width puts the bar at the bottom of the column it lies over, not at the top of an iPad's window.
+        controller.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact
+        controller.setTabBarHidden(true, animated = false)
     }
 
-    val showsChildren: Boolean
-        get() = controller.mode == UITabBarControllerModeTabSidebar &&
-            !controller.sidebar.hidden &&
-            controller.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular
+    fun setFrame(
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+    ) {
+        val same = view.frame.useContents {
+            origin.x == x && origin.y == y && size.width == width && size.height == height
+        }
+        if (same) return
+        view.setFrame(CGRectMake(x, y, width, height))
+        onLayoutChange?.invoke()
+    }
 
     fun setItems(
-        items: List<NavigationSuiteItem>,
+        items: List<NavigationBarItem>,
         images: Map<ImageVector, UIImage?>,
         searchKey: Any?,
         searchPlaceholder: String?,
     ) {
         this.items = items
-        val groups = isPad && items.any { it.children.isNotEmpty() }
-        val structure =
-            items.flatMap { item -> listOf(item.key) + if (groups) item.children.map { it.key } else emptyList() } +
-                listOfNotNull(searchKey)
+        val structure = items.map { it.key } + listOfNotNull(searchKey)
         if (structure != this.structure) {
             this.structure = structure
             this.searchKey = searchKey
-            setTabs(items, images, groups, searchKey != null)
+            setTabs(items, searchKey != null)
         }
         if (searchPlaceholder != null) searchController.searchBar.placeholder = searchPlaceholder
         items.forEach { item -> itemTabs[item.key]?.update(item, images) }
-        items.flatMap { it.children }.forEach { child -> childTabs[child.key]?.update(child, images) }
     }
 
     private fun setTabs(
-        items: List<NavigationSuiteItem>,
-        images: Map<ImageVector, UIImage?>,
-        groups: Boolean,
+        items: List<NavigationBarItem>,
         hasSearch: Boolean,
     ) {
-        val itemTabs = LinkedHashMap<Any, UITab>()
-        val childTabs = LinkedHashMap<Any, UITab>()
-        val top = items.map { item ->
-            if (groups && item.children.isNotEmpty()) {
-                val children = item.children.map { child ->
-                    emptyTab("child:${child.key}").also {
-                        childTabs[child.key] =
-                            it
-                    }
-                }
-                UITabGroup(
-                    title = item.label,
-                    image = images[item.icon],
-                    identifier = "group:${item.key}",
-                    children = children,
-                    viewControllerProvider = { _ -> EmptyViewController() },
-                )
-            } else {
-                emptyTab("tab:${item.key}")
-            }.also { itemTabs[item.key] = it }
-        }
+        val itemTabs = items.associateTo(LinkedHashMap()) { item -> item.key to emptyTab("tab:${item.key}") }
         val search = if (hasSearch) searchTab() else null
         this.itemTabs = itemTabs
-        this.childTabs = childTabs
         this.searchTab = search
-        controller.mode = if (groups) UITabBarControllerModeTabSidebar else UITabBarControllerModeTabBar
-        controller.setTabs(top + listOfNotNull(search), animated = false)
+        controller.mode = UITabBarControllerModeTabBar
+        controller.setTabs(itemTabs.values.toList() + listOfNotNull(search), animated = false)
     }
 
     private fun searchTab(): UITab {
@@ -147,10 +130,7 @@ internal class SystemTabBar {
     fun select(selected: Any?) {
         val tab = when {
             selected != null && selected == searchKey -> searchTab
-
-            else -> childTabs[selected]
-                ?: itemTabs[selected]
-                ?: items.firstOrNull { it.isSelected(selected) }?.let { itemTabs[it.key] }
+            else -> itemTabs[selected]
         } ?: return
         val previous = controller.selectedTab
         if (previous == tab) return
@@ -199,11 +179,9 @@ internal class SystemTabBar {
     }
 
     fun didSelect(tab: UITab) {
-        val child = childTabs.entries.firstOrNull { it.value == tab }?.key
         val item = itemTabs.entries.firstOrNull { it.value == tab }?.key
         when {
             tab == searchTab -> searchKey?.let { onSelect?.invoke(it) }
-            child != null -> onSelectChild?.invoke(child)
             item != null -> onSelect?.invoke(item)
         }
     }
@@ -289,12 +267,12 @@ private const val SAFE_BOTTOM = 2
 private const val SAFE_RIGHT = 3
 
 private fun UITab.update(
-    item: NavigationSuiteItem,
+    item: NavigationBarItem,
     images: Map<ImageVector, UIImage?>,
 ) {
     if (title != item.label) title = item.label
     images[item.icon]?.let { if (image != it) image = it }
-    if (badgeValue != item.badge?.text) badgeValue = item.badge?.text
+    if (badgeValue != item.badge) badgeValue = item.badge
 }
 
 private fun emptyTab(identifier: String): UITab = UITab(

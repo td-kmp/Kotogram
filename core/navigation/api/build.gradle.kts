@@ -27,6 +27,5 @@ kotlin {
         api(libs.kotlinx.serialization.core)
         implementation(libs.compose.runtime)
         api(libs.androidx.lifecycle.viewmodel.compose)
-        implementation(libs.androidx.lifecycle.runtime)
     }
 }

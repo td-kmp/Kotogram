@@ -15,16 +15,14 @@ import androidx.compose.ui.window.rememberWindowState
 import com.xbot.kotogram.core.designsystem.window.KotogramWindow
 import com.xbot.kotogram.core.designsystem.window.KotogramWindowScaffold
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.shared.App
+import com.xbot.kotogram.shared.KotogramApp
 import com.xbot.kotogram.shared.di.createAppGraph
+import com.xbot.kotogram.shared.openUri
 import com.xbot.kotogram.shared.webproxy.DesktopWebProxyCarrierHost
 import com.xbot.kotogram.shared.webproxy.WebProxyCarriers
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import kotlinx.coroutines.runBlocking
-
-private val InitialWindowSize = DpSize(1000.dp, 640.dp)
-private val MinimumWindowSize = DpSize(576.dp, 480.dp)
 
 fun main(args: Array<String>) {
     val foreground = ApplicationForeground()
@@ -37,6 +35,7 @@ fun main(args: Array<String>) {
         },
     )
     nucleusApplication(args) {
+        onDeepLink { uri -> openUri(uri.toString()) }
         KotogramWindow(
             onCloseRequest = ::exitApplication,
             state = rememberWindowState(
@@ -64,10 +63,13 @@ fun main(args: Array<String>) {
                     },
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    App(appGraph)
+                    KotogramApp(appGraph)
                     WebProxyCarriers(webProxyCarriers)
                 }
             }
         }
     }
 }
+
+private val InitialWindowSize = DpSize(1000.dp, 640.dp)
+private val MinimumWindowSize = DpSize(576.dp, 480.dp)

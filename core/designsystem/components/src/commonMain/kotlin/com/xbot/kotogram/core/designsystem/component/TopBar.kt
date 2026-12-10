@@ -137,10 +137,10 @@ object TopBarDefaults {
         @Composable get() {
             val chrome = windowChrome()
                 ?: return WindowInsets.safeDrawing
-                    .union(LocalNavigationSuite.current.insets)
+                    .union(LocalNavigationBar.current.insets)
                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val start = if (LocalNavigationSuite.current.coversWindowControls) 0 else chrome.start
+            val start = chrome.start
             return WindowBandInsets(
                 height = chrome.height,
                 left = if (rtl) chrome.end else start,

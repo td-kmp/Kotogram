@@ -1,4 +1,4 @@
-package com.xbot.kotogram.shared.root
+package com.xbot.kotogram.shared
 
 import com.xbot.kotogram.core.resources.extensions.toLocalization
 import com.xbot.kotogram.core.telegram.account.Accounts
@@ -24,33 +24,32 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-// Adapted from Telegram for iOS's AppDelegate: the primary account's context, and a sign-in over it once it is ready.
 @Inject
 @SingleIn(AppScope::class)
-class RootNavStateHolder(
+class KotogramAppStateHolder(
     private val accounts: Accounts,
     localization: LocalizationRepository,
     @ForScope(AppScope::class) private val appScope: CoroutineScope,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<RootNavState> = combine(
+    val state: StateFlow<KotogramAppState> = combine(
         localization.state,
         accounts.active.flatMapLatest(::routes),
     ) { language, routes ->
         val current = language.toLocalization()
-        if (current == null || routes.isEmpty()) RootNavState.Splash else RootNavState.Ready(current, routes)
-    }.stateIn(appScope, SharingStarted.Eagerly, RootNavState.Splash)
+        if (current == null || routes.isEmpty()) KotogramAppState.Loading else KotogramAppState.Ready(current, routes)
+    }.stateIn(appScope, SharingStarted.Eagerly, KotogramAppState.Loading)
 
-    fun cancelNewAuth() {
+    fun cancelSignIn() {
         appScope.launch { accounts.cancelNewAuth() }
     }
 
-    private fun routes(active: ActiveAccounts): Flow<List<RootRoute>> {
-        val authorized = active.primary?.let(RootRoute::Authorized)
-        val signIn = active.signIn ?: return flowOf(listOfNotNull(authorized))
+    private fun routes(active: ActiveAccounts): Flow<List<AccountRoute>> {
+        val signedIn = active.primary?.let(AccountRoute::SignedIn)
+        val signIn = active.signIn ?: return flowOf(listOfNotNull(signedIn))
         return signIn.authorizationState
             .runningFold(false) { started, state -> started || state.isLoginStep }
             .distinctUntilChanged()
-            .map { started -> listOfNotNull(authorized, RootRoute.Unauthorized(signIn).takeIf { started }) }
+            .map { started -> listOfNotNull(signedIn, AccountRoute.SignIn(signIn).takeIf { started }) }
     }
 }

@@ -1,10 +1,48 @@
 # Navigation: tabs and the suite around them
 
-Written on 2026-12-03 (KTG-9), uncommitted. The developer's words that set it: native navigation behind one wrapper
-("Чтоб была одна обертка какая-то"), the most elegant use of Navigation 3 including its alphas, snapshots and
-experimental prototypes, iOS on Compose, the bar only at a phone's tab roots and always elsewhere, a badge, the folders
-in the navigation where it is at the side, the web always the desktop's layout with a minimum size. [U] marks what
-wasn't checked; "own design" what no library or platform prescribes.
+## 2026-12-10: one bar under the lists (KTG-13)
+
+The developer's calls the same day: navigation as AnilibriaRefresh has it, kept in Navigation 3; one navigation bar on
+every platform at the bottom of the tabs' roots, so as wide as the list's column on a wide window (Telegram for macOS's
+bar); the settings a column of their own beside their detail, as the chats; the folders Material's tab rows over a pager
+with InfinNews' indicator; fewer entities, `shared` laid out as AnilibriaRefresh's `shared-ui`. What follows §1 below is
+the KTG-9 design this replaced; §3 (UIKit's bar) still holds in its technique.
+
+- **State** (`core:navigation:impl`, AnilibriaRefresh's `NavigationState` after nav3-recipes' multiple back stacks): a
+  `NavBackStack` per top-level route (`ChatsRoute`, `ChatSearchRoute`, `SettingsRoute`), the start route's stack under
+  the current one, the top-level route a saved `MutableState`. `DefaultNavigator` (AnilibriaRefresh's
+  `AnilibertyNavigator`): a `TopLevelNavKey` selects its stack, any other key goes on the current one, back at another
+  stack's root returns to the start route. `LocalNavigator` stays.
+- **Display** (`shared`, `navigation/KotogramNavGraph.kt`): one `NavDisplay(backStack = navigator.backStack)` with
+  Material's `rememberListDetailSceneStrategy` over `calculatePaneScaffoldDirective` (no spacer, no drag), the
+  platforms' push and pop. A tab's root gets its bar and a fade for a switch of tabs (`NavDisplay.transitionSpec`
+  metadata) from the entry provider, since Navigation 3's entry decorators see no key (a marked hack).
+- **The bar** (`core:designsystem:components`, `NavigationBar.kt`): `NavigationBarHost` takes the tabs once, in the
+  shell; `NavigationBarLayout` puts the bar under a tab's root, which Material's scene lays in the list's pane, so the bar
+  is as wide as that pane, the whole screen on a phone. Default: Material's `ShortNavigationBar` (Android, Windows,
+  Linux, the web). macOS 26 (the developer's call: native AppKit): `appkit`'s `MacNavigationBar`, an `NSSegmentedControl`
+  of template icons in an `NSGlassEffectView` capsule with the unread counts over its segments, floating over the root's
+  bottom as a Nucleus overlay; the root's lists run under it through `LocalNavigationBar`'s insets [U: not run]. iOS: UIKit's tab bar as before, now laid over the root's frame
+  (the list's column on an iPad), with a compact width trait so it stays at the bottom [U: not run]; it hides when the
+  root's scene leaves. A screen pushed over a root has no bar. Screens read `LocalNavigationBar` (insets of a bar over
+  them, a search field the bar hosts).
+- **Search on iOS:** the shell holds the query (`NavigationBarSearch`), UIKit's search tab writes into it, and the search
+  screen reads it through `LocalNavigationBar`; elsewhere the list's search button opens `ChatSearchRoute`.
+- **Folders** are pages of a `HorizontalPager` in the chat list, under the design system's `TabRow` (Material's
+  `PrimaryScrollableTabRow`, its indicator following the pager through `tabIndicatorLayout`, after InfinNews'
+  `pagerTabIndicatorOffset`). The screen's `ChatListViewModel` holds the folders, the archive and the connection; each
+  page's `ChatListPageViewModel(list)` its rows, as iOS's `ChatListControllerImpl` and its `ChatListNode`s. The archive is
+  `ArchiveRoute`, pushed. The bar shows no folders.
+- **Settings** are a list pane with an empty detail beside them, as the chats.
+- **Links** (AnilibriaRefresh's `ExternalUriHandler` and `DeepLinkListener`): Android's `ACTION_VIEW` intents, Nucleus's
+  `onDeepLink` and SwiftUI's `onOpenURL` call `shared`'s `openUri`; the signed-in account's navigator takes the best match
+  of the features' `deepLinkMatchers`. None yet, and no scheme is registered: Telegram's links go through TDLib's
+  `getInternalLinkType`, a later step in `core:telegram`.
+- **`shared`:** `KotogramApp` (the root, the accounts' `NavDisplay`, `openUri`), `KotogramAppState` with its
+  `KotogramAppStateHolder`, `AccountRoute`, `AccountViewModel`, `SplashScreen`, and `navigation/` (`KotogramNavGraph`,
+  `TopLevelRoutes`, `NavEntries`).
+- **Known:** a chat open in two stacks (the chats and the search) is one content key twice in the back stack, as in
+  AnilibriaRefresh; popping one clears the other's saved state and view model. Not handled.
 
 ## 1. What Navigation 3 offers (read on 2026-12-03)
 

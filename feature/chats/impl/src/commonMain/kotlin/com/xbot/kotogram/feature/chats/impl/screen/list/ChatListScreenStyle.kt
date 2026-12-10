@@ -26,11 +26,9 @@ internal fun interface ChatListScreenStyle : ComponentStyle<ChatListScreenStyleS
             previewEmojiSize(18.dp)
             tabEmojiSize(20.dp)
             tabBadgePadding(5.dp)
-            tabsColor(theme.colors.surfaceContainerHigh)
-            selectedTabColor(theme.colors.surfaceContainerHighest)
             tabBadgeColor(theme.colors.primary)
             tabMutedBadgeColor(theme.colors.outline)
-            tabTextStyle(theme.typography.bodyLarge.merge(color = theme.colors.onSurface))
+            tabTextStyle(theme.typography.titleSmall)
             tabBadgeTextStyle(theme.typography.labelMedium.merge(color = Color.White))
             connectionIndicatorGap(4.dp)
             connectionIndicatorStyle(
@@ -101,12 +99,6 @@ internal class ChatListScreenStyleScope(
     var tabBadgePadding: Dp = Dp.Unspecified
         private set
 
-    var tabsColor: Color = Color.Unspecified
-        private set
-
-    var selectedTabColor: Color = Color.Unspecified
-        private set
-
     var tabBadgeColor: Color = Color.Unspecified
         private set
 
@@ -141,14 +133,6 @@ internal class ChatListScreenStyleScope(
 
     fun tabBadgePadding(space: Dp) {
         tabBadgePadding = space
-    }
-
-    fun tabsColor(color: Color) {
-        tabsColor = color
-    }
-
-    fun selectedTabColor(color: Color) {
-        selectedTabColor = color
     }
 
     fun tabBadgeColor(color: Color) {

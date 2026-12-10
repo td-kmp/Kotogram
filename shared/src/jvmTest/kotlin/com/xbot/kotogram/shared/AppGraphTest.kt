@@ -6,12 +6,11 @@ import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.localization.LanguageState
 import com.xbot.kotogram.feature.auth.api.AuthRoute
-import com.xbot.kotogram.feature.chats.api.ChatListRoute
+import com.xbot.kotogram.feature.chats.api.ArchiveRoute
 import com.xbot.kotogram.feature.chats.api.ChatRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
+import com.xbot.kotogram.feature.chats.api.ChatsRoute
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
-import com.xbot.kotogram.shared.root.RootNavState
-import com.xbot.kotogram.shared.root.RootRoute
 import dev.zacsweers.metro.createGraphFactory
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.GetOption
@@ -41,8 +40,8 @@ class AppGraphTest {
                 try {
                     val auth = checkNotNull(graph.accounts.active.first { it.signIn != null }.signIn)
                     auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
-                    val rootNav = graph.rootNav.state.filterIsInstance<RootNavState.Ready>().first()
-                    assertEquals([RootRoute.Unauthorized(auth)], rootNav.routes)
+                    val appState = graph.appState.state.filterIsInstance<KotogramAppState.Ready>().first()
+                    assertEquals([AccountRoute.SignIn(auth)], appState.routes)
                     assertEquals(LanguageState.Bundled, graph.localization.state.first { it != LanguageState.Loading })
                     assertEquals(
                         OptionValueString("$root/langpack"),
@@ -50,9 +49,15 @@ class AppGraphTest {
                     )
                     assertViewModelsResolve(auth)
 
-                    listOf(AuthRoute, ChatListRoute(), ChatSearchRoute, ChatRoute(chatId = 1), SettingsRoute).forEach {
-                        graph.navEntries.provider(it).hashCode()
-                    }
+                    val keys = listOf(
+                        AuthRoute,
+                        ChatsRoute,
+                        ArchiveRoute,
+                        ChatSearchRoute,
+                        ChatRoute(chatId = 1),
+                        SettingsRoute,
+                    )
+                    keys.forEach { graph.navEntries.provider(it).hashCode() }
                 } finally {
                     graph.accounts.closeAll()
                     graph.close()

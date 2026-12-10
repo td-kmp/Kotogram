@@ -1,6 +1,7 @@
-package com.xbot.kotogram.shared.root
+package com.xbot.kotogram.shared.navigation
 
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.deeplink.DeepLinkMatcher
 import androidx.navigation3.runtime.entryProvider
 import com.xbot.kotogram.core.navigation.EntryProviderInstaller
 import com.xbot.kotogram.core.navigation.NavKey
@@ -21,6 +22,8 @@ class NavEntries(
         keys +
             installer.navKeys
     }
+
+    val deepLinkMatchers: List<DeepLinkMatcher<NavKey, *>> = installers.flatMap { it.deepLinkMatchers }
 
     val provider: (NavKey) -> NavEntry<NavKey> = entryProvider {
         installers.forEach { with(it) { install() } }

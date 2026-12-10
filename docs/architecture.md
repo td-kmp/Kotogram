@@ -14,7 +14,7 @@ Legend: **[V]** verified against sources (library sources and docs, reference pr
 2. **One assembly point**, `:shared`: the platform `AppGraph`s, the root `NavDisplay` and the iOS framework. The platform shells `:android-app`, `:jvm-app` and `:web-app` only create the graph and host the UI.
 3. **DI is Metro.** Annotations and a compiler plugin check the graph at compile time (§2).
 4. **Each Telegram account is an `AccountGraph`**, a Metro graph extension with its own `TdClient` on one shared `TdLib`. Sign-in is an account graph too. All accounts run at once, and the UI shows one. `Accounts` owns their lifetimes: it reconciles the registry with the open graphs, follows each one's authorization state and closes them in a fixed order. See [design/architecture-rework.md](design/architecture-rework.md) §3.
-5. **Navigation is Navigation 3, as in Now in Android**: each feature's `impl` has `fun EntryProviderScope<NavKey>.xEntries()` and a `SerializersModule` of its keys, and `shared` lists them. One `Navigator` (`LocalNavigator`) per account keeps a saved back stack.
+5. **Navigation is Navigation 3, as in AnilibriaRefresh**: each feature's `impl` contributes an `EntryProviderInstaller` (its entries, the `SerializersModule` of its keys, its deep link matchers), and `shared`'s `NavEntries` collects them. One `Navigator` (`LocalNavigator`) per account keeps a saved back stack per top-level route ([design/navigation.md](design/navigation.md), 2026-12-10).
 6. **Naming follows AnilibriaRefresh**:
    - `XRoute` is a navigation key;
    - `XScreen` is the stateful composable, `XScreenContent` the stateless one;
@@ -96,9 +96,12 @@ The design and what the move taught are in [design/architecture-rework.md](desig
 ```kotlin
 interface NavKey : androidx.navigation3.runtime.NavKey
 
+interface TopLevelNavKey : NavKey
+
 interface Navigator {
     val backStack: List<NavKey>
     val currentDestination: NavKey?
+    val currentTopLevelDestination: TopLevelNavKey?
     fun navigate(key: NavKey)
     fun navigateBack()
 }
@@ -106,8 +109,8 @@ interface Navigator {
 val LocalNavigator = compositionLocalOf<Navigator> { error("No navigator provided") }
 ```
 
-Copied in shape from AnilibriaRefresh. `TopLevelNavKey` (tab title and icons) and `ExternalUriNavKey`
-(t.me links opened outside the back stack) are added when the main screen gets tabs and links.
+Copied in shape from AnilibriaRefresh. A tab's title and icon stay in the shell (`navigationBarItems`), not in the key;
+`ExternalUriNavKey` is added when a screen opens links outside the back stack.
 
 Each feature's `SerializersModule` registers its keys with `polymorphic(NavKey::class)`, and `shared` joins them into the one that saves the back stack.
 
@@ -127,13 +130,12 @@ fun Navigator.navigateToChat(chatId: Long) = navigate(ChatRoute(chatId))
 
 ```kotlin
 fun EntryProviderScope<NavKey>.chatsEntries() {
-    entry<ChatSearchRoute>(metadata = ListDetailPanes.list()) {
+    entry<ChatSearchRoute>(metadata = ListDetailSceneStrategy.listPane()) {
         val navigator = LocalNavigator.current
-        val lifecycleOwner = LocalLifecycleOwner.current
         ChatSearchScreen(
             viewModel = metroViewModel(),
-            onClose = lifecycleOwner.dropUnlessResumed { navigator.navigateBack() },
-            onChatClick = { chatId -> lifecycleOwner.dropUnlessResumed { navigator.navigateToChat(chatId) }.invoke() },
+            onClose = dropUnlessResumed { navigator.navigateBack() },
+            onChatClick = navigator::navigateToChat,
         )
     }
 }
@@ -148,21 +150,21 @@ val chatsNavKeys: SerializersModule = SerializersModule {
 `shared` composes the entries (`authEntries()`, `chatsEntries()`, `settingsEntries()`) and the keys (`AccountNavKeys`).
 
 - Other features navigate here **only** through `navigateTo…` extensions from `api`.
-- **Navigation callbacks are wrapped in `dropUnlessResumed`**, so a double tap during a transition
-  doesn't push twice.
+- **Clicks that navigate go through lifecycle's `dropUnlessResumed`** where they happen (a row's `onClick`, an entry's
+  `onClose`), so a double tap during a transition doesn't push twice.
 - Screens never touch the `Navigator`; only entries do.
 
 ### 3.3 `core:navigation:impl` and the app
 
-- `rememberNavigator(startRoute, serializersModule)` returns the `KotogramNavigator`. Its back stack is
-  `rememberNavBackStack(SavedStateConfiguration { serializersModule = … }, …)`, so it survives
+- `rememberNavigator(startRoute, topLevelRoutes, serializersModule)` returns the `DefaultNavigator`. Each top-level
+  route's back stack is a `NavBackStack` saved with `SavedStateConfiguration { serializersModule = … }`, so it survives
   configuration changes and process death. On iOS and desktop that call **requires** a `SerializersModule`
   registering every `NavKey` subtype, and throws otherwise **[V]**.
 - `AccountNavKeys` joins the features' `SerializersModule`s. Only keys that can reach the back stack are registered.
 - `shared` provides `LocalNavigator` and renders
   `NavDisplay(backStack = navigator.backStack, onBack = navigator::navigateBack, entryProvider = entryProvider { … })`,
   with `rememberSaveableStateHolderNavEntryDecorator()` and the ViewModel-store entry decorator.
-- **The root is state-driven.** `RootNavigation` shows the active account, and splash, auth and main follow its
+- **The root is state-driven.** `KotogramApp` shows the active account, and splash, auth and main follow its
   authorization state (`routeOf`). Auth → main replaces the back stack's root with
   `setRoot`, so popped entries clear their ViewModels. An account switch disposes the whole subtree.
 - **A flow driven by an outside state has a `NavDisplay` of its own, over a derived back stack.** The login
@@ -173,10 +175,9 @@ val chatsNavKeys: SerializersModule = SerializersModule {
   death too, so its keys (`AuthStep`) are neither `NavKey`s nor saved. Back handlers are LIFO, so a handler
   around the account's `NavDisplay` is composed before it. Own design from Navigation 3's pieces: there is no
   recipe with a nested `NavDisplay`.
-- **Later:**
-  - tabs get one back stack per top-level route (AnilibriaRefresh's `NavigationState`);
-  - deep links use `UriDeepLinkMatcher` (`DeepLinkHandler.kt` there);
-  - a `requiresLogin`-style interceptor, when needed.
+- **Done on 2026-12-10:** a back stack per top-level route (AnilibriaRefresh's `NavigationState`), and deep links
+  through `ExternalUriHandler` and `DeepLinkListener` with the features' `DeepLinkMatcher`s (none yet).
+- **Later:** Telegram's links through TDLib's `getInternalLinkType`; a `requiresLogin`-style interceptor, when needed.
 
 ---
 

@@ -1,4 +1,4 @@
-package com.xbot.kotogram.shared.root
+package com.xbot.kotogram.shared
 
 import androidx.lifecycle.ViewModel
 import coil3.ImageLoader
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AccountScope::class)
-internal class AccountShellViewModel(
+internal class AccountViewModel(
     val imageLoader: ImageLoader,
     folderRepository: ChatFolderRepository,
 ) : ViewModel() {

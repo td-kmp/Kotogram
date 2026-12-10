@@ -125,8 +125,10 @@ Compose:
       - LocalLocalization
       - LocalMediaQueryInfo
       - LocalMenuOverride
-      - LocalNavigationSuite
-      - LocalNavigationSuiteOverride
+      - LocalNavigationBar
+      - LocalNavigationBarOverride
+      - LocalTabBarSlots
+      - LocalMacBarSlots
       - LocalKotogramTheme
       - LocalNavigator
       - LocalNavSharedTransitionScope

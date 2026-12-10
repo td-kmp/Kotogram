@@ -32,11 +32,12 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
-import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
+import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
 import com.xbot.kotogram.core.designsystem.component.SearchField
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TopBar
@@ -60,7 +61,7 @@ internal fun ChatSearchScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val hosted = LocalNavigationSuite.current.search
+    val hosted = LocalNavigationBar.current.search
     if (hosted != null) {
         LaunchedEffect(hosted, viewModel) {
             snapshotFlow { hosted.query.text.toString() }.collect { text ->
@@ -95,7 +96,7 @@ internal fun ChatSearchScreenContent(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val suite = LocalNavigationSuite.current
+    val navigationBar = LocalNavigationBar.current
     val style = rememberStyle(::ChatSearchScreenStyleScope, ChatSearchScreenStyle.Adaptive)
     val rowStyle = rememberStyle(::ChatListScreenStyleScope, ChatListScreenStyle.Adaptive)
     val listState = rememberLazyListState()
@@ -127,7 +128,7 @@ internal fun ChatSearchScreenContent(
                 }
             },
             containerColor = KotogramTheme.colors.surface,
-            contentWindowInsets = WindowInsets.safeDrawing.union(suite.insets),
+            contentWindowInsets = WindowInsets.safeDrawing.union(navigationBar.insets),
         ) { contentPadding ->
             LazyColumn(
                 state = listState,
@@ -152,7 +153,7 @@ internal fun ChatSearchScreenContent(
                         } else {
                             ChatListItemSeparator.Inset
                         },
-                        onClick = { onChatClick(row.chatId) },
+                        onClick = dropUnlessResumed { onChatClick(row.chatId) },
                         modifier = Modifier.animateItem(),
                     )
                 }

@@ -1,16 +1,19 @@
 package com.xbot.kotogram.feature.chats.impl.navigation
 
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
-import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
+import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
 import com.xbot.kotogram.core.navigation.EntryProviderInstaller
-import com.xbot.kotogram.core.navigation.ListDetailPanes
 import com.xbot.kotogram.core.navigation.LocalNavigator
 import com.xbot.kotogram.core.navigation.NavKey
-import com.xbot.kotogram.core.navigation.extensions.dropUnlessResumed
-import com.xbot.kotogram.feature.chats.api.ChatListRoute
+import com.xbot.kotogram.feature.chats.api.ArchiveRoute
 import com.xbot.kotogram.feature.chats.api.ChatRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
+import com.xbot.kotogram.feature.chats.api.ChatsRoute
+import com.xbot.kotogram.feature.chats.api.extensions.navigateToArchive
 import com.xbot.kotogram.feature.chats.api.extensions.navigateToChat
 import com.xbot.kotogram.feature.chats.api.extensions.navigateToChatSearch
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatPlaceholder
@@ -18,7 +21,6 @@ import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatScreen
 import com.xbot.kotogram.feature.chats.impl.screen.chat.ChatViewModel
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreen
 import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchScreen
-import com.xbot.kotogram.feature.chats.impl.screen.search.ChatSearchViewModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
@@ -28,61 +30,55 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Inject
 @ContributesIntoSet(AppScope::class)
 internal class ChatsEntryProviderInstaller : EntryProviderInstaller {
     override val navKeys: SerializersModule = SerializersModule {
         polymorphic(NavKey::class) {
-            subclass(ChatListRoute::class)
+            subclass(ChatsRoute::class)
+            subclass(ArchiveRoute::class)
             subclass(ChatSearchRoute::class)
             subclass(ChatRoute::class)
         }
     }
 
     override fun EntryProviderScope<NavKey>.install() {
-        entry<ChatListRoute>(clazzContentKey = { CHAT_LIST_CONTENT_KEY }, metadata = ListPane) { route ->
-            val navigator = LocalNavigator.current
-            val lifecycleOwner = LocalLifecycleOwner.current
-            val searchInSuite = LocalNavigationSuite.current.search != null
-            ChatListScreen(
-                viewModel = metroViewModel(),
-                list = route.list,
-                onFolderSelect = { navigator.navigate(ChatListRoute(it)) },
-                onSearchClick = if (searchInSuite) {
-                    null
-                } else {
-                    lifecycleOwner.dropUnlessResumed { navigator.navigateToChatSearch() }
-                },
-                onChatClick = { chatId ->
-                    lifecycleOwner.dropUnlessResumed { navigator.navigateToChat(chatId) }.invoke()
-                },
-            )
-        }
+        entry<ChatsRoute>(metadata = ListPane) { ChatListEntry(archive = false) }
+
+        entry<ArchiveRoute>(metadata = ListPane) { ChatListEntry(archive = true) }
 
         entry<ChatSearchRoute>(metadata = ListPane) {
             val navigator = LocalNavigator.current
-            val lifecycleOwner = LocalLifecycleOwner.current
             ChatSearchScreen(
                 viewModel = metroViewModel(),
-                onClose = lifecycleOwner.dropUnlessResumed { navigator.navigateBack() },
-                onChatClick = { chatId ->
-                    lifecycleOwner.dropUnlessResumed { navigator.navigateToChat(chatId) }.invoke()
-                },
+                onClose = dropUnlessResumed { navigator.navigateBack() },
+                onChatClick = navigator::navigateToChat,
             )
         }
 
-        entry<ChatRoute>(metadata = ListDetailPanes.detail()) { route ->
+        entry<ChatRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
             val navigator = LocalNavigator.current
-            val lifecycleOwner = LocalLifecycleOwner.current
             ChatScreen(
                 viewModel = assistedMetroViewModel<ChatViewModel, ChatViewModel.Factory> { create(route.chatId) },
-                onBackClick = lifecycleOwner.dropUnlessResumed { navigator.navigateBack() },
+                onBackClick = dropUnlessResumed { navigator.navigateBack() },
             )
         }
     }
 }
 
-// Hack: one entry for every folder, so choosing a folder changes the list's argument instead of making a new screen.
-private const val CHAT_LIST_CONTENT_KEY = "ChatList"
+@Composable
+private fun ChatListEntry(archive: Boolean) {
+    val navigator = LocalNavigator.current
+    val searchInBar = LocalNavigationBar.current.search != null
+    ChatListScreen(
+        viewModel = metroViewModel(),
+        archive = archive,
+        onSearchClick = if (searchInBar || archive) null else dropUnlessResumed { navigator.navigateToChatSearch() },
+        onArchiveClick = dropUnlessResumed { navigator.navigateToArchive() },
+        onChatClick = navigator::navigateToChat,
+    )
+}
 
-private val ListPane: Map<String, Any> = ListDetailPanes.list { ChatPlaceholder() }
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private val ListPane: Map<String, Any> = ListDetailSceneStrategy.listPane(detailPlaceholder = { ChatPlaceholder() })
