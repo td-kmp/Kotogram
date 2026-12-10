@@ -2,6 +2,8 @@ package com.xbot.kotogram.core.telegram.calls
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetGroupCall
 import io.xbot.tdlib.api.GetLiveStoryTopDonors
@@ -30,9 +32,9 @@ class DefaultGroupCallRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetGroupCall(groupCallId = CALL)] = GroupCall(id = CALL, title = "Standup")
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
-        watching(calls.groupCall(CALL)) { call ->
+        watching(calls.groupCall(CALL).values()) { call ->
             call.first { it?.title == "Standup" }
             tdLib.sendUpdate(client, UpdateGroupCall(GroupCall(id = CALL, title = "Retro")))
             call.first { it?.title == "Retro" }
@@ -43,7 +45,7 @@ class DefaultGroupCallRepositoryTest {
     fun participantsAreInTdlibsOrderAndAnEmptyOrderTakesOneOut() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
         watching(calls.groupCallParticipants(CALL)) { participants ->
             tdLib.sendUpdate(client, UpdateGroupCallParticipant(CALL, participant(2, order = "5")))
@@ -60,7 +62,7 @@ class DefaultGroupCallRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetLiveStoryTopDonors(groupCallId = CALL)] = LiveStoryDonors(totalStarCount = 10)
-        val calls = account.koinScope.get<GroupCallRepository>()
+        val calls = account.test.groupCallRepository
 
         watching(calls.groupCallPaidReactions) { reactions ->
             watching(calls.groupCallMessages(CALL)) { messages ->
@@ -70,14 +72,17 @@ class DefaultGroupCallRepositoryTest {
                 tdLib.sendUpdate(client, UpdateGroupCallMessagesDeleted(CALL, messageIds = [1]))
                 messages.first { list -> list?.map { it.messageId } == listOf(2) }
             }
-            calls.liveStoryTopDonors(CALL).first { it?.totalStarCount == 10L }
+            calls.liveStoryTopDonors(CALL).values().first { it?.totalStarCount == 10L }
             tdLib.sendUpdate(client, UpdateLiveStoryTopDonors(CALL, LiveStoryDonors(totalStarCount = 25)))
-            calls.liveStoryTopDonors(CALL).first { it?.totalStarCount == 25L }
+            calls.liveStoryTopDonors(CALL).values().first { it?.totalStarCount == 25L }
             tdLib.sendUpdate(client, UpdateGroupCallVerificationState(CALL, generation = 2, emojis = ["🐱"]))
             calls.groupCallVerificationState(CALL).first { it == GroupCallVerificationState(2, ["🐱"]) }
             tdLib.sendUpdate(client, UpdateNewGroupCallPaidReaction(CALL, MessageSenderUser(4), starCount = 3))
 
-            reactions.first { it == GroupCallPaidReaction(CALL, MessageSenderUser(4), 3) }
+            val reaction = GroupCallPaidReaction(CALL, MessageSenderUser(4), 3)
+            reactions.first { it == listOf(reaction) }
+            calls.acknowledgeGroupCallPaidReaction(reaction)
+            reactions.first { it?.isEmpty() == true }
         }
     }
 

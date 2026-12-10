@@ -2,24 +2,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeViewport
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.shared.App
-import com.xbot.kotogram.shared.di.initKoin
+import com.xbot.kotogram.shared.KotogramApp
+import com.xbot.kotogram.shared.di.createAppGraph
 import kotlinx.browser.document
-import kotlin.js.ExperimentalWasmJsInterop
 
-@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     whenTheOnlyTab(
         onAcquired = {
             persistStorage()
-            initKoin(ApplicationBindings(windowFocus()))
-            ComposeViewport(document.body!!) { App() }
+            val appGraph = createAppGraph(ApplicationBindings(windowFocus()))
+            ComposeViewport(document.body!!) {
+                KotogramApp(appGraph)
+            }
         },
         onBusy = {
             ComposeViewport(document.body!!) {

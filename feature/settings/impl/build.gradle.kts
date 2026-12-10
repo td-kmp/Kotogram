@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -33,8 +34,6 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)
         implementation(libs.compose.material3)
-        implementation(libs.koin.core)
-        implementation(libs.koin.compose)
-        implementation(libs.koin.compose.navigation3)
+        implementation(libs.compose.material3.adaptive.navigation3)
     }
 }

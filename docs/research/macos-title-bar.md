@@ -35,7 +35,7 @@ SF Symbols `camera` and `square.and.pencil` as toolbar items, the second `.promi
 The laptop's `SearchScaffoldStyle` holds these numbers: buttons of 36 without the 48 touch target, gaps of 8,
 padding of 8, the title inset of 20 after the controls' inset.
 
-## 3. Glass buttons in the band got no press (fixed in the fork, not yet confirmed)
+## 3. Glass buttons in the band got no press (worked around on our side since 2026-12-10, not yet pressed by hand)
 
 - A `NativeView(placedAsOverlay = true)` (the AppKit glass `NSButton` of `GlassIconButton` and `GlassButton`) is
   mounted above the Compose surface so that AppKit hit-tests it and runs the control's own mouse tracking: the glass
@@ -72,6 +72,14 @@ padding of 8, the title inset of 20 after the controls' inset.
 - Without the fork's change the options are worse: the band's buttons drawn in Compose (not AppKit's glass), the
   `NSButton` moved into `NSTitlebarView` by hand (fighting the frame Nucleus gives its clip view), or a real
   `NSToolbar` (native, and the traffic lights' inset of §4 with it, but the bar is no longer `SearchScaffold`).
+- 2026-12-10: Nucleus is the published 3.0.3 now, without the fork's change (its `NucleusTaoPassthroughView` still
+  forwards `mouseDown:` and has no `hitTest:`). Our overlays move their own clip view instead: `OverlayButton` (the
+  glass buttons) and `MacGlassButtonGroup` call `NSView.raiseOverTitlebar()` in `viewDidMoveToWindow`, which puts the
+  `NucleusTaoNativeClipView` they sit in above `NSTitlebarContainerView` in the frame view. A probe window with
+  Nucleus's setup (full-size content, transparent hidden title, `setMovable:NO`, an empty toolbar) and an overlay
+  above the content view hit the button in either order, so it is the pass-through view that took the press; with the
+  clip above the title bar AppKit hit-tests the button first. An overlay mounted later goes above the last clip view,
+  so above the title bar too. Not yet pressed in the app.
 
 ## 4. The traffic lights sit 6 left of AppKit's
 

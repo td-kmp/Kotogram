@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -39,20 +40,8 @@ kotlin {
         implementation(libs.androidx.lifecycle.runtime.compose)
         implementation(libs.androidx.lifecycle.viewmodel.navigation3)
         implementation(libs.androidx.navigation3.ui)
-        implementation(libs.orbit.core)
-        implementation(libs.orbit.viewmodel)
-        implementation(libs.orbit.compose)
-        implementation(libs.koin.core)
-        implementation(libs.koin.core.viewmodel)
-        implementation(libs.koin.compose)
-        implementation(libs.koin.compose.viewmodel)
-        implementation(libs.koin.compose.navigation3)
-        implementation(libs.kotlinx.coroutines.core)
-    }
+        implementation(libs.metrox.viewmodel.compose)
 
-    sourceSets {
-        jvmTest.dependencies {
-            implementation(libs.orbit.test)
-        }
+        implementation(libs.kotlinx.coroutines.core)
     }
 }

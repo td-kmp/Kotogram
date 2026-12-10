@@ -1,6 +1,6 @@
-# Kotogram — multi-account on tdlib-kmp + Koin
+# Kotogram — multi-account on tdlib-kmp
 
-Status: **superseded on 2026-12-05** by `core:telegram`'s accounts ([research/core-telegram/01-accounts.md](../research/core-telegram/01-accounts.md)); was implemented in KTG-7. See [handoff.md](../handoff.md) for what has been built and run. It replaces [accounts.md](accounts.md) and the `core:tdlib` engine of [messaging-core.md](messaging-core.md), which stay for the reasoning.
+Status: **superseded on 2026-12-05** by `core:telegram`'s accounts, and its Koin scopes on 2026-12-08 by Metro's `AccountGraph` ([architecture-rework.md](architecture-rework.md) §2–§3). What follows is the KTG-7 design, kept as history ([research/core-telegram/01-accounts.md](../research/core-telegram/01-accounts.md)); was implemented in KTG-7. See [handoff.md](../handoff.md) for what has been built and run. It replaces [accounts.md](accounts.md) and the `core:tdlib` engine of [messaging-core.md](messaging-core.md), which stay for the reasoning.
 
 Source: a sketch the developer brought (`multiaccount-koin`, written against tdlib-kmp 1.8.69-1.0.0-alpha02 and Koin 4.x, never compiled). Its API was checked against the published `TdClient`/`TdLib` (tag `v1.8.69-1.0.0-alpha02`) and the Koin 4.2.2 sources. This is the sketch's design plus the corrections listed below, which are our own.
 

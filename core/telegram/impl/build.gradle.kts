@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
     alias(libs.plugins.buildkonfig)
 }
 
@@ -35,12 +36,13 @@ kotlin {
         implementation(libs.kermit)
         implementation(libs.kotlinx.serialization.json)
         implementation(libs.kotlinx.collections.immutable)
-        implementation(libs.paginator.cursor)
+        api(libs.metrox.viewmodel)
     }
 
     sourceSets {
         getByName("nonWebMain").dependencies {
             implementation(libs.kotlinx.io.core)
+            implementation(libs.kotlincrypto.random)
         }
         getByName("webMain").dependencies {
             implementation(libs.kotlinx.browser)
@@ -49,7 +51,6 @@ kotlin {
             npm("kotogram-stream-worker", layout.projectDirectory.dir("stream-worker").asFile)
         }
         androidMain.dependencies {
-            implementation(libs.koin.android)
         }
         jvmMain.dependencies {
             implementation(libs.icu4j)

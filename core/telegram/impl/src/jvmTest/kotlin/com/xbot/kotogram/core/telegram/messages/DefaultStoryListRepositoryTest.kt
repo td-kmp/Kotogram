@@ -1,10 +1,11 @@
 package com.xbot.kotogram.core.telegram.messages
 
-import com.jamal_aliev.paginator.core.page.PaginatorUiState
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FormattedText
@@ -41,7 +42,7 @@ class DefaultStoryListRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[LoadActiveStories(StoryListMain)] = Error(404, "Not Found")
-        val lists = account.koinScope.get<StoryListRepository>()
+        val lists = account.test.storyListRepository
 
         tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 2, order = 10)))
         tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 3, order = 20)))
@@ -50,7 +51,7 @@ class DefaultStoryListRepositoryTest {
 
         watching(lists.activeStories(StoryListMain)) { main ->
             main.first { list ->
-                list?.items?.map { it.chatId } == listOf(3L, 2L) && list.totalCount == 5 && !list.canLoadMore
+                list?.items?.map { it.chatId } == listOf(3L, 2L) && list.totalCount == 5 && list.isComplete
             }
             assertEquals(false, lists.loadMoreActiveStories(StoryListMain).getOrNull())
         }
@@ -64,9 +65,9 @@ class DefaultStoryListRepositoryTest {
 
         tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 2, order = 10)))
         tdLib.sendUpdate(client, UpdateChatActiveStories(active(chatId = 3, order = 0)))
-        account.koinScope.get<AccountStore>().state.first { 3L in it.activeStories }
+        account.test.accountStore.state.first { 3L in it.activeStories }
 
-        val main = account.koinScope.get<StoryListRepository>().activeStories(StoryListMain).first()
+        val main = account.test.storyListRepository.activeStories(StoryListMain).first()
         assertEquals(listOf(2L), main.items.map { it.chatId })
     }
 
@@ -76,22 +77,22 @@ class DefaultStoryListRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetChatPostedToChatPageStories(chatId = CHAT, limit = 50)] =
             Stories(totalCount = 3, stories = [story(2), story(9), story(5)], pinnedStoryIds = [2])
-        val lists = account.koinScope.get<StoryListRepository>()
+        val lists = account.test.storyListRepository
 
-        val page = lists.chatPostedToChatPageStoriesContext(CHAT)
+        val page = lists.chatPostedToChatPageStoriesContext(CHAT).viewed()
         page.state.first { ids(it) == [2, 9, 5] }
-        assertEquals([2], page.firstPage.value?.pinnedStoryIds)
+        page.firstPage.first { it?.pinnedStoryIds == [2] }
         tdLib.sendUpdate(client, UpdateStory(story(7)))
         page.state.first { ids(it) == [2, 9, 7, 5] }
         tdLib.sendUpdate(client, UpdateStory(story(9).copy(isPostedToChatPage = false)))
         page.state.first { ids(it) == [2, 7, 5] }
         lists.setChatPinnedStories(CHAT, [5])
         page.state.first { ids(it) == [5, 7, 2] }
-        assertEquals([5], page.firstPage.value?.pinnedStoryIds)
+        page.firstPage.first { it?.pinnedStoryIds == [5] }
         tdLib.sendUpdate(client, UpdateStoryDeleted(storyPosterChatId = CHAT, storyId = 5))
 
         page.state.first { ids(it) == [7, 2] }
-        assertEquals([], page.firstPage.value?.pinnedStoryIds)
+        page.firstPage.first { it?.pinnedStoryIds?.isEmpty() == true }
         page.close()
     }
 
@@ -105,23 +106,23 @@ class DefaultStoryListRepositoryTest {
             Stories(totalCount = 2, stories = [story(3, albumIds = [ALBUM]), story(4, albumIds = [ALBUM])])
         tdLib.results[ReorderStoryAlbumStories(chatId = CHAT, storyAlbumId = ALBUM, storyIds = [4])] =
             StoryAlbum(id = ALBUM, name = "Trips")
-        val lists = account.koinScope.get<StoryListRepository>()
+        val lists = account.test.storyListRepository
 
-        val album = lists.storyAlbumStoriesContext(CHAT, ALBUM)
+        val album = lists.storyAlbumStoriesContext(CHAT, ALBUM).viewed()
         album.state.first { ids(it) == [3, 4] }
         tdLib.results[albumPage] = Stories(totalCount = 3, stories = [8, 3, 4].map { story(it, albumIds = [ALBUM]) })
         tdLib.sendUpdate(client, UpdateStory(story(8, albumIds = [ALBUM])))
         album.state.first { ids(it) == [8, 3, 4] }
-        assertEquals(3, album.totalCount.value)
+        assertEquals(3, album.totalCount)
         tdLib.results[albumPage] = Stories(totalCount = 3, stories = [4, 8, 3].map { story(it, albumIds = [ALBUM]) })
         lists.reorderStoryAlbumStories(CHAT, ALBUM, [4])
 
         album.state.first { ids(it) == [4, 8, 3] }
         album.close()
-        lists.chatStoryAlbums(CHAT).first { it?.singleOrNull()?.name == "Trips" }
+        lists.chatStoryAlbums(CHAT).values().first { it?.singleOrNull()?.name == "Trips" }
     }
 
-    private fun ids(state: PaginatorUiState<Story>) = state.items.map { it.id }
+    private fun ids(state: LoadedList<Story>) = state.items.map { it.id }
 
     private fun active(
         chatId: Long,

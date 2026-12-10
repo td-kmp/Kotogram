@@ -20,10 +20,10 @@ class DefaultPushNotificationRepositoryTest {
     fun aPushGoesToTheAccountItWasSentTo() = runTelegram(tdLib, root, notificationToken = flowOf(token)) {
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
-        awaitCondition { context.pushReceiverIds.value.size == 2 }
+        awaitCondition { registration.pushReceiverIds.value.size == 2 }
         tdLib.pushReceivers[PAYLOAD] = tdLib.pushReceiverOf(clientOf(second.id))
 
-        koin.get<PushNotificationRepository>().processPushNotification(PAYLOAD)
+        graph.pushNotificationRepository.processPushNotification(PAYLOAD)
 
         assertEquals(0, pushesOf(first))
         assertEquals(1, pushesOf(second))
@@ -34,7 +34,7 @@ class DefaultPushNotificationRepositoryTest {
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
 
-        koin.get<PushNotificationRepository>().processPushNotification(PAYLOAD)
+        graph.pushNotificationRepository.processPushNotification(PAYLOAD)
 
         assertEquals(1, pushesOf(first))
         assertEquals(1, pushesOf(second))

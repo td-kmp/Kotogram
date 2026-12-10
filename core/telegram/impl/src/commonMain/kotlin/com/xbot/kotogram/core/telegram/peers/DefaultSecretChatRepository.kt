@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.PeersState
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatTypeSecret
 import io.xbot.tdlib.api.CloseSecretChat
@@ -13,15 +17,17 @@ import io.xbot.tdlib.api.CreateNewSecretChat
 import io.xbot.tdlib.api.CreateSecretChat
 import io.xbot.tdlib.api.SecretChat
 import io.xbot.tdlib.api.SecretChatStateClosed
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's secret chats in TelegramEngine.Peers, over TDLib's secret chats.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultSecretChatRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : SecretChatRepository {
     override fun secretChat(secretChatId: Int): Flow<SecretChat?> = store.view { it.peers.secretChats[secretChatId] }
 

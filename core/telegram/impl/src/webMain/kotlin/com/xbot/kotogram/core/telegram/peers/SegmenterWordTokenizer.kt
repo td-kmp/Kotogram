@@ -1,5 +1,13 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class SegmenterWordTokenizer : WordTokenizer {
     @OptIn(ExperimentalWasmJsInterop::class)
     override fun words(string: String): List<String> {

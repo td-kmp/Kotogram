@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.QrCode
@@ -53,7 +54,6 @@ import com.xbot.kotogram.core.resources.voiceover_login_qrcode
 import com.xbot.kotogram.core.telegram.auth.ExportAuthTransferTokenError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
-import org.orbitmvi.orbit.compose.collectAsState
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -63,7 +63,7 @@ internal fun QrScreen(
     modifier: Modifier = Modifier,
     footer: @Composable () -> Unit = {},
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.needsQrCode) {
         if (state.needsQrCode) viewModel.onAction(QrScreenAction.OnRequestQrCode)
     }

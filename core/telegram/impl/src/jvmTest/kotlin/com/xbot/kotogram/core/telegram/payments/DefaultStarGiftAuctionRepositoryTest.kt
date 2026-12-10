@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.payments
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.AuctionStateActive
 import io.xbot.tdlib.api.AuctionStateFinished
 import io.xbot.tdlib.api.CloseGiftAuction
@@ -23,7 +24,7 @@ class DefaultStarGiftAuctionRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetGiftAuctionState(auctionId = "auction")] =
             GiftAuctionState(gift = gift(7), state = AuctionStateActive())
-        val auctions = account.koinScope.get<StarGiftAuctionRepository>()
+        val auctions = account.test.starGiftAuctionRepository
 
         watching(auctions.giftAuctionState("auction")) { state ->
             state.first { it?.gift?.id == 7L }

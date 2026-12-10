@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotogram.kotlin.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -36,14 +37,9 @@ kotlin {
         implementation(libs.androidx.lifecycle.viewmodel.compose)
         implementation(libs.androidx.lifecycle.runtime.compose)
         implementation(libs.androidx.navigation3.ui)
-        implementation(libs.orbit.core)
-        implementation(libs.orbit.viewmodel)
-        implementation(libs.orbit.compose)
-        implementation(libs.koin.core)
-        implementation(libs.koin.core.viewmodel)
-        implementation(libs.koin.compose)
-        implementation(libs.koin.compose.viewmodel)
-        implementation(libs.koin.compose.navigation3)
+        implementation(libs.compose.material3.adaptive.navigation3)
+
+        implementation(libs.metrox.viewmodel.compose)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
     }

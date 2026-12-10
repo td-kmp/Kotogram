@@ -12,14 +12,20 @@ import androidx.work.WorkManager
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.network.BackgroundWork
 import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramUI's SharedWakeupManager: a user-initiated job for transfers, expedited work for messages.
-internal class AndroidBackgroundTasks(
+@Inject
+@SingleIn(AppScope::class)
+class AndroidBackgroundTasks(
     private val context: Context,
-    appScope: CoroutineScope,
+    @ForScope(AppScope::class) appScope: CoroutineScope,
     wakeupManager: SharedWakeupManager,
 ) {
     init {

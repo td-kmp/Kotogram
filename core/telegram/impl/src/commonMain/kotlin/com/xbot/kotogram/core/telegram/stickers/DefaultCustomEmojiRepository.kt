@@ -3,17 +3,24 @@ package com.xbot.kotogram.core.telegram.stickers
 import arrow.core.Either
 import arrow.core.raise.either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.GetCustomEmojiStickers
 import io.xbot.tdlib.api.Sticker
 import io.xbot.tdlib.api.StickerFullTypeCustomEmoji
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramCore's resolveInlineStickers: the stickers of custom emoji, asked once each.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultCustomEmojiRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : CustomEmojiRepository {
     private val mutex = Mutex()
     private val known = HashMap<Long, Sticker>()

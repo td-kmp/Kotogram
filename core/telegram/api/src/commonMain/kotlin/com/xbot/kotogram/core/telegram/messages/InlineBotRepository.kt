@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.CallbackQueryAnswer
 import io.xbot.tdlib.api.CallbackQueryPayload
@@ -11,7 +12,7 @@ import io.xbot.tdlib.api.Message
 import kotlinx.coroutines.flow.Flow
 
 interface InlineBotRepository {
-    fun recentInlineBots(): Flow<List<Long>>
+    fun recentInlineBots(): Flow<Loadable<List<Long>>>
 
     suspend fun getInlineQueryResults(
         botUserId: Long,

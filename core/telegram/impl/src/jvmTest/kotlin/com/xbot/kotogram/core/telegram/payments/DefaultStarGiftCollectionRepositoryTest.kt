@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.payments
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.CreateGiftCollection
 import io.xbot.tdlib.api.GetGiftCollections
 import io.xbot.tdlib.api.GiftCollection
@@ -20,7 +21,7 @@ class DefaultStarGiftCollectionRepositoryTest {
         val account = signIn(userId = 1)
         tdLib.results[GetGiftCollections(ownerId = OWNER)] = GiftCollections(collections = [GiftCollection(id = 1)])
         tdLib.results[CreateGiftCollection(ownerId = OWNER, name = "two")] = GiftCollection(id = 2, name = "two")
-        val collections = account.koinScope.get<StarGiftCollectionRepository>()
+        val collections = account.test.starGiftCollectionRepository
 
         watching(collections.giftCollections(OWNER)) { list ->
             list.first { all -> all?.map { it.id } == listOf(1) }

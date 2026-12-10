@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
@@ -32,7 +33,6 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.webkit)
             implementation(libs.androidx.work.runtime)
-            implementation(libs.koin.android)
         }
         jvmMain.dependencies {
             implementation(libs.nucleus.webview)
@@ -40,8 +40,11 @@ kotlin {
         }
         commonMain.dependencies {
             api(projects.core.telegram.api)
-            implementation(projects.core.telegram.impl)
+            // Workaround: the apps create the graph, so they compile against its supertypes from impl and Metro.
+            api(projects.core.telegram.impl)
+            api(libs.metro.runtime)
             implementation(projects.core.designsystem.components)
+            implementation(projects.core.designsystem.icons)
             implementation(projects.core.media)
             implementation(projects.core.navigation.impl)
             implementation(projects.core.resources)
@@ -62,12 +65,11 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.androidx.lifecycle.viewmodel.navigation3)
             implementation(libs.androidx.navigation3.ui)
+            implementation(libs.compose.material3.adaptive.navigation3)
             implementation(libs.androidx.navigationevent.compose)
-            api(libs.koin.core)
-            implementation(libs.koin.compose)
-            implementation(libs.koin.compose.navigation3)
+
+            implementation(libs.metrox.viewmodel.compose)
             implementation(libs.kermit)
-            implementation(libs.kermit.koin)
             implementation(libs.kotlinx.serialization.json)
         }
     }

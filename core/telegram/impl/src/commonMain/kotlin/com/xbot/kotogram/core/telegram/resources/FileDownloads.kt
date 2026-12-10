@@ -1,73 +1,53 @@
 package com.xbot.kotogram.core.telegram.resources
 
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.extensions.stateView
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.fillingDownloads
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AuthorizationStateReady
 import io.xbot.tdlib.api.DownloadedFileCounts
 import io.xbot.tdlib.api.SearchFileDownloads
-import io.xbot.tdlib.api.Update
-import io.xbot.tdlib.api.UpdateFileAddedToDownloads
-import io.xbot.tdlib.api.UpdateFileDownload
 import io.xbot.tdlib.api.UpdateFileDownloads
-import io.xbot.tdlib.api.UpdateFileRemovedFromDownloads
 import kotlinx.collections.immutable.PersistentSet
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class FileDownloads(
-    private val store: AccountStore,
+@ExposeImplBinding
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
+class FileDownloads(
+    private val client: AccountClient,
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
-    val pausedFileIds: StateFlow<PersistentSet<Int>>
-        field = MutableStateFlow(persistentSetOf())
+    val pausedFileIds: StateFlow<PersistentSet<Int>> = store.stateView(scope) { it.files.pausedFileIds }
 
-    val counts: StateFlow<DownloadedFileCounts?>
-        field = MutableStateFlow(null)
+    val counts: StateFlow<DownloadedFileCounts?> = store.stateView(scope) { it.files.counts }
 
-    val totals: StateFlow<UpdateFileDownloads?>
-        field = MutableStateFlow(null)
+    val totals: StateFlow<UpdateFileDownloads?> = store.stateView(scope) { it.files.totals }
 
-    override fun start(instance: TdlibInstance) {
-        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<Update>().collect { update ->
-                when (update) {
-                    is UpdateFileAddedToDownloads -> {
-                        pausing(update.fileDownload.fileId, update.fileDownload.isPaused)
-                        counts.value = update.counts
-                    }
-
-                    is UpdateFileDownload -> {
-                        pausing(update.fileId, update.isPaused)
-                        counts.value = update.counts
-                    }
-
-                    is UpdateFileRemovedFromDownloads -> {
-                        pausing(update.fileId, isPaused = false)
-                        counts.value = update.counts
-                    }
-
-                    is UpdateFileDownloads -> totals.value = update
-
-                    else -> Unit
-                }
-            }
-        }
-        instance.scope.launch {
-            instance.authorizationState.first { it is AuthorizationStateReady }
-            restorePaused(instance)
+    override fun start() {
+        scope.launch {
+            client.authorizationState.first { it is AuthorizationStateReady }
+            restorePaused()
         }
     }
 
-    private suspend fun restorePaused(instance: TdlibInstance) {
+    private suspend fun restorePaused() {
         var offset = ""
         do {
-            val found = instance.client.request(
+            val found = client.request(
                 SearchFileDownloads(
                     query = "",
                     onlyActive = true,
@@ -76,16 +56,10 @@ internal class FileDownloads(
                     limit = PAGE,
                 ),
             ).getOrNull() ?: return
-            found.files.forEach { pausing(it.fileId, it.isPaused) }
-            if (counts.value == null) counts.value = found.totalCounts
+            store.update { it.copy(files = it.files.fillingDownloads(found)) }
             offset = found.nextOffset
         } while (offset.isNotEmpty() && found.files.isNotEmpty())
     }
-
-    private fun pausing(
-        fileId: Int,
-        isPaused: Boolean,
-    ) = pausedFileIds.update { if (isPaused) it.adding(fileId) else it.removing(fileId) }
 
     private companion object {
         const val PAGE = 100

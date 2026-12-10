@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.Background
@@ -20,7 +21,7 @@ interface ThemesRepository {
 
     val defaultBackgrounds: StateFlow<DefaultBackgrounds>
 
-    fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?>
+    fun installedBackgrounds(forDarkTheme: Boolean): Flow<Loadable<List<Background>>>
 
     fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes>
 

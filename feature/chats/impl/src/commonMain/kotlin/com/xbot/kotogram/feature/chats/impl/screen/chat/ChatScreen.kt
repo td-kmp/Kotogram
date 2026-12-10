@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.component.Text
@@ -18,7 +19,6 @@ import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chat_history_placeholder
 import com.xbot.kotogram.core.resources.navigation_back
 import com.xbot.kotogram.core.resources.stringResource
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun ChatScreen(
@@ -26,7 +26,7 @@ internal fun ChatScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     ChatScreenContent(state = state, onBackClick = onBackClick, modifier = modifier)
 }
 

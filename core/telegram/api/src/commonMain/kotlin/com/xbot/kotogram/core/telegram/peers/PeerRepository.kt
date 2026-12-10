@@ -1,5 +1,6 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import com.xbot.kotogram.core.telegram.Loadable
 import io.xbot.tdlib.api.BasicGroup
 import io.xbot.tdlib.api.BasicGroupFullInfo
 import io.xbot.tdlib.api.Chat
@@ -10,17 +11,17 @@ import io.xbot.tdlib.api.UserFullInfo
 import kotlinx.coroutines.flow.Flow
 
 interface PeerRepository {
-    fun chat(chatId: Long): Flow<Chat?>
+    fun chat(chatId: Long): Flow<Loadable<Chat>>
 
-    fun user(userId: Long): Flow<User?>
+    fun user(userId: Long): Flow<Loadable<User>>
 
-    fun basicGroup(basicGroupId: Long): Flow<BasicGroup?>
+    fun basicGroup(basicGroupId: Long): Flow<Loadable<BasicGroup>>
 
-    fun supergroup(supergroupId: Long): Flow<Supergroup?>
+    fun supergroup(supergroupId: Long): Flow<Loadable<Supergroup>>
 
-    fun userFullInfo(userId: Long): Flow<UserFullInfo?>
+    fun userFullInfo(userId: Long): Flow<Loadable<UserFullInfo>>
 
-    fun basicGroupFullInfo(basicGroupId: Long): Flow<BasicGroupFullInfo?>
+    fun basicGroupFullInfo(basicGroupId: Long): Flow<Loadable<BasicGroupFullInfo>>
 
-    fun supergroupFullInfo(supergroupId: Long): Flow<SupergroupFullInfo?>
+    fun supergroupFullInfo(supergroupId: Long): Flow<Loadable<SupergroupFullInfo>>
 }

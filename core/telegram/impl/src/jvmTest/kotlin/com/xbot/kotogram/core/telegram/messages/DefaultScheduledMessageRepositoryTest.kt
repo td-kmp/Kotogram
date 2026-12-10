@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.EditMessageSchedulingState
 import io.xbot.tdlib.api.GetChatScheduledMessages
@@ -31,7 +32,7 @@ class DefaultScheduledMessageRepositoryTest {
         val ids = MutableStateFlow<List<Long>?>(null)
         coroutineScope {
             val job = launch {
-                account.koinScope.get<ScheduledMessageRepository>().scheduledMessages(CHAT)
+                account.test.scheduledMessageRepository.scheduledMessages(CHAT)
                     .collect { messages -> ids.value = messages.map(Message::id) }
             }
             ids.first { it == listOf(10L) }
@@ -53,7 +54,7 @@ class DefaultScheduledMessageRepositoryTest {
     fun sendingNowClearsTheSchedulingState() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
 
-        account.koinScope.get<ScheduledMessageRepository>().editMessageSchedulingState(CHAT, 10, schedulingState = null)
+        account.test.scheduledMessageRepository.editMessageSchedulingState(CHAT, 10, schedulingState = null)
 
         assertTrue(
             EditMessageSchedulingState(CHAT, 10, schedulingState = null) in tdLib.requestsOf(clientOf(account.id)),

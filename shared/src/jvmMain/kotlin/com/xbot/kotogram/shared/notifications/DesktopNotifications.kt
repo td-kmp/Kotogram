@@ -2,9 +2,10 @@ package com.xbot.kotogram.shared.notifications
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.ApplicationBindings
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.account.Account
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
-import com.xbot.kotogram.core.telegram.account.SharedAccountContext
+import com.xbot.kotogram.core.telegram.account.Accounts
 import com.xbot.kotogram.core.telegram.notifications.InAppNotificationSettingsRepository
 import com.xbot.kotogram.core.telegram.notifications.NotificationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
@@ -15,6 +16,10 @@ import dev.nucleusframework.notification.common.NotificationHandle
 import dev.nucleusframework.notification.common.NotificationManager
 import dev.nucleusframework.notification.common.NotificationResult
 import dev.nucleusframework.notification.common.notification
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Notification
 import io.xbot.tdlib.api.NotificationGroup
 import kotlinx.coroutines.CoroutineScope
@@ -29,9 +34,11 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 // Adapted from Telegram for macOS's SharedNotificationManager: no notification for the account in view in front.
-internal class DesktopNotifications(
-    private val appScope: CoroutineScope,
-    private val context: SharedAccountContext,
+@Inject
+@SingleIn(AppScope::class)
+class DesktopNotifications(
+    @ForScope(AppScope::class) private val appScope: CoroutineScope,
+    private val accounts: Accounts,
     private val settings: InAppNotificationSettingsRepository,
     private val contents: NotificationContents,
     bindings: ApplicationBindings,
@@ -50,7 +57,7 @@ internal class DesktopNotifications(
     }
 
     private suspend fun follow() {
-        combine(context.active, settings.inAppNotificationSettings) { active, settings ->
+        combine(accounts.active, settings.inAppNotificationSettings) { active, settings ->
             NotifyingAccounts(
                 accounts = if (settings.displayNotificationsFromAllAccounts) {
                     active.accounts
@@ -70,9 +77,11 @@ internal class DesktopNotifications(
         account: Account,
         isMultiAccount: Boolean,
     ) {
-        val repository = account.koinScope.get<NotificationRepository>()
-        val peers = account.koinScope.get<PeerRepository>()
-        val accountName = if (isMultiAccount) peers.user(account.userId).first()?.let(contents::accountName) else null
+        val repository = account.graph.notifications
+        val peers = account.graph.peers
+        val accountName = if (isMultiAccount) peers.user(account.userId).first {
+            it !is Loadable.Loading
+        }.value?.let(contents::accountName) else null
         val seen = seen.getOrPut(account.id) { ConcurrentHashMap.newKeySet() }
         repository.activeNotifications.collect { active ->
             val entries = active.groups.flatMap { group -> group.notifications.map { NotificationEntry(group, it) } }
@@ -90,7 +99,7 @@ internal class DesktopNotifications(
     }
 
     private fun isInView(account: Account): Boolean =
-        inForeground.value && context.active.value.primary?.id == account.id
+        inForeground.value && accounts.active.value.primary?.id == account.id
 
     private fun show(
         account: Account,
@@ -102,7 +111,7 @@ internal class DesktopNotifications(
         val result = notification(
             title = content.title,
             message = content.body,
-            onActivated = { appScope.launch { context.switchToAccount(account.id) } },
+            onActivated = { appScope.launch { accounts.switchToAccount(account.id) } },
             onDismissed = { reason ->
                 shown.remove(key)
                 if (reason == DismissReason.USER_DISMISSED) {

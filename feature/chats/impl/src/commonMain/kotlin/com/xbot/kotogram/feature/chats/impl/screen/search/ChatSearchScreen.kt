@@ -31,16 +31,18 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
-import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
+import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
 import com.xbot.kotogram.core.designsystem.component.SearchField
 import com.xbot.kotogram.core.designsystem.component.Text
-import com.xbot.kotogram.core.designsystem.component.TopBar
-import com.xbot.kotogram.core.designsystem.component.rememberTopBarScrollBehavior
-import com.xbot.kotogram.core.designsystem.component.topBarScrollSource
+import com.xbot.kotogram.core.designsystem.component.TopAppBar
+import com.xbot.kotogram.core.designsystem.component.rememberTopAppBarScrollBehavior
+import com.xbot.kotogram.core.designsystem.component.topAppBarScrollSource
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.quickswitcher_recently
@@ -50,7 +52,6 @@ import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreenStyle
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatListScreenStyleScope
 import com.xbot.kotogram.feature.chats.impl.screen.list.ChatRow
 import com.xbot.kotogram.feature.chats.impl.screen.list.SampleRows
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun ChatSearchScreen(
@@ -59,8 +60,8 @@ internal fun ChatSearchScreen(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
-    val hosted = LocalNavigationSuite.current.search
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val hosted = LocalNavigationBar.current.search
     if (hosted != null) {
         LaunchedEffect(hosted, viewModel) {
             snapshotFlow { hosted.query.text.toString() }.collect { text ->
@@ -95,11 +96,11 @@ internal fun ChatSearchScreenContent(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val suite = LocalNavigationSuite.current
+    val navigationBar = LocalNavigationBar.current
     val style = rememberStyle(::ChatSearchScreenStyleScope, ChatSearchScreenStyle.Adaptive)
     val rowStyle = rememberStyle(::ChatListScreenStyleScope, ChatListScreenStyle.Adaptive)
     val listState = rememberLazyListState()
-    val bar = rememberTopBarScrollBehavior(listState)
+    val bar = rememberTopAppBarScrollBehavior()
     val focusRequester = remember { FocusRequester() }
     var focusOnResume by rememberSaveable { mutableStateOf(true) }
     LifecycleResumeEffect(focusOnResume, showsField) {
@@ -114,7 +115,7 @@ internal fun ChatSearchScreenContent(
             modifier = modifier,
             topBar = {
                 if (!showsField) return@Scaffold
-                TopBar(scrollBehavior = bar) {
+                TopAppBar(scrollBehavior = bar) {
                     SearchField(
                         state = query,
                         modifier = Modifier
@@ -127,11 +128,11 @@ internal fun ChatSearchScreenContent(
                 }
             },
             containerColor = KotogramTheme.colors.surface,
-            contentWindowInsets = WindowInsets.safeDrawing.union(suite.insets),
+            contentWindowInsets = WindowInsets.safeDrawing.union(navigationBar.insets),
         ) { contentPadding ->
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().topBarScrollSource(bar),
+                modifier = Modifier.fillMaxSize().topAppBarScrollSource(bar, listState),
                 contentPadding = contentPadding,
             ) {
                 if (state.isRecent && state.rows.isNotEmpty()) {
@@ -152,7 +153,7 @@ internal fun ChatSearchScreenContent(
                         } else {
                             ChatListItemSeparator.Inset
                         },
-                        onClick = { onChatClick(row.chatId) },
+                        onClick = dropUnlessResumed { onChatClick(row.chatId) },
                         modifier = Modifier.animateItem(),
                     )
                 }

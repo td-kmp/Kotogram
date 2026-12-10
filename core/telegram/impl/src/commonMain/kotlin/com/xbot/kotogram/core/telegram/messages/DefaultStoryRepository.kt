@@ -1,16 +1,20 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.askedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.extensions.toTelegramError
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.StoryLoaded
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.acknowledgingStoryPostResult
+import com.xbot.kotogram.core.telegram.store.fillingStory
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.ActivateStoryStealthMode
 import io.xbot.tdlib.api.AvailableReactions
 import io.xbot.tdlib.api.CanPostStory
@@ -38,70 +42,56 @@ import io.xbot.tdlib.api.Story
 import io.xbot.tdlib.api.StoryFullId
 import io.xbot.tdlib.api.StoryPrivacySettings
 import io.xbot.tdlib.api.ToggleStoryIsPostedToChatPage
-import io.xbot.tdlib.api.Update
-import io.xbot.tdlib.api.UpdateStoryPostFailed
-import io.xbot.tdlib.api.UpdateStoryPostSucceeded
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's stories in TelegramEngine.Messages and PendingStoryManager, over TDLib's stories.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<StoryRepository>())
 internal class DefaultStoryRepository(
-    private val store: AccountStore,
-    instance: TdlibInstance,
-    private val client: TdClient,
-) : StoryRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<Update, StoryPostResult> { update ->
-        when (update) {
-            is UpdateStoryPostSucceeded -> StoryPostResult.Succeeded(update.story, update.oldStoryId)
-
-            is UpdateStoryPostFailed -> StoryPostResult.Failed(
-                update.story,
-                update.error.toTelegramError(),
-                update.errorType,
-            )
-
-            else -> null
-        }
-    }
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val client: AccountClient,
+) : StoryRepository {
 
     override val stealthMode: StateFlow<StoryStealthMode> = store.state
         .map { it.stories.stealthMode }
         .distinctUntilChanged()
-        .stateIn(instance.scope, SharingStarted.Eagerly, store.state.value.stories.stealthMode)
+        .stateIn(scope, SharingStarted.Eagerly, store.state.value.stories.stealthMode)
 
     override val storyUploadProgress: StateFlow<Map<StoryFullId, Float>> = store.state
         .map { it.stories.uploads }
         .distinctUntilChanged { old, new -> old === new }
         .map { uploads -> uploads.mapValues { it.value.progress } }
         .stateIn(
-            instance.scope,
+            scope,
             SharingStarted.Eagerly,
             store.state.value.stories.uploads.mapValues {
                 it.value.progress
             },
         )
 
-    override val storyPostResults: Flow<StoryPostResult> = events.events
+    override val storyPostResults: Flow<List<StoryPostResult>> = store.view { it.stories.postResults }
+
+    override fun acknowledgeStoryPostResult(result: StoryPostResult) =
+        store.update { it.copy(stories = it.stories.acknowledgingStoryPostResult(result)) }
 
     override fun story(
         storyPosterChatId: Long,
         storyId: Int,
-    ): Flow<Story?> {
+    ): Flow<Loadable<Story>> {
         val key = StoryFullId(posterChatId = storyPosterChatId, storyId = storyId)
         // Workaround: TDLib answers getStory without an update, so the answer is kept unless an update came first.
-        return store.askedView({ it.stories.stories[key] }) {
+        return store.cached({ it.stories.stories[key] }) {
             client.request(GetStory(storyPosterChatId = storyPosterChatId, storyId = storyId)).onRight { story ->
-                store.dispatch(StoryLoaded(story))
+                store.update { state -> state.copy(stories = state.stories.fillingStory(story)) }
             }
         }
     }
@@ -240,6 +230,4 @@ internal class DefaultStoryRepository(
 
     override suspend fun activateStoryStealthMode(): Either<TelegramError, Unit> =
         client.request(ActivateStoryStealthMode).map { }
-
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 }

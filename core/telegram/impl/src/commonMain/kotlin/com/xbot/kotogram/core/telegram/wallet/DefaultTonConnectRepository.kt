@@ -1,14 +1,21 @@
 package com.xbot.kotogram.core.telegram.wallet
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.TonConnectAction
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.acknowledgingTonConnectDisconnects
+import com.xbot.kotogram.core.telegram.store.disconnectingTonConnectSession
+import com.xbot.kotogram.core.telegram.store.fillingTonConnectSessions
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AnswerTonConnectRequest
 import io.xbot.tdlib.api.ClaimTonConnectRequest
 import io.xbot.tdlib.api.CreateTonConnectSession
@@ -23,27 +30,30 @@ import io.xbot.tdlib.api.TonConnectChallenge
 import io.xbot.tdlib.api.TonConnectRequests
 import io.xbot.tdlib.api.TonConnectSession
 import io.xbot.tdlib.api.TonConnectSessionEventId
-import io.xbot.tdlib.api.UpdateTonWalletTonConnectSessionDisconnectRequired
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's WalletTonConnect.swift, over TDLib's TON Connect.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<TonConnectRepository>())
 internal class DefaultTonConnectRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
-) : TonConnectRepository,
-    ManagedOperation {
-    private val events =
-        bufferedEvents<UpdateTonWalletTonConnectSessionDisconnectRequired, List<Long>> { it.sessionIds }
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
+) : TonConnectRepository {
 
-    override val tonConnectSessionsToDisconnect: Flow<List<Long>> = events.events
+    override val tonConnectSessionsToDisconnect: Flow<Set<Long>> = store.view {
+        it.wallet.tonConnectSessionsToDisconnect
+    }
 
-    override fun tonConnectSessions(): Flow<List<TonConnectSession>?> =
-        store.refreshedView({ it.wallet.tonConnectSessions }) {
+    override fun acknowledgeTonConnectSessionsToDisconnect(sessionIds: Collection<Long>) =
+        store.update { it.copy(wallet = it.wallet.acknowledgingTonConnectDisconnects(sessionIds)) }
+
+    override fun tonConnectSessions(): Flow<Loadable<List<TonConnectSession>>> =
+        store.cached({ it.wallet.tonConnectSessions }) {
             client.request(GetTonConnectSessions).onRight { found ->
-                store.dispatch(TonConnectAction.SessionsLoaded(found.sessions))
+                store.update { state -> state.copy(wallet = state.wallet.fillingTonConnectSessions(found.sessions)) }
             }
         }
 
@@ -52,7 +62,7 @@ internal class DefaultTonConnectRepository(
         body: ByteArray,
     ): Either<TelegramError, Unit> =
         client.request(DisconnectTonConnectSession(sessionId = sessionId, body = body)).map {
-            store.dispatch(TonConnectAction.SessionDisconnected(sessionId))
+            store.update { state -> state.copy(wallet = state.wallet.disconnectingTonConnectSession(sessionId)) }
         }
 
     override suspend fun createTonConnectSession(
@@ -122,6 +132,4 @@ internal class DefaultTonConnectRepository(
         sessionId: Long,
     ): Either<TelegramError, TonConnectSessionEventId> =
         client.request(GetTonConnectSessionNextEventId(sessionId = sessionId))
-
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 }

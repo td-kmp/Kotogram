@@ -10,4 +10,5 @@ class ApplicationBindings(
     val applicationInForeground: Flow<Boolean>,
     val webProxyCarrierHost: WebProxyCarrierHost? = null,
     val notificationToken: Flow<DeviceToken?> = flowOf(null),
+    val isDebuggable: Boolean = false,
 )

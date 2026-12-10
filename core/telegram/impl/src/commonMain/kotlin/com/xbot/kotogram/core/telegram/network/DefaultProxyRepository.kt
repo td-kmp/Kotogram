@@ -27,7 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.seconds
 
-internal class DefaultProxyRepository(
+class DefaultProxyRepository(
     appScope: CoroutineScope,
     private val preferences: DataStore<Preferences>,
     private val appClient: AppClient,

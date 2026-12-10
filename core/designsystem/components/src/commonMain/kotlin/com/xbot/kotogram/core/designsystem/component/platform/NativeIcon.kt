@@ -9,10 +9,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.xbot.kotogram.core.designsystem.icon.rememberIconPainter
 
 @Composable
 internal fun rememberIconBitmap(
@@ -20,7 +20,7 @@ internal fun rememberIconBitmap(
     size: Dp,
     color: Color,
 ): ImageBitmap {
-    val painter = rememberVectorPainter(icon)
+    val painter = rememberIconPainter(icon)
     val density = LocalDensity.current
     return remember(painter, size, color, density) {
         val side = with(density) { size.roundToPx() }

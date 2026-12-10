@@ -1,17 +1,22 @@
 package com.xbot.kotogram.core.telegram.messages
 
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CloseChat
 import io.xbot.tdlib.api.OpenChat
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 // Adapted from TDLib's openChat docs: a chat stays open while anything that shows it runs.
-internal class OpenedChats(
-    private val client: TdClient,
+@Inject
+@SingleIn(AccountScope::class)
+class OpenedChats(
+    private val client: AccountClient,
 ) {
     private val mutex = Mutex()
     private val holders = HashMap<Long, Int>()

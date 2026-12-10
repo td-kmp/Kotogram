@@ -2,6 +2,8 @@ package com.xbot.kotogram.core.telegram.notices
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import com.xbot.kotogram.core.telegram.payments.PremiumRepository
 import com.xbot.kotogram.core.telegram.payments.SpeedLimitNotification
 import io.xbot.tdlib.api.FormattedText
@@ -26,7 +28,7 @@ class DefaultNoticesRepositoryTest {
     fun suggestionsAndTheFreezeFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val notices = account.koinScope.get<NoticesRepository>()
+        val notices = account.test.noticesRepository
 
         tdLib.sendUpdate(
             client,
@@ -55,17 +57,19 @@ class DefaultNoticesRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[GetApplicationConfig] = JsonValueString(value = "config")
         tdLib.results[GetPremiumState] = PremiumState(state = FormattedText("Premium"))
-        val premium = account.koinScope.get<PremiumRepository>()
+        val premium = account.test.premiumRepository
 
-        account.koinScope.get<NoticesRepository>().applicationConfig().first {
+        account.test.noticesRepository.applicationConfig().values().first {
             (it as? JsonValueString)?.value ==
                 "config"
         }
-        premium.premiumState().first { it?.state?.text == "Premium" }
-        watching(premium.speedLimitNotifications) { slowdowns ->
-            premium.premiumState().first { it != null }
+        premium.premiumState().values().first { it?.state?.text == "Premium" }
+        watching(premium.speedLimitNotification) { slowdown ->
+            premium.premiumState().values().first { it != null }
             tdLib.sendUpdate(client, UpdateSpeedLimitNotification(isUpload = true))
-            slowdowns.first { it == SpeedLimitNotification(isUpload = true) }
+            slowdown.first { it == SpeedLimitNotification(isUpload = true) }
+            premium.acknowledgeSpeedLimitNotification()
+            slowdown.first { it == null }
         }
     }
 }

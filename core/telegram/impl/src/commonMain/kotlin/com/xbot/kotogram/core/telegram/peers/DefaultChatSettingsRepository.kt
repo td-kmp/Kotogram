@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AllowUnpaidMessagesFromUser
 import io.xbot.tdlib.api.ApplyUnpaidMessagesToken
 import io.xbot.tdlib.api.ChatAvailableReactions
@@ -34,12 +39,14 @@ import io.xbot.tdlib.api.ToggleSupergroupIsForum
 import io.xbot.tdlib.api.ToggleSupergroupJoinByRequest
 import io.xbot.tdlib.api.ToggleSupergroupJoinToSendMessages
 import io.xbot.tdlib.api.ToggleSupergroupSignMessages
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from the settings TelegramCore spreads over TelegramEngine.Peers (SlowMode, CopyProtection, ChannelBlacklist, ToggleChannelSignatures and others).
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatSettingsRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ChatSettingsRepository {
     override suspend fun setChatPermissions(
         chatId: Long,

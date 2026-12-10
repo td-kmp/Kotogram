@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.store
 
 import io.xbot.tdlib.api.ChatPosition
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatDraftMessage
 import io.xbot.tdlib.api.UpdateChatFolders
 import io.xbot.tdlib.api.UpdateChatLastMessage
@@ -9,20 +10,29 @@ import io.xbot.tdlib.api.UpdateNewChat
 import io.xbot.tdlib.api.UpdateUnreadChatCount
 import io.xbot.tdlib.api.UpdateUnreadMessageCount
 
-internal val ChatListsReducer = reducer(AccountState::chatLists, { copy(chatLists = it) }) {
-    on<UpdateNewChat> { placing(it.chat.id, it.chat.positions) }
+internal fun AccountState.reduceChatLists(update: Update): AccountState {
+    val reduced = chatLists.reduce(update)
+    return if (reduced === chatLists) this else copy(chatLists = reduced)
+}
 
-    on<UpdateChatPosition> { placing(it.chatId, it.position) }
+private fun ChatListsState.reduce(update: Update): ChatListsState = when (update) {
+    is UpdateNewChat -> update.let { placing(it.chat.id, it.chat.positions) }
 
-    on<UpdateChatLastMessage> { placing(it.chatId, it.positions) }
+    is UpdateChatPosition -> update.let { placing(it.chatId, it.position) }
 
-    on<UpdateChatDraftMessage> { placing(it.chatId, it.positions) }
+    is UpdateChatLastMessage -> update.let { placing(it.chatId, it.positions) }
 
-    on<UpdateChatFolders> { copy(folders = it) }
+    is UpdateChatDraftMessage -> update.let { placing(it.chatId, it.positions) }
 
-    on<UpdateUnreadChatCount> { copy(unreadChatCounts = unreadChatCounts.putting(it.chatList, it)) }
+    is UpdateChatFolders -> update.let { copy(folders = it) }
 
-    on<UpdateUnreadMessageCount> { copy(unreadMessageCounts = unreadMessageCounts.putting(it.chatList, it)) }
+    is UpdateUnreadChatCount -> update.let { copy(unreadChatCounts = unreadChatCounts.putting(it.chatList, it)) }
+
+    is UpdateUnreadMessageCount -> update.let {
+        copy(unreadMessageCounts = unreadMessageCounts.putting(it.chatList, it))
+    }
+
+    else -> this
 }
 
 // Adapted from TDLib's updateChatLastMessage: positions it doesn't list any more are lists the chat left.

@@ -1,12 +1,14 @@
 package com.xbot.kotogram.core.telegram.messages
 
-import com.jamal_aliev.paginator.core.page.PaginatorUiState
+import arrow.core.Either
+import com.xbot.kotogram.core.telegram.LoadedList
+import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.Message
 import kotlinx.coroutines.flow.StateFlow
 
 // Adapted from Postbox's MessageHistoryView: a history, newest first, opened at an anchor and paged both ways.
 interface MessageHistoryContext : AutoCloseable {
-    val state: StateFlow<PaginatorUiState<Message>>
+    val messages: StateFlow<LoadedList<Message>>
 
     val anchorMessageId: StateFlow<Long?>
 
@@ -16,7 +18,7 @@ interface MessageHistoryContext : AutoCloseable {
 
     val hasLater: StateFlow<Boolean>
 
-    suspend fun loadEarlier()
+    suspend fun loadEarlier(): Either<TelegramError, Unit>
 
-    suspend fun loadLater()
+    suspend fun loadLater(): Either<TelegramError, Unit>
 }

@@ -5,14 +5,18 @@ import arrow.core.raise.either
 import arrow.core.recover
 import arrow.core.right
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.archiveSummary
 import com.xbot.kotogram.core.telegram.extensions.chatListEntries
 import com.xbot.kotogram.core.telegram.extensions.forumTopicEntries
 import com.xbot.kotogram.core.telegram.extensions.hasSameRowsAs
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ForumTopicsAction
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.ForumTopicsOffset
+import com.xbot.kotogram.core.telegram.store.withForumTopicsPage
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddChatToList
 import io.xbot.tdlib.api.ChatList
 import io.xbot.tdlib.api.ChatListArchive
@@ -22,7 +26,6 @@ import io.xbot.tdlib.api.ReadChatList
 import io.xbot.tdlib.api.SetPinnedChats
 import io.xbot.tdlib.api.ToggleChatIsMarkedAsUnread
 import io.xbot.tdlib.api.ToggleChatIsPinned
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -31,9 +34,12 @@ import kotlinx.coroutines.sync.withLock
 
 // Adapted from TelegramCore's TelegramEngine.Messages.chatList and ChatListUI's .chatList and .forum locations.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatListRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : ChatListRepository {
     private val forumTopicPages = Mutex()
 
@@ -81,7 +87,7 @@ internal class DefaultChatListRepository(
             limit = if (offset == ForumTopicsOffset.First) FIRST_TOPICS_PAGE else TOPICS_PAGE,
         )
         client.request(request).map { page ->
-            store.dispatch(ForumTopicsAction.PageLoaded(chatId, offset, page))
+            store.update { it.copy(forumTopics = it.forumTopics.withForumTopicsPage(chatId, offset, page)) }
             page.topics.isNotEmpty()
         }
     }

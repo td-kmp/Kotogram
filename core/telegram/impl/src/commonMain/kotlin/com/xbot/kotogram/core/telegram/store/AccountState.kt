@@ -50,4 +50,5 @@ internal data class AccountState(
     val options: AccountOptions = AccountOptions(),
     val pendingMessages: PendingMessagesState = PendingMessagesState(),
     val connectionState: ConnectionState = ConnectionStateConnecting,
+    val files: FilesState = FilesState(),
 ) : StoreState()

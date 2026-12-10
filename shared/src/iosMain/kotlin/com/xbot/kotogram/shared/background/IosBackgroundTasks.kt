@@ -7,6 +7,10 @@ import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
 import com.xbot.kotogram.shared.extensions.localization
 import com.xbot.kotogram.shared.extensions.percent
 import com.xbot.kotogram.shared.extensions.title
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -38,8 +42,10 @@ import kotlin.time.Duration.Companion.seconds
 
 // Adapted from TelegramUI's SharedWakeupManager: beginBackgroundTask for any work, a continued task for transfers on iOS 26.
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-internal class IosBackgroundTasks(
-    private val appScope: CoroutineScope,
+@Inject
+@SingleIn(AppScope::class)
+class IosBackgroundTasks(
+    @ForScope(AppScope::class) private val appScope: CoroutineScope,
     private val wakeupManager: SharedWakeupManager,
     private val localizations: LocalizationRepository,
 ) {

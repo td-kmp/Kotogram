@@ -3,10 +3,14 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.EditMessageSchedulingState
 import io.xbot.tdlib.api.GetChatScheduledMessages
 import io.xbot.tdlib.api.Message
@@ -16,7 +20,6 @@ import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageSendFailed
 import io.xbot.tdlib.api.UpdateMessageSendSucceeded
 import io.xbot.tdlib.api.UpdateNewMessage
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -24,16 +27,18 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's scheduledMessagesViewForLocation: TDLib's list once, then kept current from its updates.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultScheduledMessageRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ScheduledMessageRepository {
     override fun scheduledMessages(chatId: Long): Flow<List<Message>> = channelFlow {
         val updates = Channel<Update>(Channel.UNLIMITED)
-        launch(start = CoroutineStart.UNDISPATCHED) { store.actionsOf<Update>().collect { updates.send(it) } }
+        launch(start = CoroutineStart.UNDISPATCHED) { client.updates.collect { updates.send(it) } }
         var messages = client.request(GetChatScheduledMessages(chatId = chatId))
             .onLeft { Logger.e { "Scheduled messages of chat $chatId weren't loaded: $it" } }
-            .getOrNull()?.messages.orEmpty()
+            .getOrNull()?.messages.orEmpty().filterNotNull()
         send(messages)
         for (update in updates) {
             val applied = messages.applying(chatId, update)

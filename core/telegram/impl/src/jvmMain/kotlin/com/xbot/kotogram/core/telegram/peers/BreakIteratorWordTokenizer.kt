@@ -1,8 +1,15 @@
 package com.xbot.kotogram.core.telegram.peers
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import java.text.BreakIterator
 import java.util.Locale
 
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class BreakIteratorWordTokenizer : WordTokenizer {
     override fun words(string: String): List<String> {
         val words = BreakIterator.getWordInstance(Locale.getDefault())

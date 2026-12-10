@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.MessageText
 import io.xbot.tdlib.api.SummarizeMessage
@@ -21,7 +22,7 @@ class DefaultAiComposeRepositoryTest {
     fun theStylesFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val ai = account.koinScope.get<AiComposeRepository>()
+        val ai = account.test.aiComposeRepository
 
         tdLib.sendUpdate(
             client,
@@ -37,7 +38,7 @@ class DefaultAiComposeRepositoryTest {
         val client = clientOf(account.id)
         tdLib.results[SummarizeMessage(chatId = CHAT, messageId = 1)] = FormattedText(text = "In short")
         tdLib.results[SummarizeMessage(chatId = CHAT, messageId = 2)] = FormattedText(text = "Briefly")
-        val ai = account.koinScope.get<AiComposeRepository>()
+        val ai = account.test.aiComposeRepository
 
         watching(ai.messageSummary(CHAT, 1, "", "")) { first ->
             watching(ai.messageSummary(CHAT, 2, "", "")) { second ->

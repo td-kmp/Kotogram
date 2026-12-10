@@ -1,5 +1,6 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
+import androidx.lifecycle.viewModelScope
 import com.xbot.kotogram.feature.auth.api.AuthStep
 import com.xbot.kotogram.feature.auth.impl.FakeAccountRepository
 import com.xbot.kotogram.feature.auth.impl.FakeUnauthorizedAuthRepository
@@ -11,10 +12,14 @@ import io.xbot.tdlib.api.AuthorizationStateWaitCode
 import io.xbot.tdlib.api.AuthorizationStateWaitOtherDeviceConfirmation
 import io.xbot.tdlib.api.AuthorizationStateWaitPassword
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.orbitmvi.orbit.test.testWithInternalState
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,7 +36,7 @@ class AuthViewModelTest {
 
     @Test
     fun pastAStepTheEntryIsThePhone() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber, AuthStep.Code],
             backStack(LoginFlow.QrCodeFirst),
@@ -40,7 +45,7 @@ class AuthViewModelTest {
 
     @Test
     fun aStepTheUserWentBackFromStaysHidden() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber],
             backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack),
@@ -49,12 +54,21 @@ class AuthViewModelTest {
 
     @Test
     fun aNewStepShowsAfterGoingBackFromAnother() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.PhoneNumber, AuthStep.Password],
             backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack) {
-                repository.authorizationState.value = AuthorizationStateWaitPassword()
+                repository.state.value = AuthorizationStateWaitPassword()
             },
+        )
+    }
+
+    @Test
+    fun aStepTdlibSendsAgainShowsAgain() = runTest {
+        repository.state.value = waitCode
+        assertEquals(
+            [AuthStep.PhoneNumber, AuthStep.Code],
+            backStack(LoginFlow.PhoneNumberOnly, AuthScreenAction.OnBack) { repository.resendState() },
         )
     }
 
@@ -65,7 +79,7 @@ class AuthViewModelTest {
 
     @Test
     fun leavingTheQrCodeKeepsItsSignIn() = runTest {
-        repository.authorizationState.value =
+        repository.state.value =
             AuthorizationStateWaitOtherDeviceConfirmation(link = "tg://login")
         assertEquals(
             [AuthStep.PhoneNumber],
@@ -76,7 +90,7 @@ class AuthViewModelTest {
 
     @Test
     fun theQrCodePastAStepRestartsTheSignIn() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertEquals(
             [AuthStep.QrCode],
             backStack(LoginFlow.QrCodeFirst, AuthScreenAction.OnQrLoginClick),
@@ -93,14 +107,14 @@ class AuthViewModelTest {
     fun leavingTheFirstStepIsForGood() = runTest {
         assertTrue(
             state(LoginFlow.QrCodeFirst, AuthScreenAction.OnPhoneLoginClick) {
-                repository.authorizationState.value = AuthorizationStateWaitPhoneNumber
+                repository.state.value = AuthorizationStateWaitPhoneNumber
             }.hasLeftFirstStep,
         )
     }
 
     @Test
     fun theFirstStepIsTdlibsNotTheEntrysGuess() = runTest {
-        repository.authorizationState.value = waitCode
+        repository.state.value = waitCode
         assertFalse(state(LoginFlow.QrCodeFirst).hasLeftFirstStep)
     }
 
@@ -115,19 +129,18 @@ class AuthViewModelTest {
         action: AuthScreenAction? = null,
         afterAction: () -> Unit = {},
     ): AuthScreenState {
-        lateinit var state: AuthScreenState
-        AuthViewModel(flow, LoginEntry(flow), repository, accounts).testWithInternalState(this) {
-            val onCreate = runOnCreate()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val viewModel = AuthViewModel(flow, LoginEntry(flow), repository, accounts)
             runCurrent()
-            action?.let(containerHost::onAction)
+            action?.let(viewModel::onAction)
             runCurrent()
             afterAction()
             runCurrent()
-            state = containerHost.container.stateFlow.value
-            onCreate.cancel()
-            cancelAndIgnoreRemainingItems()
+            return viewModel.state.value.also { viewModel.viewModelScope.cancel() }
+        } finally {
+            Dispatchers.resetMain()
         }
-        return state
     }
 
     private val waitCode = AuthorizationStateWaitCode(

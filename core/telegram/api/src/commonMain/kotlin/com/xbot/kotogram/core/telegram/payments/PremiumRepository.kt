@@ -1,6 +1,7 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.GiveawayInfo
 import io.xbot.tdlib.api.GiveawayParameters
@@ -20,9 +21,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface PremiumRepository {
-    val speedLimitNotifications: Flow<SpeedLimitNotification>
+    val speedLimitNotification: Flow<SpeedLimitNotification?>
 
-    fun premiumState(): Flow<PremiumState?>
+    fun acknowledgeSpeedLimitNotification()
+
+    fun premiumState(): Flow<Loadable<PremiumState>>
 
     suspend fun getPremiumFeatures(source: PremiumSource?): Either<TelegramError, PremiumFeatures>
 

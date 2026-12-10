@@ -7,11 +7,12 @@ import coil3.memory.MemoryCache
 import com.xbot.kotogram.core.telegram.resources.FileRepository
 
 // Adapted from PhotoResources over an account's MediaBox: one loader per account, one memory cache for every account.
-internal class AccountImageLoader(
+class AccountImageLoader(
     platformContext: PlatformContext,
     private val memoryCache: MemoryCache,
     private val keyPrefix: String,
     files: FileRepository,
+    source: TdlibFileSource,
 ) : AutoCloseable {
     val imageLoader: ImageLoader = ImageLoader.Builder(platformContext)
         .memoryCache(memoryCache)
@@ -19,7 +20,7 @@ internal class AccountImageLoader(
         .components {
             add(PhotoSizeMapper())
             add(TdlibFileKeyer(keyPrefix))
-            add(TdlibFileFetcher.Factory(files))
+            add(TdlibFileFetcher.Factory(files, source))
         }
         .build()
 

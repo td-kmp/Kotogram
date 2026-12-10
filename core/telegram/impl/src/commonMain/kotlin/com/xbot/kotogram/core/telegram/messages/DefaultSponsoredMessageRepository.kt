@@ -2,10 +2,13 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.SponsoredMessagesAction
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ClickChatSponsoredMessage
 import io.xbot.tdlib.api.ClickVideoMessageAdvertisement
 import io.xbot.tdlib.api.GetChatSponsoredMessages
@@ -23,23 +26,25 @@ import io.xbot.tdlib.api.SponsoredMessages
 import io.xbot.tdlib.api.VideoMessageAdvertisements
 import io.xbot.tdlib.api.ViewSponsoredChat
 import io.xbot.tdlib.api.ViewVideoMessageAdvertisement
-import io.xbot.tdlib.client.TdClient
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's AdMessagesHistoryContext and AdPeers, over TDLib's sponsored messages.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultSponsoredMessageRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : SponsoredMessageRepository {
     override fun chatSponsoredMessages(chatId: Long): Flow<SponsoredMessages?> = channelFlow {
         launch {
             client.request(GetChatSponsoredMessages(chatId = chatId)).onRight { found ->
-                store.dispatch(SponsoredMessagesAction.Loaded(chatId, found))
+                store.update { it.copy(sponsoredMessages = it.sponsoredMessages.putting(chatId, found)) }
             }
         }
         store.view { it.sponsoredMessages[chatId] }
@@ -68,8 +73,12 @@ internal class DefaultSponsoredMessageRepository(
         client.request(ReportChatSponsoredMessage(chatId = chatId, messageId = messageId, optionId = optionId))
             .onRight { result ->
                 when (result) {
-                    ReportSponsoredResultOk -> store.dispatch(SponsoredMessagesAction.Reported(chatId, messageId))
-                    ReportSponsoredResultAdsHidden -> store.dispatch(SponsoredMessagesAction.AdsHidden)
+                    ReportSponsoredResultOk -> store.update {
+                        it.copy(sponsoredMessages = it.sponsoredMessages.without(chatId, messageId))
+                    }
+
+                    ReportSponsoredResultAdsHidden -> store.update { it.copy(sponsoredMessages = persistentMapOf()) }
+
                     else -> Unit
                 }
             }
@@ -107,4 +116,12 @@ internal class DefaultSponsoredMessageRepository(
     ): Either<TelegramError, ReportSponsoredResult> = client.request(
         ReportVideoMessageAdvertisement(advertisementUniqueId = advertisementUniqueId, optionId = optionId),
     )
+
+    private fun PersistentMap<Long, SponsoredMessages>.without(
+        chatId: Long,
+        messageId: Long,
+    ): PersistentMap<Long, SponsoredMessages> {
+        val found = this[chatId] ?: return this
+        return putting(chatId, found.copy(messages = found.messages.filter { it.messageId != messageId }))
+    }
 }

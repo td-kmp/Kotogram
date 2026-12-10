@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AcceptGiftOnChainPurchaseOffer
 import io.xbot.tdlib.api.CancelGiftOnChainPurchaseOffer
 import io.xbot.tdlib.api.DeclineGiftOnChainPurchaseOffer
@@ -17,11 +22,13 @@ import io.xbot.tdlib.api.MessageSender
 import io.xbot.tdlib.api.ProcessGiftPurchaseOffer
 import io.xbot.tdlib.api.SendGiftOnChainPurchaseOffer
 import io.xbot.tdlib.api.SendGiftPurchaseOffer
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's StarGiftsOffers, over TDLib's purchase offers.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultStarGiftOfferRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : StarGiftOfferRepository {
     override suspend fun sendGiftPurchaseOffer(
         ownerId: MessageSender,

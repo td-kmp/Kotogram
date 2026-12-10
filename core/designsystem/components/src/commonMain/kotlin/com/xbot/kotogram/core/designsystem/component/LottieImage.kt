@@ -74,7 +74,7 @@ private fun LottieImage(
     colors: Map<String, Color>,
     modifier: Modifier = Modifier,
 ) {
-    val composition by rememberLottieComposition(spec)
+    val composition by rememberLottieComposition(spec, cache = lottieCache)
     val dynamicProperties = rememberLottieDynamicProperties(colors) {
         colors.forEach { repaint(it.key, it.value) }
     }
@@ -123,6 +123,11 @@ private fun LottieDynamicProperties.repaint(
 
 private fun ByteArray.startsWith(prefix: ByteArray) =
     size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+
+private val lottieCache = SnapshotLottieCache(CACHED_ANIMATIONS)
+
+// Copied from Compottie's LocalLottieCache.
+private const val CACHED_ANIMATIONS = 10
 
 private val GZIP_MAGIC = byteArrayOf(0x1f, 0x8b.toByte())
 private val ZIP_MAGIC = byteArrayOf(0x50, 0x4b)

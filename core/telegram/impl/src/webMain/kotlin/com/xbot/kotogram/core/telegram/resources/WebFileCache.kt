@@ -4,8 +4,9 @@ package com.xbot.kotogram.core.telegram.resources
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.AccountDirectories
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.Inject
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.ExperimentalWasmJsInterop
@@ -17,8 +18,9 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Adapted from tdweb's InboundFileSystem: a finished download's data, kept in OPFS under its remote id.
+@Inject
 internal class WebFileCache(
-    private val instance: TdlibInstance,
+    private val accountId: AccountRecordId,
     private val directories: AccountDirectories,
 ) {
     suspend fun contains(uniqueId: String): Boolean = try {
@@ -49,7 +51,7 @@ internal class WebFileCache(
         false
     }
 
-    private fun name(uniqueId: String): String = directories.storage(instance.id, "file-$uniqueId")
+    private fun name(uniqueId: String): String = directories.storage(accountId, "file-$uniqueId")
 }
 
 @Suppress("UnusedParameter")

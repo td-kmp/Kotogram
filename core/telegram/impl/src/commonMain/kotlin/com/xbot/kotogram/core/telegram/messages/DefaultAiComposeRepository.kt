@@ -2,13 +2,17 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
 import com.xbot.kotogram.core.telegram.extensions.view
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.MessageSummaryKey
-import com.xbot.kotogram.core.telegram.store.MessageSummaryLoaded
+import com.xbot.kotogram.core.telegram.store.withMessageSummary
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddTextCompositionStyle
 import io.xbot.tdlib.api.ComposeRichMessageWithAi
 import io.xbot.tdlib.api.ComposeTextWithAi
@@ -30,7 +34,7 @@ import io.xbot.tdlib.api.SearchTextCompositionStyle
 import io.xbot.tdlib.api.SummarizeMessage
 import io.xbot.tdlib.api.TextCompositionStyle
 import io.xbot.tdlib.api.TextCompositionStyleExample
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,13 +44,16 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's Summarize.swift and AiComposeChatStyle.swift, over TDLib's text composition.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAiComposeRepository(
-    private val store: AccountStore,
-    instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val client: AccountClient,
 ) : AiComposeRepository {
     override val textCompositionStyles: StateFlow<List<TextCompositionStyle>> =
-        store.stateView(instance.scope) { it.aiCompose.textCompositionStyles }
+        store.stateView(scope) { it.aiCompose.textCompositionStyles }
 
     override fun messageSummary(
         chatId: Long,
@@ -72,7 +79,7 @@ internal class DefaultAiComposeRepository(
         ),
     ).onRight { summary ->
         val key = MessageSummaryKey(chatId, messageId, translateToLanguageCode, tone)
-        store.dispatch(MessageSummaryLoaded(key, summary))
+        store.update { state -> state.copy(aiCompose = state.aiCompose.withMessageSummary(key, summary)) }
     }
 
     override suspend fun createTextCompositionStyle(

@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.network
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.ConnectionStateReady
 import io.xbot.tdlib.api.NetworkType
 import io.xbot.tdlib.api.NetworkTypeMobile
@@ -29,7 +30,7 @@ class ManagedNetworkTypeTest {
     @Test
     fun everyChangeOfTheNetworkReachesEveryInstanceEvenWithTheSameType() = runTelegram(tdLib, root) {
         val account = clientOf(signIn(userId = 1).id)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
 
         repeat(2) { networkTypes.emit(NetworkTypeMobile) }
@@ -40,15 +41,15 @@ class ManagedNetworkTypeTest {
     @Test
     fun onlyAnInstanceThatIsNotReadyGetsTheTypeAgainAtTheFront() = runTelegram(tdLib, root) {
         val account = clientOf(signIn(userId = 1).id)
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
         tdLib.setConnectionState(account, ConnectionStateReady)
-        val repository = context.active.value.accounts.single().koinScope.get<NetworkRepository>()
+        val repository = accounts.active.value.accounts.single().test.networkRepository
         awaitCondition { repository.networkState.value == ConnectionStateReady }
         val sentToAccount = types(account, NetworkTypeWiFi)
         val sentToAuth = types(auth, NetworkTypeWiFi)
 
-        val wakeupManager = koin.get<DefaultSharedWakeupManager>()
+        val wakeupManager = graph.defaultSharedWakeupManager
         foreground.value = false
         awaitCondition { !wakeupManager.inForeground.value }
         foreground.value = true

@@ -3,10 +3,15 @@ package com.xbot.kotogram.core.telegram.peers
 import com.xbot.kotogram.core.telegram.peers.StringIndexTokenTransliteration.Combined
 import com.xbot.kotogram.core.telegram.peers.StringIndexTokenTransliteration.None
 import com.xbot.kotogram.core.telegram.peers.StringIndexTokenTransliteration.Transliterated
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.User
 
 // Adapted from Telegram iOS's stringIndexTokens, postboxTransformedString and PeerIndexNameRepresentation.
-internal class StringIndexTokenizer(
+@Inject
+@SingleIn(AppScope::class)
+class StringIndexTokenizer(
     private val transliteration: StringTransliteration,
     private val tokenizer: WordTokenizer,
 ) {

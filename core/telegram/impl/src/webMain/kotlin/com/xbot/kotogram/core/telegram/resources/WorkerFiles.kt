@@ -8,6 +8,9 @@ import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.w3c.dom.Worker
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
@@ -17,6 +20,8 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Workaround: WorkerTdLib owns the worker's messages, so the worker's files take a channel of their own.
+@Inject
+@SingleIn(AppScope::class)
 internal class WorkerFiles(
     worker: Worker,
 ) {

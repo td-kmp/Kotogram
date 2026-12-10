@@ -19,7 +19,10 @@ import platform.Foundation.create
 
 class MacGlassButton {
     private val clickEvents = clickFlow()
-    private val button = NSButton.buttonWithTitle("", clickEvents.target, ActionSelector).apply {
+    private val button = OverlayButton().apply {
+        title = ""
+        target = clickEvents.target
+        action = ActionSelector
         refusesFirstResponder = true
         focusRingType = NSFocusRingTypeNone
         bezelStyle = NSBezelStyleGlass

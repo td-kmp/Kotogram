@@ -134,10 +134,10 @@ private fun <T> BottomSheetScope.OptionSheetContent(
     }
     val scrollerSections = remember(sections) { scrollerSections(sections) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex(sections, selected))
-    val scrollBehavior = rememberTopBarScrollBehavior(listState)
+    val scrollBehavior = rememberTopAppBarScrollBehavior()
     val barStyle = remember(style) {
         val color = style.sheetColor
-        TopBarStyle { containerColor(color) }
+        TopAppBarStyle { containerColor(color) }
     }
     val searchStyle = remember(style) {
         val elevation = style.searchElevation
@@ -157,7 +157,7 @@ private fun <T> BottomSheetScope.OptionSheetContent(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.ime)
-                .topBarScrollSource(scrollBehavior),
+                .topAppBarScrollSource(scrollBehavior, listState),
             contentPadding = PaddingValues(
                 start = style.listMargin,
                 top = barHeight,
@@ -177,21 +177,23 @@ private fun <T> BottomSheetScope.OptionSheetContent(
                 }
             }
         }
-        TopBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        TopAppBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
-            navigationIcon = {
-                GlassIconButton(
-                    icon = KotogramIcons.Cross,
-                    contentDescription = stringResource(Res.string.navigation_close),
-                    onClick = close,
-                )
-            },
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            subtitle = null,
+            navigationIcon = TopAppBarItem(
+                label = stringResource(Res.string.navigation_close),
+                icon = KotogramIcons.Cross,
+                onClick = close,
+            ),
+            actions = [],
             windowInsets = WindowInsets(top = style.barTopInset),
             scrollBehavior = scrollBehavior,
             style = barStyle,
+            glassItems = true,
+            content = {},
         )
         val scrollerModifier = Modifier
             .align(Alignment.CenterEnd)

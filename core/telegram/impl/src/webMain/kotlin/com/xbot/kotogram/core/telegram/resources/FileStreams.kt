@@ -9,6 +9,9 @@ import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.File
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.MainScope
@@ -24,6 +27,8 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Adapted from Telegram Web A's progressive streaming: a service worker asks the page that runs TDLib for parts.
+@Inject
+@SingleIn(AppScope::class)
 internal class FileStreams {
     private val scope = MainScope()
     private val sources = HashMap<Long, StreamSource>()

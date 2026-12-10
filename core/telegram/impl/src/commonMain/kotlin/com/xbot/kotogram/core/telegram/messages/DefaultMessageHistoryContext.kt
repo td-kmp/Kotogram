@@ -2,21 +2,18 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import arrow.core.raise.either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Batch
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
+import arrow.core.right
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
-import com.xbot.kotogram.core.telegram.extensions.onMessageChange
+import com.xbot.kotogram.core.telegram.extensions.isMessageChange
+import com.xbot.kotogram.core.telegram.extensions.removingLoaded
+import com.xbot.kotogram.core.telegram.extensions.replacing
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.paging.CursorPagedContext
-import com.xbot.kotogram.core.telegram.paging.PagedContextEvents
-import com.xbot.kotogram.core.telegram.paging.PagedContextSpec
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.StoreChange
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
+import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetForumTopic
 import io.xbot.tdlib.api.GetMessageThread
@@ -24,12 +21,12 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.MessageTopicDirectMessages
 import io.xbot.tdlib.api.MessageTopicForum
 import io.xbot.tdlib.api.MessageTopicThread
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateDirectMessagesChatTopic
 import io.xbot.tdlib.api.UpdateForumTopic
 import io.xbot.tdlib.api.UpdateMessageInteractionInfo
 import io.xbot.tdlib.api.UpdateNewMessage
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -38,14 +35,18 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Adapted from Postbox's MutableMessageHistoryView: a history opened at an anchor, kept current until it is closed.
 @Suppress("TooManyFunctions")
 internal class DefaultMessageHistoryContext(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
     parent: CoroutineScope,
     opened: OpenedChats,
     private val source: MessageHistorySource,
@@ -53,8 +54,10 @@ internal class DefaultMessageHistoryContext(
     private val count: Int,
 ) : MessageHistoryContext {
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
-
     private var openingLastMessageId: Long? = null
+
+    override val messages: StateFlow<LoadedList<Message>>
+        field = MutableStateFlow(LoadedList(isLoading = true))
 
     override val anchorMessageId: StateFlow<Long?>
         field = MutableStateFlow(null)
@@ -62,43 +65,135 @@ internal class DefaultMessageHistoryContext(
     override val readState: StateFlow<MessageReadState>
         field = MutableStateFlow(MessageReadState())
 
-    private val paged = CursorPagedContext(
-        store = store,
-        parent = scope,
-        spec = PagedContextSpec(
-            first = HistoryCursor.Opening,
-            load = { cursor, _ -> load(cursor) },
-            items = HistoryPage::messages,
-            next = { page, _ ->
-                page.messages.lastOrNull()?.takeIf { page.hasEarlier }?.let { HistoryCursor.Before(it.id) }
-            },
-            previous = { page, _ ->
-                page.messages.firstOrNull()?.takeIf { page.hasLater }?.let { HistoryCursor.After(it.id) }
-            },
-            identity = Message::id,
-            totalCount = { null },
-            events = PagedContextEvents<Message, HistoryPage, Long>().apply { following() },
-        ),
-    )
+    override val hasEarlier: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
-    override val state = paged.state
-
-    override val hasEarlier = paged.hasNext
-
-    override val hasLater = paged.hasPrevious
+    override val hasLater: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { opened.whileOpen(source.chatId) { awaitCancellation() } }
-        scope.launch { store.changes.collect { change -> readState.update { it.following(change) } } }
+        // Workaround: collectors of updatesOf aren't ordered against each other, so one collector takes all.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.updates
+                .filter { it is UpdateNewMessage || it is UpdateDeleteMessages || it.isMessageChange }
+                .collect(::following)
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { followReadState() }
+        scope.launch { loading(HistoryCursor.Opening) }
     }
 
-    override suspend fun loadEarlier() = paged.loadMore()
+    override suspend fun loadEarlier(): Either<TelegramError, Unit> {
+        val oldest = messages.value.items.lastOrNull()?.takeIf { hasEarlier.value } ?: return Unit.right()
+        return loading(HistoryCursor.Before(oldest.id))
+    }
 
-    override suspend fun loadLater() = paged.loadPrevious()
+    override suspend fun loadLater(): Either<TelegramError, Unit> {
+        val newest = messages.value.items.firstOrNull()?.takeIf { hasLater.value } ?: return Unit.right()
+        return loading(HistoryCursor.After(newest.id))
+    }
 
-    override fun close() {
-        paged.close()
-        scope.cancel()
+    override fun close() = scope.cancel()
+
+    private suspend fun loading(cursor: HistoryCursor): Either<TelegramError, Unit> {
+        if (cursor != HistoryCursor.Opening && !claim()) return Unit.right()
+        var page: Either<TelegramError, HistoryPage>? = null
+        try {
+            return load(cursor).also { page = it }.map { }
+        } finally {
+            settle(cursor, page)
+        }
+    }
+
+    private fun claim(): Boolean {
+        while (true) {
+            val current = messages.value
+            if (current.isLoading) return false
+            if (messages.compareAndSet(current, current.copy(isLoading = true, error = null))) return true
+        }
+    }
+
+    private fun settle(
+        cursor: HistoryCursor,
+        page: Either<TelegramError, HistoryPage>?,
+    ) {
+        val loaded = page?.getOrNull()
+        when (cursor) {
+            HistoryCursor.Opening -> loaded?.let {
+                hasEarlier.value = it.hasEarlier
+                hasLater.value = it.hasLater
+            }
+
+            is HistoryCursor.Before -> loaded?.let { hasEarlier.value = it.hasEarlier }
+
+            is HistoryCursor.After -> loaded?.let { hasLater.value = it.hasLater }
+        }
+        messages.update { current ->
+            when {
+                page == null -> current.copy(isLoading = false)
+
+                loaded == null -> current.copy(isLoading = false, error = page.leftOrNull())
+
+                else -> {
+                    val opensAwayFromNewest = cursor == HistoryCursor.Opening && loaded.hasLater
+                    val arrived = if (opensAwayFromNewest) [] else current.items
+                    LoadedList(merged(arrived, loaded.messages), isComplete = !hasEarlier.value && !hasLater.value)
+                }
+            }
+        }
+    }
+
+    private fun following(update: Update) = messages.update { current ->
+        when (update) {
+            is UpdateNewMessage -> current.arriving(update.message)
+
+            is UpdateDeleteMessages ->
+                if (update.chatId == source.chatId) current.removingLoaded { it.id in update.messageIds } else current
+
+            else -> current.changing(update)
+        }
+    }
+
+    private fun LoadedList<Message>.arriving(message: Message): LoadedList<Message> = when {
+        !source.contains(message) -> this
+        items.any { it.id == message.id } -> replacing({ it.id == message.id }) { message }
+        hasLater.value -> this
+        else -> copy(items = merged(items, [message]))
+    }
+
+    private fun LoadedList<Message>.changing(update: Update): LoadedList<Message> {
+        val key = update.changedMessageKey()?.takeIf { it.chatId == source.chatId }
+        val message = key?.let { items.firstOrNull { it.id == key.messageId } } ?: return this
+        val changed = message.applying(update)
+        return when {
+            changed === message -> this
+            changed.id == message.id -> replacing({ it.id == message.id }) { changed }
+            else -> copy(items = merged(items.filter { it.id != message.id }, [changed]))
+        }
+    }
+
+    private suspend fun followReadState() {
+        when (val topic = source.topicId) {
+            null -> store.view { it.peers.chats[source.chatId] }
+                .filterNotNull()
+                .collect { readState.value = MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
+
+            is MessageTopicForum -> client.updatesOf<UpdateForumTopic>()
+                .filter { it.chatId == source.chatId && it.forumTopicId == topic.forumTopicId }
+                .collect { readState.value = MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
+
+            is MessageTopicThread -> client.updatesOf<UpdateMessageInteractionInfo>()
+                .filter { it.chatId == source.chatId && it.messageId == topic.messageThreadId }
+                .mapNotNull { it.interactionInfo?.replyInfo }
+                .collect { readState.value = MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
+
+            is MessageTopicDirectMessages -> client.updatesOf<UpdateDirectMessagesChatTopic>()
+                .map { it.topic }
+                .filter { it.chatId == source.chatId && it.id == topic.directMessagesChatTopicId }
+                .collect { readState.value = MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
+
+            else -> Unit
+        }
     }
 
     private suspend fun load(cursor: HistoryCursor): Either<TelegramError, HistoryPage> = either {
@@ -173,32 +268,6 @@ internal class DefaultMessageHistoryContext(
         HistoryPage(messages, hasEarlier = true, hasLater = hasLater && !isAtLast)
     }
 
-    private fun PagedContextEvents<Message, HistoryPage, Long>.following() {
-        on<UpdateNewMessage> { update ->
-            val message = update.message
-            when {
-                !source.contains(message) -> null
-                message.id in this -> Updated(message)
-                hasLater.value -> null
-                else -> Inserted(message, Head)
-            }
-        }
-        on<UpdateDeleteMessages> { update ->
-            val removed = update.messageIds.filter { update.chatId == source.chatId && it in this }
-            if (removed.isEmpty()) null else Batch(removed.map(::Removed))
-        }
-        onMessageChange { update ->
-            val key = update.changedMessageKey()?.takeIf { it.chatId == source.chatId }
-            val message = key?.let { this[it.messageId] }
-            val changed = message?.applying(update)
-            when {
-                message == null || changed == null -> null
-                changed.id == message.id -> Updated(changed)
-                else -> arranging((items - message + changed).sortedByDescending { it.id })
-            }
-        }
-    }
-
     private fun lastMessageId(): Long? = when (source.topicId) {
         null -> store.state.value.peers.chats[source.chatId]?.lastMessage?.id
         else -> openingLastMessageId
@@ -239,26 +308,6 @@ internal class DefaultMessageHistoryContext(
 
         else -> HistoryStart(read = MessageReadState(), lastReadWhenUnread = null, lastMessageId = null)
     }
-
-    private fun MessageReadState.following(change: StoreChange): MessageReadState = when (val topic = source.topicId) {
-        null -> change.after.peers.chats[source.chatId]
-            ?.let { MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
-
-        is MessageTopicForum -> (change.action as? UpdateForumTopic)
-            ?.takeIf { it.chatId == source.chatId && it.forumTopicId == topic.forumTopicId }
-            ?.let { MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
-
-        is MessageTopicThread -> (change.action as? UpdateMessageInteractionInfo)
-            ?.takeIf { it.chatId == source.chatId && it.messageId == topic.messageThreadId }
-            ?.interactionInfo?.replyInfo
-            ?.let { MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
-
-        is MessageTopicDirectMessages -> (change.action as? UpdateDirectMessagesChatTopic)?.topic
-            ?.takeIf { it.chatId == source.chatId && it.id == topic.directMessagesChatTopicId }
-            ?.let { MessageReadState(it.lastReadInboxMessageId, it.lastReadOutboxMessageId) }
-
-        else -> null
-    } ?: this
 
     private fun merged(
         messages: List<Message>,

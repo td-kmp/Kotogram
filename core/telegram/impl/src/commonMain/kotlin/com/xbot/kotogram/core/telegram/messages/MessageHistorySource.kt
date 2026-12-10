@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import io.xbot.tdlib.api.GetChatHistory
 import io.xbot.tdlib.api.GetDirectMessagesChatTopicHistory
 import io.xbot.tdlib.api.GetForumTopicHistory
@@ -16,11 +17,10 @@ import io.xbot.tdlib.api.MessageTopicSavedMessages
 import io.xbot.tdlib.api.MessageTopicThread
 import io.xbot.tdlib.api.Messages
 import io.xbot.tdlib.api.TdFunction
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's ChatLocation: a chat, a forum topic, a reply thread or a topic of Saved Messages.
 internal class MessageHistorySource(
-    private val client: TdClient,
+    private val client: AccountClient,
     val chatId: Long,
     val topicId: MessageTopic?,
 ) {
@@ -81,7 +81,7 @@ internal class MessageHistorySource(
                     limit,
                 )
         }
-        return client.request(request).map { it.messages.orEmpty() }
+        return client.request(request).map { it.messages.filterNotNull() }
     }
 
     private companion object {

@@ -2,7 +2,9 @@ package com.xbot.kotogram.core.telegram.localization
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.TelegramTestRuntime
+import com.xbot.kotogram.core.telegram.account.TestAccountGraph
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
@@ -10,7 +12,6 @@ import io.xbot.tdlib.api.OptionValueString
 import io.xbot.tdlib.api.UpdateOption
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import org.koin.core.scope.Scope
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +33,7 @@ class SuggestedLocalizationRepositoryTest {
         val auth = awaitAuth()
         tdLib.sendUpdate(clientOf(auth.id), suggest("ru"))
 
-        val info = auth.koinScope.offered().filterNotNull().first()
+        val info = auth.test.offered().filterNotNull().first()
 
         assertEquals("ru", info.languagePackId)
         assertEquals(mapOf(CONTINUE_ON_LANGUAGE to continueInRussian), info.extractedEntries)
@@ -42,51 +43,51 @@ class SuggestedLocalizationRepositoryTest {
     @Test
     fun theSignInDoesntOfferTheLanguageInUse() = runTelegram(tdLib, root) {
         val auth = awaitAuth()
-        assertEquals(Unit, koin.get<LocalizationRepository>().downloadAndApplyLocalization("ru").getOrNull())
-        receiveSuggestion(auth.koinScope, clientOf(auth.id), "ru")
+        assertEquals(Unit, graph.localizationRepository.downloadAndApplyLocalization("ru").getOrNull())
+        receiveSuggestion(auth.test, clientOf(auth.id), "ru")
 
-        assertNull(auth.koinScope.offered().first())
+        assertNull(auth.test.offered().first())
     }
 
     @Test
     fun theSignInOffersALanguageSeenBefore() = runTelegram(tdLib, root) {
         val auth = awaitAuth()
-        auth.koinScope.get<SuggestedLocalizationRepository>().markSuggestedLocalizationAsSeen("ru")
+        auth.test.suggestedLocalizationRepository.markSuggestedLocalizationAsSeen("ru")
         tdLib.sendUpdate(clientOf(auth.id), suggest("ru"))
 
-        assertEquals("ru", auth.koinScope.offered().filterNotNull().first().languagePackId)
+        assertEquals("ru", auth.test.offered().filterNotNull().first().languagePackId)
     }
 
     @Test
     fun anAccountIsOfferedTheServersLanguageUntilItIsSeen() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         tdLib.sendUpdate(clientOf(account.id), suggest("ru"))
-        assertEquals("ru", account.koinScope.offered().filterNotNull().first().languagePackId)
+        assertEquals("ru", account.test.offered().filterNotNull().first().languagePackId)
 
-        account.koinScope.get<SuggestedLocalizationRepository>().markSuggestedLocalizationAsSeen("ru")
+        account.test.suggestedLocalizationRepository.markSuggestedLocalizationAsSeen("ru")
 
-        assertNull(account.koinScope.offered().first())
+        assertNull(account.test.offered().first())
     }
 
     @Test
     fun anAccountIsNeverOfferedEnglish() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
-        receiveSuggestion(account.koinScope, clientOf(account.id), "en")
+        receiveSuggestion(account.test, clientOf(account.id), "en")
 
-        assertNull(account.koinScope.offered().first())
+        assertNull(account.test.offered().first())
     }
 
     private suspend fun TelegramTestRuntime.receiveSuggestion(
-        scope: Scope,
+        graph: TestAccountGraph,
         client: Int,
         languagePackId: String,
     ) {
         tdLib.sendUpdate(client, suggest(languagePackId))
-        awaitCondition { scope.get<SuggestedLanguagePack>().languagePackId.value == languagePackId }
+        awaitCondition { graph.accountStore.state.value.options.suggestedLanguagePackId == languagePackId }
     }
 
-    private fun Scope.offered() =
-        get<SuggestedLocalizationRepository>().currentlySuggestedLocalization(extractKeys = [CONTINUE_ON_LANGUAGE])
+    private fun TestAccountGraph.offered() =
+        suggestedLocalizationRepository.currentlySuggestedLocalization(extractKeys = [CONTINUE_ON_LANGUAGE])
 
     private fun suggest(languagePackId: String) =
         UpdateOption(name = "suggested_language_pack_id", value = OptionValueString(languagePackId))

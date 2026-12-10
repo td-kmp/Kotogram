@@ -1,4 +1,6 @@
 naming:
+  MatchingDeclarationName:
+    multiplatformTargets: ['android', 'ios', 'jvm', 'js', 'wasmJs', 'web', 'nonWeb', 'skiko', 'native']
   FunctionNaming:
     ignoreAnnotated: ['Composable']
 
@@ -23,6 +25,8 @@ style:
     ignoreAnnotated: ['Composable', 'Preview']
   UnusedPrivateFunction:
     ignoreAnnotated: ['Preview']
+  FunctionOnlyReturningConstant:
+    ignoreAnnotated: ['Provides']
   ForbiddenComment:
     comments:
       - value: '\A'
@@ -121,8 +125,13 @@ Compose:
       - LocalLocalization
       - LocalMediaQueryInfo
       - LocalMenuOverride
-      - LocalNavigationSuite
-      - LocalNavigationSuiteOverride
+      - LocalNavigationBar
+      - LocalNavigationBarOverride
+      - LocalNavigationBarHostOverride
+      - LocalNavigationBarSlot
+      - LocalDockedBar
+      - LocalFloatingBarRoots
+      - LocalAppGraph
       - LocalKotogramTheme
       - LocalNavigator
       - LocalNavSharedTransitionScope
@@ -132,5 +141,6 @@ Compose:
       - LocalSearchFieldOverride
       - LocalSharedViewModelStoreOwner
       - LocalSwitchOverride
-      - LocalTopBarOverride
+      - LocalTopAppBarActionsOverride
+      - LocalTopAppBarOverride
       - LocalUiMediaScope

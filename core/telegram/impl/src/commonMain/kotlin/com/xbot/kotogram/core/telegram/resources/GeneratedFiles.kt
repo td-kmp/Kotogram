@@ -2,18 +2,24 @@ package com.xbot.kotogram.core.telegram.resources
 
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FinishFileGeneration
 import io.xbot.tdlib.api.InputFile
 import io.xbot.tdlib.api.InputFileGenerated
-import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateFileGenerationStart
 import io.xbot.tdlib.api.UpdateFileGenerationStop
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +29,13 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 // Adapted from Telegram X's TdlibFileGenerationManager: a picked file TDLib can't open is copied where TDLib asks.
-internal class GeneratedFiles(
-    private val store: AccountStore,
+@ExposeImplBinding
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesIntoSet(AccountScope::class, binding = binding<ManagedOperation>())
+class GeneratedFiles(
+    private val client: AccountClient,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
 ) : ManagedOperation {
     private val pending = MutableStateFlow(emptyMap<String, suspend (String) -> Unit>())
     private val running = MutableStateFlow(persistentMapOf<Long, Job>())
@@ -40,12 +51,12 @@ internal class GeneratedFiles(
         return InputFileGenerated(originalPath = name, conversion = conversion, expectedSize = size)
     }
 
-    override fun start(instance: TdlibInstance) {
-        instance.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<Update>().collect { update ->
+    override fun start() {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.updates.collect { update ->
                 when (update) {
                     is UpdateFileGenerationStart -> if (update.conversion.startsWith(CONVERSION_PREFIX)) {
-                        val job = launch(start = CoroutineStart.LAZY) { generate(instance, update) }
+                        val job = launch(start = CoroutineStart.LAZY) { generate(update) }
                         running.update { it.putting(update.generationId, job) }
                         job.invokeOnCompletion { running.update { all -> all.removing(update.generationId) } }
                         job.start()
@@ -61,10 +72,7 @@ internal class GeneratedFiles(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun generate(
-        instance: TdlibInstance,
-        update: UpdateFileGenerationStart,
-    ) {
+    private suspend fun generate(update: UpdateFileGenerationStart) {
         val write = pending.value[update.conversion]
         val error = if (write == null) {
             Error(code = FAILED, message = "The file is no longer available")
@@ -79,7 +87,7 @@ internal class GeneratedFiles(
                 Error(code = FAILED, message = e.message ?: "The file can't be read")
             }
         }
-        instance.client.request(FinishFileGeneration(generationId = update.generationId, error = error))
+        client.request(FinishFileGeneration(generationId = update.generationId, error = error))
         pending.update { it - update.conversion }
     }
 

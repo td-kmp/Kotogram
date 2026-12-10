@@ -3,7 +3,12 @@
 package com.xbot.kotogram.core.telegram.account
 
 import co.touchlab.kermit.Logger
+import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
 import com.xbot.kotogram.core.telegram.extensions.awaitJs
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 import kotlin.js.JsArray
@@ -13,8 +18,11 @@ import kotlin.js.Promise
 import kotlin.js.js
 
 // Workaround: TDLib's Web Worker owns these files, so the page only names them; destroy and logOut delete them.
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class WorkerAccountDirectories(
-    private val root: String,
+    @TelegramDataDirectory private val root: String,
 ) : AccountDirectories {
     // Workaround: DataStore keeps a web storage as a file in the OPFS root, whose names can't hold a slash.
     private val storagePrefix = "kotogram-${root.substringAfterLast('/')}-account-"

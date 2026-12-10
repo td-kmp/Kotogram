@@ -22,7 +22,7 @@ class DefaultProxyRepositoryTest {
     @Test
     fun theStoredSettingsReadBackWhole() = runTelegram(tdLib, root) {
         val settings = ProxySettings(enabled = true, servers = [reachable, web], activeServer = web, useForCalls = true)
-        val repository = koin.get<ProxyRepository>()
+        val repository = graph.proxyRepository
 
         repository.updateProxySettings { settings }
 
@@ -33,7 +33,7 @@ class DefaultProxyRepositoryTest {
     fun everyServerButAWebOneIsPingedOnce() = runTelegram(tdLib, root) {
         awaitAuth()
 
-        val statuses = koin.get<ProxyRepository>()
+        val statuses = graph.proxyRepository
             .serverStatuses(flowOf([reachable, unreachable, web]))
             .first { statuses -> Checking !in statuses.values }
 

@@ -5,6 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.TdJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,8 +18,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramUIPreferences' updateInAppNotificationSettingsInteractively, kept with the app's preferences.
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class DefaultInAppNotificationSettingsRepository(
-    appScope: CoroutineScope,
+    @ForScope(AppScope::class) appScope: CoroutineScope,
     private val preferences: DataStore<Preferences>,
 ) : InAppNotificationSettingsRepository {
     override val inAppNotificationSettings: StateFlow<InAppNotificationSettings> = preferences.data

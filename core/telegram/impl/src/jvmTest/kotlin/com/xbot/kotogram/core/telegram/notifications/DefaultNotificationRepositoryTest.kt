@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.notifications
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Notification
 import io.xbot.tdlib.api.NotificationGroup
 import io.xbot.tdlib.api.NotificationGroupTypeMessages
@@ -38,7 +39,7 @@ class DefaultNotificationRepositoryTest {
     fun theGroupsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val notifications = account.koinScope.get<NotificationRepository>().activeNotifications
+        val notifications = account.test.notificationRepository.activeNotifications
 
         tdLib.sendUpdate(client, UpdateActiveNotifications(groups = [group(notification(id = 10))]))
         val restored = notifications.first { it.groups.isNotEmpty() }
@@ -59,7 +60,7 @@ class DefaultNotificationRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
 
-        account.koinScope.get<NotificationRepository>().removeNotification(notificationGroupId = 1, notificationId = 11)
+        account.test.notificationRepository.removeNotification(notificationGroupId = 1, notificationId = 11)
 
         assertTrue(RemoveNotification(notificationGroupId = 1, notificationId = 11) in tdLib.requestsOf(client))
     }

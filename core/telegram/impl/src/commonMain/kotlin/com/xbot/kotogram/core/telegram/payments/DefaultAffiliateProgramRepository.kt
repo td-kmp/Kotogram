@@ -1,17 +1,18 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Moved
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.AffiliateProgramsAction
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.FoundAffiliateProgramsKey
+import com.xbot.kotogram.core.telegram.store.connectingAffiliateProgram
+import com.xbot.kotogram.core.telegram.store.disconnectingAffiliateProgram
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AffiliateProgramParameters
 import io.xbot.tdlib.api.AffiliateProgramSortOrder
 import io.xbot.tdlib.api.AffiliateType
@@ -27,20 +28,23 @@ import io.xbot.tdlib.api.GetConnectedAffiliatePrograms
 import io.xbot.tdlib.api.SearchAffiliatePrograms
 import io.xbot.tdlib.api.SearchChatAffiliateProgram
 import io.xbot.tdlib.api.SetChatAffiliateProgram
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's EngineSuggestedStarRefBotsContext and EngineConnectedStarRefBotsContext.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAffiliateProgramRepository(
-    private val store: AccountStore,
-    private val instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : AffiliateProgramRepository {
     override fun foundAffiliateProgramsContext(
         affiliate: AffiliateType,
         sortOrder: AffiliateProgramSortOrder,
     ): PagedContext<FoundAffiliateProgram, FoundAffiliatePrograms> = store.offsetContext(
-        scope = instance.scope,
+        key = FoundAffiliateProgramsKey(affiliate, sortOrder),
+        slots = { it.payments.foundAffiliatePrograms },
+        setSlots = { copy(payments = payments.copy(foundAffiliatePrograms = it)) },
         load = { offset ->
             client.request(
                 SearchAffiliatePrograms(affiliate = affiliate, sortOrder = sortOrder, offset = offset, limit = PAGE),
@@ -55,31 +59,22 @@ internal class DefaultAffiliateProgramRepository(
     override fun connectedAffiliateProgramsContext(
         affiliate: AffiliateType,
     ): PagedContext<ConnectedAffiliateProgram, ConnectedAffiliatePrograms> = store.offsetContext(
-        scope = instance.scope,
+        key = affiliate,
+        slots = { it.payments.connectedAffiliatePrograms },
+        setSlots = { copy(payments = payments.copy(connectedAffiliatePrograms = it)) },
         load = { client.request(GetConnectedAffiliatePrograms(affiliate = affiliate, offset = it, limit = PAGE)) },
         items = ConnectedAffiliatePrograms::programs,
         nextOffset = ConnectedAffiliatePrograms::nextOffset,
         identity = ConnectedAffiliateProgram::url,
         totalCount = ConnectedAffiliatePrograms::totalCount,
-    ) {
-        // Adapted from TelegramCore's EngineConnectedStarRefBotsContext.add: a connected program goes first.
-        on<AffiliateProgramsAction.Connected> { connected ->
-            val program = connected.program
-            when {
-                connected.affiliate != affiliate -> null
-                program.url in this -> Moved(program, Head)
-                else -> Inserted(program, Head)
-            }
-        }
-        on<AffiliateProgramsAction.Disconnected> { if (it.affiliate == affiliate) Removed(it.url) else null }
-    }
+    )
 
     override suspend fun connectAffiliateProgram(
         affiliate: AffiliateType,
         botUserId: Long,
     ): Either<TelegramError, ConnectedAffiliateProgram> =
         client.request(ConnectAffiliateProgram(affiliate = affiliate, botUserId = botUserId)).onRight {
-            store.dispatch(AffiliateProgramsAction.Connected(affiliate, it))
+            store.update { state -> state.copy(payments = state.payments.connectingAffiliateProgram(affiliate, it)) }
         }
 
     override suspend fun disconnectAffiliateProgram(
@@ -87,7 +82,7 @@ internal class DefaultAffiliateProgramRepository(
         url: String,
     ): Either<TelegramError, ConnectedAffiliateProgram> =
         client.request(DisconnectAffiliateProgram(affiliate = affiliate, url = url)).onRight {
-            store.dispatch(AffiliateProgramsAction.Disconnected(affiliate, url))
+            store.update { it.copy(payments = it.payments.disconnectingAffiliateProgram(affiliate, url)) }
         }
 
     override suspend fun getConnectedAffiliateProgram(

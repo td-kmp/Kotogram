@@ -8,7 +8,6 @@ class InitializationArguments(
     val useTestDc: Boolean,
     val systemLanguageCode: String,
     val deviceModel: String,
-    val systemVersion: String,
     val applicationVersion: String,
 ) {
     internal fun parameters(
@@ -28,7 +27,6 @@ class InitializationArguments(
         apiHash = apiHash,
         systemLanguageCode = systemLanguageCode,
         deviceModel = deviceModel,
-        systemVersion = systemVersion,
         applicationVersion = applicationVersion,
     )
 
@@ -36,7 +34,6 @@ class InitializationArguments(
         fun of(
             systemLanguageCode: String,
             deviceModel: String,
-            systemVersion: String,
             applicationVersion: String,
         ): InitializationArguments {
             check(TelegramApiConfig.API_ID != 0 && TelegramApiConfig.API_HASH.isNotEmpty()) {
@@ -48,7 +45,6 @@ class InitializationArguments(
                 useTestDc = TelegramApiConfig.USE_TEST_DC,
                 systemLanguageCode = systemLanguageCode,
                 deviceModel = deviceModel,
-                systemVersion = systemVersion,
                 applicationVersion = applicationVersion,
             )
         }

@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.resolve
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CollectibleItemInfo
 import io.xbot.tdlib.api.CollectibleItemType
 import io.xbot.tdlib.api.DeepLinkInfo
@@ -26,12 +31,14 @@ import io.xbot.tdlib.api.SearchUserByToken
 import io.xbot.tdlib.api.Text
 import io.xbot.tdlib.api.User
 import io.xbot.tdlib.api.UserLink
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's Resolve, supportPeerId, resolvePeerByPhone and URL auth, over TDLib's link requests.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultResolveRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ResolveRepository {
     override suspend fun getInternalLinkType(link: String): Either<TelegramError, InternalLinkType> =
         client.request(GetInternalLinkType(link = link))

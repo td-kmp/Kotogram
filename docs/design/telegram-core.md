@@ -1,7 +1,7 @@
 # `core:telegram`: Kotogram's TelegramCore over TDLib (proposal)
 
 Status: **approved on 2026-12-05** and built area by area. Each area is researched first: TelegramCore (iOS), Telegram
-Desktop, Telegram X and TDLib's source at the version in use. It is then written anew after iOS, with Kotlin and Koin
+Desktop, Telegram X and TDLib's source at the version in use. It is then written anew after iOS, with Kotlin and Metro
 (`docs/research/core-telegram/`). The developer's answers changed three things from the proposal below:
 
 - the parts are injected `XRepository` interfaces;
@@ -52,10 +52,7 @@ Decided on 2026-12-05, after how Telegram for iOS splits it:
   `shouldKeepOnlinePresence` (`:138-139`).
 - **UI strings from a language pack** are built by `core:resources` over `core:telegram:api`, as iOS's
   `TelegramPresentationData` (`PresentationStrings`) depends on TelegramCore.
-- **A sign-in has its own, independent Koin scope**, `UnauthorizedAccountScope`, as iOS's `TelegramEngineUnauthorized`.
-  - It holds its own parts and operations and is created with the instance, before its first request.
-  - Linking it to the account's scope breaks Koin: `Scope.getAll` adds every linked scope's definitions, and every scope
-    links to the root (Koin `Scope.kt:526-529`, `ScopeRegistry.kt:73`), so root definitions came twice.
+- **A sign-in is an ordinary `AccountGraph`** (KTG-13, [architecture-rework.md](architecture-rework.md) §3.3). The shell picks its screens from `authorizationState`, and on `Ready` the same graph becomes the account. The separate `UnauthorizedAccountScope` and its second store are gone.
 
 ## 0. Why
 

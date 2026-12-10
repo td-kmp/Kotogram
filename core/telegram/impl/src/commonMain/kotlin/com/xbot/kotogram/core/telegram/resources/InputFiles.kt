@@ -5,6 +5,6 @@ import com.xbot.kotogram.core.telegram.TelegramError
 import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.InputFile
 
-internal interface InputFiles {
+interface InputFiles {
     suspend fun inputFile(file: PlatformFile): Either<TelegramError, InputFile>
 }

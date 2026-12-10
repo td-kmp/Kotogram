@@ -3,6 +3,7 @@ package com.xbot.kotogram.core.telegram.resources
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.store.message
 import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.DownloadFile
@@ -43,7 +44,7 @@ class DefaultFileRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         coroutineScope {
-            val statuses = account.koinScope.get<FileRepository>().status(remote).stateIn(this)
+            val statuses = account.test.fileRepository.status(remote).stateIn(this)
             awaitCondition { tdLib.requestsOf(client).any { it is GetFile } }
             assertEquals(MediaResourceStatus.Remote(progress = 0f), statuses.value)
 
@@ -61,14 +62,14 @@ class DefaultFileRepositoryTest {
         tdLib.files[remote.id] = downloaded()
         val account = signIn(userId = 1)
 
-        account.koinScope.get<FileRepository>().status(remote).first { it == MediaResourceStatus.Local }
+        account.test.fileRepository.status(remote).first { it == MediaResourceStatus.Local }
     }
 
     @Test
     fun aPausedDownloadIsPaused() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val statuses = account.koinScope.get<FileRepository>().status(remote)
+        val statuses = account.test.fileRepository.status(remote)
 
         tdLib.sendUpdate(
             client,
@@ -87,7 +88,7 @@ class DefaultFileRepositoryTest {
         )
 
         statuses.first { it == MediaResourceStatus.Paused(progress = 0.3f) }
-        assertEquals(1, account.koinScope.get<DownloadsRepository>().counts.first { it != null }?.pausedCount)
+        assertEquals(1, account.test.downloadsRepository.counts.first { it != null }?.pausedCount)
     }
 
     @Test
@@ -97,7 +98,7 @@ class DefaultFileRepositoryTest {
 
         tdLib.sendUpdate(clientOf(account.id), UpdateFile(uploading))
 
-        account.koinScope.get<FileRepository>().status(remote)
+        account.test.fileRepository.status(remote)
             .first { it == MediaResourceStatus.Fetching(isActive = true, progress = 0.25f) }
     }
 
@@ -106,7 +107,7 @@ class DefaultFileRepositoryTest {
         tdLib.files[remote.id] = remote
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<FileRepository>()
+        val repository = account.test.fileRepository
         coroutineScope {
             val download = async { repository.downloadFile(remote, FilePriority.Image) }
             awaitCondition { tdLib.requestsOf(client).any { it is DownloadFile } }
@@ -122,7 +123,7 @@ class DefaultFileRepositoryTest {
         tdLib.files[remote.id] = remote
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<FileRepository>()
+        val repository = account.test.fileRepository
         coroutineScope {
             val download = async { repository.downloadFile(remote, FilePriority.Image) }
             awaitCondition { tdLib.requestsOf(client).any { it is DownloadFile } }
@@ -138,7 +139,7 @@ class DefaultFileRepositoryTest {
         tdLib.files[remote.id] = remote
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<FileRepository>()
+        val repository = account.test.fileRepository
         coroutineScope {
             val first = launch { repository.downloadFile(remote, FilePriority.Image) }
             val second = launch { repository.downloadFile(remote, FilePriority.Image) }
@@ -165,7 +166,7 @@ class DefaultFileRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
 
-        val part = account.koinScope.get<FileRepository>()
+        val part = account.test.fileRepository
             .downloadFilePart(remote, offset = 10, count = 20, priority = FilePriority.StreamingDefault)
             .getOrNull()
 
@@ -184,7 +185,7 @@ class DefaultFileRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
 
-        val part = account.koinScope.get<FileRepository>()
+        val part = account.test.fileRepository
             .downloadFilePart(remote, offset = 10, count = 20, priority = FilePriority.StreamingDefault)
             .getOrNull()
 
@@ -200,7 +201,7 @@ class DefaultFileRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
 
-        val part = account.koinScope.get<FileRepository>()
+        val part = account.test.fileRepository
             .downloadFilePart(remote, offset = 5, count = 10, priority = FilePriority.StreamingDefault)
             .getOrNull()
 
@@ -212,7 +213,7 @@ class DefaultFileRepositoryTest {
     fun aStreamUrlIsOnlyTheWebs() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
 
-        val url = account.koinScope.get<FileRepository>().streamUrl(remote, "video/mp4")
+        val url = account.test.fileRepository.streamUrl(remote, "video/mp4")
 
         assertTrue(url.leftOrNull() is TelegramError.Unavailable)
     }

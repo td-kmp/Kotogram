@@ -42,16 +42,10 @@ import kotlin.test.Test
 
 class ChatListScreenScreenshotTest {
     @Test
-    fun iphoneAirDark() = render("iphone-air_dark", Phone, laptop = false, scale = 3) {
-        ChatListScreenContent(state = sampleState(), onAction = {
-        }, onFolderSelect = {}, onSearchClick = {}, onChatClick = {})
-    }
+    fun iphoneAirDark() = render("iphone-air_dark", Phone, laptop = false, scale = 3) { ChatList() }
 
     @Test
-    fun laptopDark() = render("laptop_dark", Laptop, laptop = true, scale = 2) {
-        ChatListScreenContent(state = sampleState(), onAction = {
-        }, onFolderSelect = {}, onSearchClick = {}, onChatClick = {})
-    }
+    fun laptopDark() = render("laptop_dark", Laptop, laptop = true, scale = 2) { ChatList() }
 
     @Test
     fun searchIphoneAirDark() = render("search_iphone-air_dark", Phone, laptop = false, scale = 3) { Search() }
@@ -92,9 +86,30 @@ class ChatListScreenScreenshotTest {
 }
 
 @Composable
+private fun ChatList() {
+    val state = sampleState()
+    ChatListScreenContent(
+        state = state,
+        lists = state.tabs.map { it.chatList },
+        onAction = {},
+        onSearchClick = {},
+    ) { _, listState, contentPadding ->
+        ChatListPageContent(
+            state = samplePage(),
+            archive = null,
+            contentPadding = contentPadding,
+            onLoadMore = {},
+            onArchiveClick = {},
+            onChatClick = {},
+            listState = listState,
+        )
+    }
+}
+
+@Composable
 private fun Search() {
     ChatSearchScreenContent(
-        state = ChatSearchScreenState(rows = sampleState().rows.take(RECENT_ROWS)),
+        state = ChatSearchScreenState(rows = samplePage().rows.take(RECENT_ROWS)),
         query = rememberTextFieldState(),
         showsField = true,
         onClose = {},
@@ -108,7 +123,6 @@ private fun sampleState(): ChatListScreenState {
         name = ChatFolderName(text = FormattedText(text = "Personal")),
         icon = ChatFolderIcon(name = "Private"),
     )
-    val photos = [0xFF6D4C41, 0xFF1E88E5, 0xFF37474F, 0xFFC62828, 0xFF2E7D32, 0xFFF9A825, 0xFF455A64]
     return ChatListScreenState(
         tabs = [
             ChatFolderEntry(ChatListMain, info = null, unreadChatCount = null, unreadMessageCount = null),
@@ -126,6 +140,12 @@ private fun sampleState(): ChatListScreenState {
                 unreadMessageCount = null,
             ),
         ],
+    )
+}
+
+private fun samplePage(): ChatListPageState {
+    val photos = [0xFF6D4C41, 0xFF1E88E5, 0xFF37474F, 0xFFC62828, 0xFF2E7D32, 0xFFF9A825, 0xFF455A64]
+    return ChatListPageState(
         rows = SampleRows.mapIndexed { index, row ->
             row.withPhoto(if (index == 6) null else photo(photos[index]))
                 .withThumbnail(if (index == 3 || index == 4) photo(0xFF90A4AE) else null)

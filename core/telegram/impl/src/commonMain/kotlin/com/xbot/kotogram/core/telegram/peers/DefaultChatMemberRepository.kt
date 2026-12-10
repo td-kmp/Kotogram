@@ -1,20 +1,20 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorInsertPosition.Head
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Inserted
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Removed
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent.Updated
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.listContext
 import com.xbot.kotogram.core.telegram.extensions.me
 import com.xbot.kotogram.core.telegram.extensions.query
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.takes
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatMemberChanged
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.SupergroupMembersKey
+import com.xbot.kotogram.core.telegram.store.changingSupergroupMember
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddChatMember
 import io.xbot.tdlib.api.AddChatMembers
 import io.xbot.tdlib.api.BanChatMember
@@ -43,17 +43,18 @@ import io.xbot.tdlib.api.SetChatMemberTag
 import io.xbot.tdlib.api.SupergroupMembersFilter
 import io.xbot.tdlib.api.TransferChatOwnership
 import io.xbot.tdlib.api.User
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 // Adapted from Telegram iOS's PeerChannelMemberCategoriesContextsManager and TelegramCore's member requests.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatMemberRepository(
-    private val store: AccountStore,
-    private val instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
     private val tokenizer: StringIndexTokenizer,
 ) : ChatMemberRepository {
     override fun onlineMemberCount(chatId: Long): Flow<Int> = store.state
@@ -64,25 +65,16 @@ internal class DefaultChatMemberRepository(
         supergroupId: Long,
         filter: SupergroupMembersFilter?,
     ): PagedContext<ChatMember, ChatMembers> = store.listContext(
-        scope = instance.scope,
-        load = { client.request(GetSupergroupMembers(supergroupId, filter, offset = it.count, limit = PAGE)) },
+        key = SupergroupMembersKey(supergroupId, filter),
+        slots = { it.peers.supergroupMembers },
+        setSlots = { copy(peers = peers.copy(supergroupMembers = it)) },
+        load = {
+            client.request(GetSupergroupMembers(supergroupId, filter, offset = it.list.items.size, limit = PAGE))
+        },
         items = ChatMembers::members,
         identity = ChatMember::memberId,
         totalCount = ChatMembers::totalCount,
-    ) {
-        // Adapted from Telegram iOS's ChannelMemberCategoryListContext.replayUpdates: a query is matched by name tokens.
-        on<ChatMemberChanged> { changed ->
-            val member = changed.member
-            val isTaken = filter.takes(member, changed.user) &&
-                filter.query().let { it.isEmpty() || tokenizer.matchesByTokens(changed.indexTokens, it) }
-            when {
-                changed.supergroupId != supergroupId -> null
-                member.memberId in this -> if (isTaken) Updated(member) else Removed(member.memberId)
-                isTaken -> Inserted(member, Head)
-                else -> null
-            }
-        }
-    }
+    )
 
     override suspend fun joinChat(chatId: Long): Either<TelegramError, ChatJoinResult> =
         client.request(JoinChat(chatId = chatId)).onRight { store.me?.let { refreshMember(chatId, it) } }
@@ -190,7 +182,12 @@ internal class DefaultChatMemberRepository(
                     )
                 }.orEmpty()
             }
-            store.dispatch(ChatMemberChanged(type.supergroupId, member, user, indexTokens))
+            // Adapted from Telegram iOS's ChannelMemberCategoryListContext.replayUpdates: a query matches name tokens.
+            val takes = { filter: SupergroupMembersFilter? ->
+                filter.takes(member, user) &&
+                    filter.query().let { it.isEmpty() || tokenizer.matchesByTokens(indexTokens, it) }
+            }
+            store.update { it.copy(peers = it.peers.changingSupergroupMember(type.supergroupId, member, takes)) }
         }
     }
 

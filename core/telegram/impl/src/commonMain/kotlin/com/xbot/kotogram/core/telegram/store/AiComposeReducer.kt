@@ -1,19 +1,22 @@
 package com.xbot.kotogram.core.telegram.store
 
+import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateDeleteMessages
 import io.xbot.tdlib.api.UpdateMessageContent
 import io.xbot.tdlib.api.UpdateTextCompositionStyles
 
 // Adapted from TelegramCore's SummarizationMessageAttribute: a summary lives with its message's content.
-internal val AiComposeReducer = reducer(AccountState::aiCompose, { copy(aiCompose = it) }) {
-    on<MessageSummaryLoaded> { copy(summaries = summaries.putting(it.key, it.summary)) }
+internal fun AccountState.reduceAiCompose(update: Update): AccountState {
+    val reduced = aiCompose.reduce(update)
+    return if (reduced === aiCompose) this else copy(aiCompose = reduced)
+}
 
-    on<UpdateTextCompositionStyles> { copy(textCompositionStyles = it.styles) }
-
-    on<UpdateDeleteMessages> { if (it.isPermanent) without(it.chatId, it.messageIds) else this }
-
-    on<UpdateMessageContent> { without(it.chatId, [it.messageId]) }
+private fun AiComposeState.reduce(update: Update): AiComposeState = when (update) {
+    is UpdateTextCompositionStyles -> update.let { copy(textCompositionStyles = it.styles) }
+    is UpdateDeleteMessages -> update.let { if (it.isPermanent) without(it.chatId, it.messageIds) else this }
+    is UpdateMessageContent -> update.let { without(it.chatId, [it.messageId]) }
+    else -> this
 }
 
 private fun AiComposeState.without(
@@ -24,3 +27,8 @@ private fun AiComposeState.without(
     val left = summaries.keys.filter { it.chatId == chatId && it.messageId in messageIds }
     return if (left.isEmpty()) this else copy(summaries = left.fold(summaries) { all, key -> all.removing(key) })
 }
+
+internal fun AiComposeState.withMessageSummary(
+    key: MessageSummaryKey,
+    summary: FormattedText,
+): AiComposeState = copy(summaries = summaries.putting(key, summary))

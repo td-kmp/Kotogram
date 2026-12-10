@@ -1,8 +1,11 @@
 package com.xbot.kotogram.core.telegram.store
 
+import com.xbot.kotogram.core.telegram.calls.GroupCallPaidReaction
 import com.xbot.kotogram.core.telegram.calls.GroupCallVerificationState
+import io.xbot.tdlib.api.GroupCall
 import io.xbot.tdlib.api.GroupCallMessage
 import io.xbot.tdlib.api.GroupCallParticipant
+import io.xbot.tdlib.api.LiveStoryDonors
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateGroupCall
 import io.xbot.tdlib.api.UpdateGroupCallMessageLevels
@@ -13,32 +16,35 @@ import io.xbot.tdlib.api.UpdateGroupCallParticipants
 import io.xbot.tdlib.api.UpdateGroupCallVerificationState
 import io.xbot.tdlib.api.UpdateLiveStoryTopDonors
 import io.xbot.tdlib.api.UpdateNewGroupCallMessage
+import io.xbot.tdlib.api.UpdateNewGroupCallPaidReaction
 import kotlinx.collections.immutable.persistentMapOf
 
 // Adapted from TelegramCore's GroupCallParticipantsContext: the call, its participants and messages follow TDLib.
-internal val GroupCallsReducer = reducer(AccountState::groupCalls, { copy(groupCalls = it) }) {
-    // Workaround: TDLib answers getGroupCall and getLiveStoryTopDonors without an update, so an answer is kept unless one came.
-    on<GroupCallsAction.CallLoaded> {
-        if (it.groupCallId in
-            calls
-        ) this else copy(calls = calls.putting(it.groupCallId, it.call))
+internal fun AccountState.reduceGroupCalls(update: Update): AccountState {
+    val reduced = groupCalls.reduce(update)
+    return if (reduced === groupCalls) this else copy(groupCalls = reduced)
+}
+
+@Suppress("CyclomaticComplexMethod")
+private fun GroupCallsState.reduce(update: Update): GroupCallsState = when (update) {
+    // Workaround: no screen may be showing the call, so only the latest reactions wait for one.
+    is UpdateNewGroupCallPaidReaction -> {
+        val reaction = GroupCallPaidReaction(update.groupCallId, update.senderId, update.starCount)
+        val kept = if (paidReactions.size < PAID_REACTIONS_KEPT) paidReactions else paidReactions.removingAt(0)
+        copy(paidReactions = kept.adding(reaction))
     }
 
-    on<GroupCallsAction.TopDonorsLoaded> {
-        if (it.groupCallId in topDonors) this else copy(topDonors = topDonors.putting(it.groupCallId, it.donors))
-    }
+    is UpdateGroupCall -> update.let { copy(calls = calls.putting(it.groupCall.id, it.groupCall)) }
 
-    on<UpdateGroupCall> { copy(calls = calls.putting(it.groupCall.id, it.groupCall)) }
+    is UpdateGroupCallParticipant -> update.let { withParticipant(it.groupCallId, it.participant) }
 
-    on<UpdateGroupCallParticipant> { withParticipant(it.groupCallId, it.participant) }
-
-    on<UpdateGroupCallParticipants> { update ->
+    is UpdateGroupCallParticipants -> {
         copy(
             participantUserIds = participantUserIds.putting(update.groupCallId, update.participantUserIds),
         )
     }
 
-    on<UpdateGroupCallVerificationState> { update ->
+    is UpdateGroupCallVerificationState -> {
         copy(
             verificationStates = verificationStates.putting(
                 update.groupCallId,
@@ -47,31 +53,33 @@ internal val GroupCallsReducer = reducer(AccountState::groupCalls, { copy(groupC
         )
     }
 
-    on<UpdateNewGroupCallMessage> { update ->
+    is UpdateNewGroupCallMessage -> {
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.message.messageId } + update.message
         }
     }
 
-    on<UpdateGroupCallMessagesDeleted> { update ->
+    is UpdateGroupCallMessagesDeleted -> {
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId !in update.messageIds }
         }
     }
 
-    on<UpdateGroupCallMessageSendFailed> { update ->
+    is UpdateGroupCallMessageSendFailed -> {
         withMessages(update.groupCallId) { messages ->
             messages.filter { it.messageId != update.messageId }
         }
     }
 
-    on<UpdateGroupCallMessageLevels> { copy(messageLevels = it.levels) }
+    is UpdateGroupCallMessageLevels -> update.let { copy(messageLevels = it.levels) }
 
-    on<UpdateLiveStoryTopDonors> { update ->
+    is UpdateLiveStoryTopDonors -> {
         copy(
             topDonors = topDonors.putting(update.groupCallId, update.donors),
         )
     }
+
+    else -> this
 }
 
 // Copied from TDLib's groupCallParticipant.order: an empty order takes the participant out of the list.
@@ -92,3 +100,21 @@ private fun GroupCallsState.withMessages(
     groupCallId: Int,
     transform: (List<GroupCallMessage>) -> List<GroupCallMessage>,
 ): GroupCallsState = copy(messages = messages.putting(groupCallId, transform(messages[groupCallId].orEmpty())))
+
+// Workaround: TDLib answers getGroupCall and getLiveStoryTopDonors without an update, so an answer is kept unless one came.
+internal fun GroupCallsState.fillingGroupCall(
+    groupCallId: Int,
+    call: GroupCall,
+): GroupCallsState = if (groupCallId in
+    calls
+) this else copy(calls = calls.putting(groupCallId, call))
+
+internal fun GroupCallsState.fillingTopDonors(
+    groupCallId: Int,
+    donors: LiveStoryDonors,
+): GroupCallsState = if (groupCallId in topDonors) this else copy(topDonors = topDonors.putting(groupCallId, donors))
+
+internal fun GroupCallsState.acknowledgingPaidReaction(reaction: GroupCallPaidReaction): GroupCallsState =
+    if (reaction in paidReactions) copy(paidReactions = paidReactions.removing(reaction)) else this
+
+private const val PAID_REACTIONS_KEPT = 64

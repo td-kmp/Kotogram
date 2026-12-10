@@ -1,61 +1,55 @@
 package com.xbot.kotogram.core.navigation
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DefaultNavigatorTest {
-    private val state = NavigationState(stacks = [[Chats()]], current = 0)
+    private val state = NavigationState(
+        startRoute = Chats,
+        topLevelRoute = mutableStateOf<TopLevelNavKey>(Chats),
+        backStacks = mapOf(Chats to NavBackStack<NavKey>(Chats), Settings to NavBackStack<NavKey>(Settings)),
+    )
     private val navigator = DefaultNavigator(state)
 
     @Test
-    fun aScreenGoesOnTheCurrentTab() {
+    fun aScreenGoesOnTheCurrentStack() {
         navigator.navigate(Chat(1))
 
-        assertEquals([Chats(), Chat(1)], navigator.backStack)
+        assertEquals(listOf(Chats, Chat(1)), navigator.backStack)
     }
 
     @Test
-    fun aTabOpensOnItsFirstVisitAndKeepsItsStack() {
+    fun anotherTopLevelRouteGoesOverTheStartStackAndKeepsItsOwn() {
         navigator.navigate(Chat(1))
         navigator.navigate(Settings)
         navigator.navigate(Language)
-        navigator.navigate(Chats())
 
-        assertEquals([Chats(), Chat(1)], navigator.backStack)
+        assertEquals(listOf(Chats, Chat(1), Settings, Language), navigator.backStack)
+        navigator.navigate(Chats)
+        assertEquals(listOf(Chats, Chat(1)), navigator.backStack)
         navigator.navigate(Settings)
-        assertEquals([Settings, Language], navigator.backStack)
+        assertEquals(listOf(Chats, Chat(1), Settings, Language), navigator.backStack)
     }
 
     @Test
-    fun aKeyOfTheTabsClassReplacesItsRootAndKeepsTheRest() {
-        navigator.navigate(Chat(1))
-        navigator.navigate(Chats(folder = 3))
-
-        assertEquals([Chats(folder = 3), Chat(1)], navigator.backStack)
-        assertEquals(Chats(folder = 3), navigator.currentTopLevel)
-    }
-
-    @Test
-    fun backFromAnotherTabsRootReturnsToTheStartWhereTheSuiteSaysSo() {
-        state.returnsToStartTab = true
-        navigator.navigate(Settings)
-
-        assertEquals([Chats(), Settings], navigator.backStack)
-        navigator.navigateBack()
-        assertEquals([Chats()], navigator.backStack)
-    }
-
-    @Test
-    fun backFromAnotherTabsRootDoesNothingWhereTabsAreIndependent() {
+    fun backFromAnotherStacksRootReturnsToTheStart() {
         navigator.navigate(Settings)
         navigator.navigateBack()
 
-        assertEquals([Settings], navigator.backStack)
+        assertEquals(listOf<NavKey>(Chats), navigator.backStack)
+        assertEquals(Chats, navigator.currentTopLevelDestination)
     }
 
-    private data class Chats(
-        val folder: Int = 0,
-    ) : TopLevelNavKey
+    @Test
+    fun backAtTheStartsRootDoesNothing() {
+        navigator.navigateBack()
+
+        assertEquals(listOf<NavKey>(Chats), navigator.backStack)
+    }
+
+    private data object Chats : TopLevelNavKey
 
     private data object Settings : TopLevelNavKey
 

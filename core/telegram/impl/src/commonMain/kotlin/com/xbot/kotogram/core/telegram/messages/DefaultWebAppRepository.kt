@@ -4,14 +4,18 @@ import arrow.core.Either
 import arrow.core.recover
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.acknowledgingWebAppMessageSent
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.AllowBotToSendMessages
 import io.xbot.tdlib.api.AttachmentMenuBot
 import io.xbot.tdlib.api.CanBotSendMessages
@@ -43,39 +47,39 @@ import io.xbot.tdlib.api.SendWebAppData
 import io.xbot.tdlib.api.ThemeParameters
 import io.xbot.tdlib.api.ToggleBotCanManageEmojiStatus
 import io.xbot.tdlib.api.ToggleBotIsAddedToAttachmentMenu
-import io.xbot.tdlib.api.UpdateWebAppMessageSent
 import io.xbot.tdlib.api.WebAppInfo
 import io.xbot.tdlib.api.WebAppOpenParameters
 import io.xbot.tdlib.api.WebAppUrl
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's BotWebView.swift and AttachMenuBots.swift, over TDLib's Web Apps.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<WebAppRepository>())
 internal class DefaultWebAppRepository(
-    private val store: AccountStore,
-    private val instance: TdlibInstance,
-    private val client: TdClient,
-) : WebAppRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<UpdateWebAppMessageSent, Long> { it.webAppLaunchId }
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val client: AccountClient,
+) : WebAppRepository {
 
     override val attachmentMenuBots: StateFlow<List<AttachmentMenuBot>> =
-        store.stateView(instance.scope) { it.webApps.attachmentMenuBots }
+        store.stateView(scope) { it.webApps.attachmentMenuBots }
 
     override val trustedMiniAppBotIds: StateFlow<List<Long>> =
-        store.stateView(instance.scope) { it.webApps.trustedMiniAppBotIds }
+        store.stateView(scope) { it.webApps.trustedMiniAppBotIds }
 
-    override val webAppMessagesSent: Flow<Long> = events.events
+    override val webAppMessagesSent: Flow<Set<Long>> = store.view { it.webApps.sentMessageLaunchIds }
+
+    override fun acknowledgeWebAppMessageSent(webAppLaunchId: Long) =
+        store.update { it.copy(webApps = it.webApps.acknowledgingWebAppMessageSent(webAppLaunchId)) }
 
     override fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers> = store.offsetContext(
-        scope = instance.scope,
+        key = Unit,
+        slots = { it.webApps.grossingBots },
+        setSlots = { copy(webApps = webApps.copy(grossingBots = it)) },
         load = { client.request(GetGrossingWebAppBots(offset = it, limit = PAGE)) },
         items = FoundUsers::userIds,
         nextOffset = FoundUsers::nextOffset,
@@ -108,7 +112,9 @@ internal class DefaultWebAppRepository(
     )
 
     override suspend fun closeWebApp(webAppLaunchId: Long): Either<TelegramError, Unit> =
-        client.request(CloseWebApp(webAppLaunchId = webAppLaunchId)).map { }
+        client.request(CloseWebApp(webAppLaunchId = webAppLaunchId)).map {
+            acknowledgeWebAppMessageSent(webAppLaunchId)
+        }
 
     override suspend fun getWebAppLinkUrl(
         chatId: Long,
@@ -212,8 +218,6 @@ internal class DefaultWebAppRepository(
     ): Either<TelegramError, Unit> = client.request(
         ToggleBotIsAddedToAttachmentMenu(botUserId = botUserId, isAdded = isAdded, allowWriteAccess = allowWriteAccess),
     ).map { }
-
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 
     private companion object {
         const val PAGE = 50

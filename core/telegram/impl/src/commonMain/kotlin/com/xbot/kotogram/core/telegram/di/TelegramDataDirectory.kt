@@ -1,6 +1,10 @@
 package com.xbot.kotogram.core.telegram.di
 
-import org.koin.core.qualifier.Qualifier
-import org.koin.core.qualifier.named
+import com.xbot.kotogram.core.telegram.account.TelegramApiConfig
+import dev.zacsweers.metro.Qualifier
 
-val TelegramDataDirectory: Qualifier = named("telegramDataDirectory")
+@Qualifier
+annotation class TelegramDataDirectory
+
+internal val accountsDirectoryName: String
+    get() = if (TelegramApiConfig.USE_TEST_DC) "accounts-test" else "accounts"

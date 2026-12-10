@@ -3,28 +3,21 @@ package com.xbot.kotogram.shared.background
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.xbot.kotogram.core.telegram.AppCoroutineScope
-import com.xbot.kotogram.core.telegram.network.SharedWakeupManager
-import kotlinx.coroutines.CoroutineScope
+import com.xbot.kotogram.shared.extensions.appGraph
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 // Adapted from TelegramUI's SharedWakeupManager: a person's cancel deletes the uploads, here from the notification.
-internal class TransferCancelReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
-    private val wakeupManager: SharedWakeupManager by inject()
-    private val appScope: CoroutineScope by inject(AppCoroutineScope)
+internal class TransferCancelReceiver : BroadcastReceiver() {
 
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
         val result = goAsync()
-        appScope.launch {
+        val graph = context.appGraph
+        graph.appScope.launch {
             try {
-                wakeupManager.cancelTransfers()
+                graph.sharedWakeupManager.cancelTransfers()
             } finally {
                 result.finish()
             }

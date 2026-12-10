@@ -8,6 +8,7 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readByteArray
 import kotlinx.io.write
+import org.kotlincrypto.random.CryptoRand
 
 // Adapted from Telegram for iOS's deviceSpecificEncryptionParameters: a random key in a file of the app's own directory.
 internal class FileDeviceEncryptionKey(
@@ -31,7 +32,7 @@ internal class FileDeviceEncryptionKey(
 
     // Adapted from Telegram for iOS, which writes the key atomically: a torn write reads as no key yet.
     private fun create(): ByteArray {
-        val key = secureRandomBytes(KEY_SIZE)
+        val key = CryptoRand.Default.nextBytes(ByteArray(KEY_SIZE))
         val file = Path(path)
         val temporary = Path("$path.tmp")
         file.parent?.let(SystemFileSystem::createDirectories)

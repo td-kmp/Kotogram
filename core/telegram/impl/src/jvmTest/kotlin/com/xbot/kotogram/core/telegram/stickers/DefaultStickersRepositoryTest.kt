@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.stickers
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Animation
 import io.xbot.tdlib.api.Animations
 import io.xbot.tdlib.api.Chat
@@ -46,7 +47,7 @@ class DefaultStickersRepositoryTest {
     fun recentStickersAreAskedAgainWhenTheirIdsChange() = runTelegram(tdLib, root) {
         tdLib.results[GetRecentStickers(isAttached = false)] = Stickers([sticker(1)])
         val account = signIn(userId = 1)
-        val stickers = account.koinScope.get<StickersRepository>()
+        val stickers = account.test.stickersRepository
         stickers.recentStickers.first { it.map(Sticker::id) == listOf(1L) }
 
         tdLib.results[GetRecentStickers(isAttached = false)] = Stickers([sticker(2), sticker(1)])
@@ -59,7 +60,7 @@ class DefaultStickersRepositoryTest {
     fun savedGifsAndInstalledSetsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val stickers = account.koinScope.get<StickersRepository>()
+        val stickers = account.test.stickersRepository
         tdLib.results[GetSavedAnimations] = Animations([Animation(animation = file(3))])
         tdLib.results[GetInstalledStickerSets(StickerTypeRegular)] =
             StickerSets(sets = [StickerSetInfo(id = 4, stickerType = StickerTypeRegular)])
@@ -87,7 +88,7 @@ class DefaultStickersRepositoryTest {
         )
         tdLib.results[GetInlineQueryResults(botUserId = BOT, chatId = CHAT, query = "cat")] =
             InlineQueryResults(inlineQueryId = 7)
-        val stickers = account.koinScope.get<StickersRepository>()
+        val stickers = account.test.stickersRepository
 
         var results = stickers.searchGifs(CHAT, "cat", offset = "")
         while (results.isLeft()) {

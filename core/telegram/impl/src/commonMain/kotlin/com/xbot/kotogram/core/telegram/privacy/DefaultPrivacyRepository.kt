@@ -1,11 +1,22 @@
 package com.xbot.kotogram.core.telegram.privacy
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.PrivacyAction
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.fillingPrivacyRules
+import com.xbot.kotogram.core.telegram.store.withAccountTtl
+import com.xbot.kotogram.core.telegram.store.withArchiveSettings
+import com.xbot.kotogram.core.telegram.store.withAutoDeleteTime
+import com.xbot.kotogram.core.telegram.store.withCloseFriends
+import com.xbot.kotogram.core.telegram.store.withNewChatSettings
+import com.xbot.kotogram.core.telegram.store.withReadDateSettings
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AccountTtl
 import io.xbot.tdlib.api.ArchiveChatListSettings
 import io.xbot.tdlib.api.GetAccountTtl
@@ -27,19 +38,21 @@ import io.xbot.tdlib.api.SetReadDatePrivacySettings
 import io.xbot.tdlib.api.SetUserPrivacySettingRules
 import io.xbot.tdlib.api.UserPrivacySetting
 import io.xbot.tdlib.api.UserPrivacySettingRules
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's TelegramEngine.Privacy: what a screen asks for stays in the store for every screen.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPrivacyRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : PrivacyRepository {
-    override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<UserPrivacySettingRules?> =
-        store.refreshedView({ it.privacy.rules[setting] }) {
+    override fun userPrivacySettingRules(setting: UserPrivacySetting): Flow<Loadable<UserPrivacySettingRules>> =
+        store.cached({ it.privacy.rules[setting] }) {
             client.request(GetUserPrivacySettingRules(setting = setting)).onRight { rules ->
-                store.dispatch(PrivacyAction.RulesChanged(setting, rules))
+                store.update { state -> state.copy(privacy = state.privacy.fillingPrivacyRules(setting, rules)) }
             }
         }
 
@@ -47,57 +60,62 @@ internal class DefaultPrivacyRepository(
         setting: UserPrivacySetting,
         rules: UserPrivacySettingRules,
     ): Either<TelegramError, Unit> = client.request(SetUserPrivacySettingRules(setting = setting, rules = rules)).map {
-        store.dispatch(PrivacyAction.RulesChanged(setting, rules))
     }
 
-    override fun readDatePrivacySettings(): Flow<ReadDatePrivacySettings?> = store.refreshedView({
+    override fun readDatePrivacySettings(): Flow<Loadable<ReadDatePrivacySettings>> = store.cached({
         it.privacy.readDate
-    }) {
+    }, asksAgain = true) {
         client.request(GetReadDatePrivacySettings).onRight { settings ->
-            store.dispatch(PrivacyAction.ReadDateChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withReadDateSettings(settings)) }
         }
     }
 
     override suspend fun setReadDatePrivacySettings(settings: ReadDatePrivacySettings): Either<TelegramError, Unit> =
         client.request(SetReadDatePrivacySettings(settings = settings)).map {
-            store.dispatch(PrivacyAction.ReadDateChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withReadDateSettings(settings)) }
         }
 
-    override fun newChatPrivacySettings(): Flow<NewChatPrivacySettings?> = store.refreshedView({ it.privacy.newChat }) {
+    override fun newChatPrivacySettings(): Flow<Loadable<NewChatPrivacySettings>> = store.cached({
+        it.privacy.newChat
+    }, asksAgain = true) {
         client.request(GetNewChatPrivacySettings).onRight { settings ->
-            store.dispatch(PrivacyAction.NewChatChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withNewChatSettings(settings)) }
         }
     }
 
     override suspend fun setNewChatPrivacySettings(settings: NewChatPrivacySettings): Either<TelegramError, Unit> =
         client.request(SetNewChatPrivacySettings(settings = settings)).map {
-            store.dispatch(PrivacyAction.NewChatChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withNewChatSettings(settings)) }
         }
 
-    override fun archiveChatListSettings(): Flow<ArchiveChatListSettings?> = store.refreshedView({
+    override fun archiveChatListSettings(): Flow<Loadable<ArchiveChatListSettings>> = store.cached({
         it.privacy.archive
-    }) {
+    }, asksAgain = true) {
         client.request(GetArchiveChatListSettings).onRight { settings ->
-            store.dispatch(PrivacyAction.ArchiveChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withArchiveSettings(settings)) }
         }
     }
 
     override suspend fun setArchiveChatListSettings(settings: ArchiveChatListSettings): Either<TelegramError, Unit> =
         client.request(SetArchiveChatListSettings(settings = settings)).map {
-            store.dispatch(PrivacyAction.ArchiveChanged(settings))
+            store.update { state -> state.copy(privacy = state.privacy.withArchiveSettings(settings)) }
         }
 
-    override fun accountTtl(): Flow<AccountTtl?> = store.refreshedView({ it.privacy.accountTtl }) {
-        client.request(GetAccountTtl).onRight { ttl -> store.dispatch(PrivacyAction.AccountTtlChanged(ttl)) }
+    override fun accountTtl(): Flow<Loadable<AccountTtl>> = store.cached({ it.privacy.accountTtl }, asksAgain = true) {
+        client.request(GetAccountTtl).onRight { ttl ->
+            store.update { state -> state.copy(privacy = state.privacy.withAccountTtl(ttl)) }
+        }
     }
 
     override suspend fun setAccountTtl(ttl: AccountTtl): Either<TelegramError, Unit> =
-        client.request(SetAccountTtl(ttl = ttl)).map { store.dispatch(PrivacyAction.AccountTtlChanged(ttl)) }
+        client.request(SetAccountTtl(ttl = ttl)).map {
+            store.update { state -> state.copy(privacy = state.privacy.withAccountTtl(ttl)) }
+        }
 
-    override fun defaultMessageAutoDeleteTime(): Flow<MessageAutoDeleteTime?> =
-        store.refreshedView({ it.privacy.defaultMessageAutoDeleteTime }) {
+    override fun defaultMessageAutoDeleteTime(): Flow<Loadable<MessageAutoDeleteTime>> =
+        store.cached({ it.privacy.defaultMessageAutoDeleteTime }, asksAgain = true) {
             client.request(GetDefaultMessageAutoDeleteTime).onRight { time ->
-                store.dispatch(PrivacyAction.AutoDeleteTimeChanged(time))
+                store.update { state -> state.copy(privacy = state.privacy.withAutoDeleteTime(time)) }
             }
         }
 
@@ -105,17 +123,19 @@ internal class DefaultPrivacyRepository(
         messageAutoDeleteTime: MessageAutoDeleteTime,
     ): Either<TelegramError, Unit> =
         client.request(SetDefaultMessageAutoDeleteTime(messageAutoDeleteTime = messageAutoDeleteTime)).map {
-            store.dispatch(PrivacyAction.AutoDeleteTimeChanged(messageAutoDeleteTime))
+            store.update { state -> state.copy(privacy = state.privacy.withAutoDeleteTime(messageAutoDeleteTime)) }
         }
 
-    override fun closeFriends(): Flow<List<Long>?> = store.refreshedView({ it.privacy.closeFriendIds }) {
+    override fun closeFriends(): Flow<Loadable<List<Long>>> = store.cached({
+        it.privacy.closeFriendIds
+    }, asksAgain = true) {
         client.request(GetCloseFriends).onRight { friends ->
-            store.dispatch(PrivacyAction.CloseFriendsChanged(friends.userIds))
+            store.update { state -> state.copy(privacy = state.privacy.withCloseFriends(friends.userIds)) }
         }
     }
 
     override suspend fun setCloseFriends(userIds: List<Long>): Either<TelegramError, Unit> =
         client.request(SetCloseFriends(userIds = userIds)).map {
-            store.dispatch(PrivacyAction.CloseFriendsChanged(userIds))
+            store.update { state -> state.copy(privacy = state.privacy.withCloseFriends(userIds)) }
         }
 }

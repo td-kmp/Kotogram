@@ -1,18 +1,22 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import arrow.core.Either
-import com.jamal_aliev.paginator.cursor.cache.reactive.CursorReactiveEvent
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.offsetContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatThemeSet
-import com.xbot.kotogram.core.telegram.store.ThemesAction
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.removingInstalledBackground
+import com.xbot.kotogram.core.telegram.store.settingGiftTheme
+import com.xbot.kotogram.core.telegram.store.withInstalledBackgrounds
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundType
 import io.xbot.tdlib.api.DeleteChatBackground
@@ -33,56 +37,45 @@ import io.xbot.tdlib.api.SearchBackground
 import io.xbot.tdlib.api.SetChatBackground
 import io.xbot.tdlib.api.SetChatTheme
 import io.xbot.tdlib.api.SetDefaultBackground
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's TelegramEngine.Themes, telegramWallpapers and UniqueGiftChatThemesContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultThemesRepository(
-    private val store: AccountStore,
-    private val instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val client: AccountClient,
 ) : ThemesRepository {
     override val emojiChatThemes: StateFlow<List<EmojiChatTheme>> =
-        store.stateView(instance.scope) { it.themes.emojiChatThemes }
+        store.stateView(scope) { it.themes.emojiChatThemes }
 
     override val defaultBackgrounds: StateFlow<DefaultBackgrounds> =
-        store.stateView(instance.scope) { it.themes.defaultBackgrounds }
+        store.stateView(scope) { it.themes.defaultBackgrounds }
 
-    override fun installedBackgrounds(forDarkTheme: Boolean): Flow<List<Background>?> =
-        store.refreshedView({ it.themes.installedBackgrounds[forDarkTheme] }) { loadInstalledBackgrounds(forDarkTheme) }
+    override fun installedBackgrounds(forDarkTheme: Boolean): Flow<Loadable<List<Background>>> = store.cached({
+        it.themes.installedBackgrounds[forDarkTheme]
+    }, asksAgain = true) { loadInstalledBackgrounds(forDarkTheme) }
 
     override fun giftChatThemesContext(): PagedContext<GiftChatTheme, GiftChatThemes> = store.offsetContext(
-        scope = instance.scope,
+        key = Unit,
+        slots = { it.themes.giftChatThemes },
+        setSlots = { copy(themes = themes.copy(giftChatThemes = it)) },
         load = { client.request(GetGiftChatThemes(offset = it, limit = PAGE)) },
         items = GiftChatThemes::themes,
         nextOffset = GiftChatThemes::nextOffset,
         identity = { it.gift.id },
-    ) {
-        // Adapted from TelegramCore's _internal_setChatTheme: a gift's theme belongs to one chat at a time.
-        on<ChatThemeSet> { set ->
-            val changed = items.mapNotNull { theme ->
-                val usedThemeChatId = when {
-                    theme.gift.name == set.giftName -> set.chatId
-                    theme.gift.usedThemeChatId == set.chatId -> 0
-                    else -> return@mapNotNull null
-                }
-                CursorReactiveEvent.Updated(theme.copy(gift = theme.gift.copy(usedThemeChatId = usedThemeChatId)))
-            }
-            if (changed.isEmpty()) null else CursorReactiveEvent.Batch(changed)
-        }
-    }
+    )
 
     override suspend fun setChatTheme(
         chatId: Long,
         theme: InputChatTheme?,
     ): Either<TelegramError, Unit> = client.request(SetChatTheme(chatId = chatId, theme = theme)).map {
-        store.dispatch(ChatThemeSet(chatId, (theme as? InputChatThemeGift)?.name))
+        store.update { it.copy(themes = it.themes.settingGiftTheme(chatId, (theme as? InputChatThemeGift)?.name)) }
     }
 
     override suspend fun setChatBackground(
@@ -121,7 +114,7 @@ internal class DefaultThemesRepository(
 
     override suspend fun removeInstalledBackground(backgroundId: Long): Either<TelegramError, Unit> =
         client.request(RemoveInstalledBackground(backgroundId = backgroundId)).map {
-            store.dispatch(ThemesAction.InstalledBackgroundRemoved(backgroundId))
+            store.update { state -> state.copy(themes = state.themes.removingInstalledBackground(backgroundId)) }
         }
 
     override suspend fun resetInstalledBackgrounds(): Either<TelegramError, Unit> =
@@ -140,11 +133,12 @@ internal class DefaultThemesRepository(
         for (forDarkTheme in store.state.value.themes.installedBackgrounds.keys) loadInstalledBackgrounds(forDarkTheme)
     }
 
-    private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) {
+    private suspend fun loadInstalledBackgrounds(forDarkTheme: Boolean) =
         client.request(GetInstalledBackgrounds(forDarkTheme = forDarkTheme)).onRight { installed ->
-            store.dispatch(ThemesAction.InstalledBackgroundsLoaded(forDarkTheme, installed.backgrounds))
+            store.update { state ->
+                state.copy(themes = state.themes.withInstalledBackgrounds(forDarkTheme, installed.backgrounds))
+            }
         }
-    }
 
     private companion object {
         const val PAGE = 50

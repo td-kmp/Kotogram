@@ -1,8 +1,9 @@
 package com.xbot.kotogram.core.telegram.themes
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.Background
 import io.xbot.tdlib.api.BackgroundFillSolid
 import io.xbot.tdlib.api.BackgroundTypeFill
@@ -44,7 +45,7 @@ class DefaultThemesRepositoryTest {
     fun emojiThemesAndDefaultBackgroundsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val themes = account.koinScope.get<ThemesRepository>()
+        val themes = account.test.themesRepository
 
         tdLib.sendUpdate(client, UpdateEmojiChatThemes(chatThemes = [EmojiChatTheme("🏠", SETTINGS, SETTINGS)]))
         tdLib.sendUpdate(client, UpdateDefaultBackground(forDarkTheme = true, background = background(3)))
@@ -59,9 +60,9 @@ class DefaultThemesRepositoryTest {
         tdLib.results[GetInstalledBackgrounds(forDarkTheme = false)] = Backgrounds([background(1), background(2)])
         val newDefault = SetDefaultBackground(background = InputBackgroundRemote(backgroundId = 3), type = null)
         tdLib.results[newDefault] = background(3)
-        val themes = account.koinScope.get<ThemesRepository>()
+        val themes = account.test.themesRepository
 
-        watching(themes.installedBackgrounds(forDarkTheme = false)) { installed ->
+        watching(themes.installedBackgrounds(forDarkTheme = false).values()) { installed ->
             installed.first { it?.size == 2 }
             themes.removeInstalledBackground(1)
             installed.first { it?.map(Background::id) == listOf(2L) }
@@ -78,9 +79,9 @@ class DefaultThemesRepositoryTest {
         tdLib.results[GetGiftChatThemes(limit = 50)] =
             GiftChatThemes(themes = [giftTheme(1, "a"), giftTheme(2, "b", usedThemeChatId = CHAT)], nextOffset = "2")
         tdLib.results[GetGiftChatThemes(offset = "2", limit = 50)] = GiftChatThemes(themes = [giftTheme(3, "c")])
-        val themes = account.koinScope.get<ThemesRepository>()
+        val themes = account.test.themesRepository
 
-        val gifts = themes.giftChatThemesContext()
+        val gifts = themes.giftChatThemesContext().viewed()
         gifts.state.first { it.items.size == 2 }
         gifts.loadMore()
         gifts.state.first { it.items.size == 3 }

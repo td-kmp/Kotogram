@@ -1,14 +1,25 @@
 package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.BotMediaPreviewsKey
-import com.xbot.kotogram.core.telegram.store.BotsAction
+import com.xbot.kotogram.core.telegram.store.addingMediaPreview
+import com.xbot.kotogram.core.telegram.store.deletingMediaPreviews
+import com.xbot.kotogram.core.telegram.store.editingMediaPreview
+import com.xbot.kotogram.core.telegram.store.reorderingMediaPreviews
+import com.xbot.kotogram.core.telegram.store.withMediaPreviewInfo
+import com.xbot.kotogram.core.telegram.store.withMediaPreviews
+import com.xbot.kotogram.core.telegram.store.withOwnedBots
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddBotMediaPreview
 import io.xbot.tdlib.api.AddBotSecondaryUsername
 import io.xbot.tdlib.api.BotMediaPreview
@@ -42,7 +53,7 @@ import io.xbot.tdlib.api.SetBotSettings
 import io.xbot.tdlib.api.SetMessageSenderBotVerification
 import io.xbot.tdlib.api.ToggleBotUsernameIsActive
 import io.xbot.tdlib.api.User
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,25 +63,30 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's UpdateBotInfo.swift, BotUsernames.swift and BotPreviewStoryListContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultBotInfoRepository(
-    private val store: AccountStore,
-    instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val client: AccountClient,
 ) : BotInfoRepository {
     override val allowedBotUsernamePremiumSuffixes: StateFlow<List<String>> =
-        store.stateView(instance.scope) { it.bots.allowedUsernamePremiumSuffixes }
+        store.stateView(scope) { it.bots.allowedUsernamePremiumSuffixes }
 
-    override fun ownedBots(): Flow<List<Long>?> = store.refreshedView({ it.bots.ownedBotIds }) { loadOwnedBots() }
+    override fun ownedBots(): Flow<Loadable<List<Long>>> = store.cached({
+        it.bots.ownedBotIds
+    }, asksAgain = true) { loadOwnedBots() }
 
-    override fun botMediaPreviews(botUserId: Long): Flow<List<BotMediaPreview>?> =
-        store.refreshedView({ it.bots.mediaPreviews[botUserId] }) { loadMediaPreviews(botUserId) }
+    override fun botMediaPreviews(botUserId: Long): Flow<Loadable<List<BotMediaPreview>>> =
+        store.cached({ it.bots.mediaPreviews[botUserId] }, asksAgain = true) { loadMediaPreviews(botUserId) }
 
     override fun botMediaPreviewInfo(
         botUserId: Long,
         languageCode: String,
-    ): Flow<BotMediaPreviewInfo?> {
+    ): Flow<Loadable<BotMediaPreviewInfo>> {
         val key = BotMediaPreviewsKey(botUserId, languageCode)
-        return store.refreshedView({ it.bots.mediaPreviewInfos[key] }) { loadMediaPreviewInfo(key) }
+        return store.cached({ it.bots.mediaPreviewInfos[key] }, asksAgain = true) { loadMediaPreviewInfo(key) }
     }
 
     override suspend fun createBot(
@@ -195,7 +211,11 @@ internal class DefaultBotInfoRepository(
         content: InputStoryContent,
     ): Either<TelegramError, BotMediaPreview> = client.request(
         AddBotMediaPreview(botUserId = botUserId, languageCode = languageCode, content = content),
-    ).onRight { store.dispatch(BotsAction.PreviewAdded(BotMediaPreviewsKey(botUserId, languageCode), it)) }
+    ).onRight {
+        store.update { state ->
+            state.copy(bots = state.bots.addingMediaPreview(BotMediaPreviewsKey(botUserId, languageCode), it))
+        }
+    }
 
     override suspend fun editBotMediaPreview(
         botUserId: Long,
@@ -204,7 +224,11 @@ internal class DefaultBotInfoRepository(
         content: InputStoryContent,
     ): Either<TelegramError, BotMediaPreview> = client.request(
         EditBotMediaPreview(botUserId = botUserId, languageCode = languageCode, fileId = fileId, content = content),
-    ).onRight { store.dispatch(BotsAction.PreviewEdited(BotMediaPreviewsKey(botUserId, languageCode), fileId, it)) }
+    ).onRight {
+        store.update { state ->
+            state.copy(bots = state.bots.editingMediaPreview(BotMediaPreviewsKey(botUserId, languageCode), fileId, it))
+        }
+    }
 
     override suspend fun reorderBotMediaPreviews(
         botUserId: Long,
@@ -212,7 +236,11 @@ internal class DefaultBotInfoRepository(
         fileIds: List<Int>,
     ): Either<TelegramError, Unit> = client.request(
         ReorderBotMediaPreviews(botUserId = botUserId, languageCode = languageCode, fileIds = fileIds),
-    ).map { store.dispatch(BotsAction.PreviewsReordered(BotMediaPreviewsKey(botUserId, languageCode), fileIds)) }
+    ).map {
+        store.update { state ->
+            state.copy(bots = state.bots.reorderingMediaPreviews(BotMediaPreviewsKey(botUserId, languageCode), fileIds))
+        }
+    }
 
     override suspend fun deleteBotMediaPreviews(
         botUserId: Long,
@@ -220,20 +248,22 @@ internal class DefaultBotInfoRepository(
         fileIds: List<Int>,
     ): Either<TelegramError, Unit> = client.request(
         DeleteBotMediaPreviews(botUserId = botUserId, languageCode = languageCode, fileIds = fileIds),
-    ).map { store.dispatch(BotsAction.PreviewsDeleted(BotMediaPreviewsKey(botUserId, languageCode), fileIds)) }
-
-    private suspend fun loadOwnedBots() {
-        client.request(GetOwnedBots).onRight { store.dispatch(BotsAction.OwnedLoaded(it.userIds)) }
-    }
-
-    private suspend fun loadMediaPreviews(botUserId: Long) {
-        client.request(GetBotMediaPreviews(botUserId = botUserId)).onRight { found ->
-            store.dispatch(BotsAction.MediaPreviewsLoaded(botUserId, found.previews))
+    ).map {
+        store.update { state ->
+            state.copy(bots = state.bots.deletingMediaPreviews(BotMediaPreviewsKey(botUserId, languageCode), fileIds))
         }
     }
 
-    private suspend fun loadMediaPreviewInfo(key: BotMediaPreviewsKey) {
-        client.request(GetBotMediaPreviewInfo(botUserId = key.botUserId, languageCode = key.languageCode))
-            .onRight { store.dispatch(BotsAction.MediaPreviewInfoLoaded(key, it)) }
+    private suspend fun loadOwnedBots() = client.request(GetOwnedBots).onRight {
+        store.update { state -> state.copy(bots = state.bots.withOwnedBots(it.userIds)) }
     }
+
+    private suspend fun loadMediaPreviews(botUserId: Long) =
+        client.request(GetBotMediaPreviews(botUserId = botUserId)).onRight { found ->
+            store.update { state -> state.copy(bots = state.bots.withMediaPreviews(botUserId, found.previews)) }
+        }
+
+    private suspend fun loadMediaPreviewInfo(key: BotMediaPreviewsKey) =
+        client.request(GetBotMediaPreviewInfo(botUserId = key.botUserId, languageCode = key.languageCode))
+            .onRight { store.update { state -> state.copy(bots = state.bots.withMediaPreviewInfo(key, it)) } }
 }

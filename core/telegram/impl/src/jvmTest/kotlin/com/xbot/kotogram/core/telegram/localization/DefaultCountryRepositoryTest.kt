@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.localization
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.CountryInfo
 import java.nio.file.Files
 import kotlin.test.Test
@@ -21,14 +22,14 @@ class DefaultCountryRepositoryTest {
 
     @Test
     fun theSignInListsTdlibsCountries() = runTelegram(tdLib, root) {
-        val countries = awaitAuth().koinScope.get<CountryRepository>().getCountriesList()
+        val countries = awaitAuth().test.countryRepository.getCountriesList()
 
         assertEquals([uzbekistan], countries.getOrNull())
     }
 
     @Test
     fun anAccountShowsATestNumberAsOne() = runTelegram(tdLib, root) {
-        val info = signIn(userId = 1).koinScope.get<CountryRepository>().getPhoneNumberInfo("9996621234")
+        val info = signIn(userId = 1).test.countryRepository.getPhoneNumberInfo("9996621234")
 
         assertEquals("Test", info.getOrNull()?.country?.name)
     }

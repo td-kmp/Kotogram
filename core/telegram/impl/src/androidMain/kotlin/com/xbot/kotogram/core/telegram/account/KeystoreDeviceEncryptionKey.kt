@@ -4,10 +4,15 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.kotlincrypto.random.CryptoRand
 import java.io.File
 import java.io.IOException
 import java.security.KeyStore
@@ -18,6 +23,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 // Adapted from Telegram for iOS's device key, wrapped here by the Android Keystore instead of resting in a plain file.
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class KeystoreDeviceEncryptionKey(
     private val context: Context,
 ) : DeviceEncryptionKey {
@@ -47,7 +55,7 @@ internal class KeystoreDeviceEncryptionKey(
     }
 
     private fun create(): ByteArray = keystore("The device key can't be written") {
-        val key = secureRandomBytes(KEY_SIZE)
+        val key = CryptoRand.Default.nextBytes(ByteArray(KEY_SIZE))
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, storedWrappingKey() ?: newWrappingKey())
         val temporary = File(context.noBackupFilesDir, "device.key.tmp")

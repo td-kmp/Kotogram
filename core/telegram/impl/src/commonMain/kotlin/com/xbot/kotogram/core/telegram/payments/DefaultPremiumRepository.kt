@@ -1,14 +1,20 @@
 package com.xbot.kotogram.core.telegram.payments
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.ManagedOperation
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.NoticesAction
-import com.xbot.kotogram.core.telegram.store.bufferedEvents
+import com.xbot.kotogram.core.telegram.extensions.view
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import com.xbot.kotogram.core.telegram.store.acknowledgingSpeedLimitNotification
+import com.xbot.kotogram.core.telegram.store.withPremiumState
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.xbot.tdlib.api.ApplyPremiumGiftCode
 import io.xbot.tdlib.api.AssignStoreTransaction
 import io.xbot.tdlib.api.CanPurchaseFromStore
@@ -37,29 +43,33 @@ import io.xbot.tdlib.api.StarGiveawayPaymentOptions
 import io.xbot.tdlib.api.Sticker
 import io.xbot.tdlib.api.StorePaymentPurpose
 import io.xbot.tdlib.api.StoreTransaction
-import io.xbot.tdlib.api.UpdateSpeedLimitNotification
 import io.xbot.tdlib.api.ViewPremiumFeature
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 
 // Adapted from TelegramCore's Premium in TelegramEngine.Payments and GiftCodes.swift, over TDLib's Premium.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class, binding = binding<PremiumRepository>())
 internal class DefaultPremiumRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
-) : PremiumRepository,
-    ManagedOperation {
-    private val events = bufferedEvents<UpdateSpeedLimitNotification, SpeedLimitNotification> {
-        SpeedLimitNotification(it.isUpload)
+    @ForScope(AccountScope::class) private val scope: CoroutineScope,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
+) : PremiumRepository {
+
+    override val speedLimitNotification: Flow<SpeedLimitNotification?> = store.view {
+        it.notices.speedLimitNotification
     }
 
-    override val speedLimitNotifications: Flow<SpeedLimitNotification> = events.events
+    override fun acknowledgeSpeedLimitNotification() =
+        store.update { it.copy(notices = it.notices.acknowledgingSpeedLimitNotification()) }
 
-    override fun premiumState(): Flow<PremiumState?> = store.refreshedView({ it.notices.premiumState }) {
+    override fun premiumState(): Flow<Loadable<PremiumState>> = store.cached({
+        it.notices.premiumState
+    }, asksAgain = true) {
         client.request(GetPremiumState).onRight { premium ->
-            store.dispatch(NoticesAction.PremiumStateLoaded(premium))
+            store.update { state -> state.copy(notices = state.notices.withPremiumState(premium)) }
         }
     }
 
@@ -122,6 +132,4 @@ internal class DefaultPremiumRepository(
         purpose: StorePaymentPurpose,
     ): Either<TelegramError, Unit> =
         client.request(AssignStoreTransaction(transaction = transaction, purpose = purpose)).map { }
-
-    override fun start(instance: TdlibInstance) = events.follow(store, instance.scope)
 }

@@ -13,20 +13,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.component.ButtonState
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.designsystem.component.TextButton
 import com.xbot.kotogram.core.designsystem.component.TextButtonStyle
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun LanguageSuggestion(
     viewModel: LanguageSuggestionViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     LanguageSuggestionContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }
 

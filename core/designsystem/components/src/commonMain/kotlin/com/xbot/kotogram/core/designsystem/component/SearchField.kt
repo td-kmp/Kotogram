@@ -116,7 +116,7 @@ internal object DefaultSearchFieldOverride : SearchFieldOverride {
             leadingIcon = {
                 val cancel = onCancel
                 if (cancel == null) {
-                    Icon(KotogramIcons.Search, contentDescription = null)
+                    Icon(KotogramIcons.Loupe, contentDescription = null)
                 } else {
                     Icon(
                         imageVector = KotogramIcons.Back,

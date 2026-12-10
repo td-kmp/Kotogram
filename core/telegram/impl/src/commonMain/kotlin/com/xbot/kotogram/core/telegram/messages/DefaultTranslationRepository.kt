@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.InputRichMessage
 import io.xbot.tdlib.api.RichMessage
@@ -10,11 +15,13 @@ import io.xbot.tdlib.api.TranslateMessageRichMessage
 import io.xbot.tdlib.api.TranslateMessageText
 import io.xbot.tdlib.api.TranslateRichMessage
 import io.xbot.tdlib.api.TranslateText
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's translate in TelegramEngine.Messages.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultTranslationRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : TranslationRepository {
     override suspend fun translateText(
         text: FormattedText,

@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.ChatLocation
 import io.xbot.tdlib.api.EmojiStatus
 import io.xbot.tdlib.api.GetProfileShareThemeBackdrops
@@ -17,11 +22,13 @@ import io.xbot.tdlib.api.SetChatPhoto
 import io.xbot.tdlib.api.SetChatProfileAccentColor
 import io.xbot.tdlib.api.SetChatTitle
 import io.xbot.tdlib.api.SetProfileShareTheme
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's UpdatePeerInfo, PeerPhotoUpdater and ShareTheme, over TDLib's requests.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultPeerInfoRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : PeerInfoRepository {
     override suspend fun setChatTitle(
         chatId: Long,

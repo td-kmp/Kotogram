@@ -33,6 +33,7 @@ import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.ForumTopic
 import io.xbot.tdlib.api.ForumTopics
 import io.xbot.tdlib.api.FoundFileDownloads
+import io.xbot.tdlib.api.GetChat
 import io.xbot.tdlib.api.GetChatHistory
 import io.xbot.tdlib.api.GetContacts
 import io.xbot.tdlib.api.GetCountries
@@ -51,6 +52,7 @@ import io.xbot.tdlib.api.GetProxies
 import io.xbot.tdlib.api.GetPushReceiverId
 import io.xbot.tdlib.api.GetRecentStickers
 import io.xbot.tdlib.api.GetSavedAnimations
+import io.xbot.tdlib.api.GetUser
 import io.xbot.tdlib.api.InputMessageText
 import io.xbot.tdlib.api.LanguagePackInfo
 import io.xbot.tdlib.api.LanguagePackString
@@ -79,6 +81,7 @@ import io.xbot.tdlib.api.SearchFileDownloads
 import io.xbot.tdlib.api.Seconds
 import io.xbot.tdlib.api.SendMessage
 import io.xbot.tdlib.api.SetTdlibParameters
+import io.xbot.tdlib.api.SetUserPrivacySettingRules
 import io.xbot.tdlib.api.StickerSets
 import io.xbot.tdlib.api.Stickers
 import io.xbot.tdlib.api.TdFunction
@@ -89,6 +92,7 @@ import io.xbot.tdlib.api.UpdateAuthorizationState
 import io.xbot.tdlib.api.UpdateConnectionState
 import io.xbot.tdlib.api.UpdateFile
 import io.xbot.tdlib.api.UpdateOption
+import io.xbot.tdlib.api.UpdateUserPrivacySettingRules
 import io.xbot.tdlib.api.Users
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -101,13 +105,17 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.reflect.KClass
 import kotlin.time.Duration
 
 internal class FakeTdLib : TdLib {
     val sessions = ConcurrentHashMap<String, Session>()
 
     val unfinishedLogOuts: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    val stalledLogOuts: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    // Adapted from TDLib's AuthManager::log_out: LoggingOut comes at once, Closed once the server has answered.
+    val pendingLogOuts: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     val openFailures = ConcurrentHashMap<String, ConcurrentLinkedQueue<Error>>()
 
@@ -149,9 +157,6 @@ internal class FakeTdLib : TdLib {
 
     val results = ConcurrentHashMap<TdFunction<*>, TdObject>()
 
-    // Workaround: a request with a ByteArray never equals its decoded copy, so it is answered by its class.
-    val resultsByClass = ConcurrentHashMap<KClass<out TdFunction<*>>, TdObject>()
-
     private val pendingDownloads = HashMap<Int, MutableList<PendingDownload>>()
 
     private val lastLocalMessageId = AtomicLong(LOCAL_MESSAGE_IDS)
@@ -168,6 +173,11 @@ internal class FakeTdLib : TdLib {
     }
 
     fun endRemotely(clientId: Int) = logOut(clientId)
+
+    fun finishLogOut(clientId: Int) {
+        pendingLogOuts -= clientId
+        close(clientId, destroy = true)
+    }
 
     fun release(databaseDirectory: String) {
         heldDirectories -= databaseDirectory
@@ -214,6 +224,10 @@ internal class FakeTdLib : TdLib {
             databases[clientId] = parameters.databaseDirectory
             openFailures[parameters.databaseDirectory]?.poll()
         }
+        // Adapted from TDLib's PrivacyManager: the server's rules come as an update before the answer.
+        if (function is SetUserPrivacySettingRules) {
+            update(clientId, UpdateUserPrivacySettingRules(setting = function.setting, rules = function.rules))
+        }
         if (function is DownloadFile && waitsForDownload(function)) {
             synchronized(pendingDownloads) {
                 pendingDownloads.getOrPut(function.fileId) { mutableListOf() } += PendingDownload(clientId, extra)
@@ -224,7 +238,7 @@ internal class FakeTdLib : TdLib {
         when (function) {
             is CancelDownloadFile -> finishDownloads(function.fileId, file = null)
             is SetTdlibParameters -> if (openFailure == null) open(clientId, function.databaseDirectory)
-            is LogOut -> logOut(clientId)
+            is LogOut -> if (clientId !in stalledLogOuts) logOut(clientId)
             is Destroy -> close(clientId, destroy = true)
             is Close -> close(clientId, destroy = false)
             else -> Unit
@@ -254,12 +268,19 @@ internal class FakeTdLib : TdLib {
         clientId: Int,
         function: TdFunction<*>,
     ): TdObject = results[function]
-        ?: resultsByClass[function::class]
         ?: notificationResultOf(clientId, function)
         ?: localizationResultOf(function)
         ?: chatListResultOf(function)
         ?: historyResultOf(function)
+        ?: peerResultOf(function)
         ?: proxyResultOf(clientId, function)
+
+    // Adapted from TDLib's ChatManager and UserManager: a peer it doesn't know is an error, not an empty answer.
+    private fun peerResultOf(function: TdFunction<*>): TdObject? = when (function) {
+        is GetChat -> Error(code = 400, message = "Chat not found")
+        is GetUser -> Error(code = 400, message = "User not found")
+        else -> null
+    }
 
     private fun historyResultOf(function: TdFunction<*>): TdObject? = when (function) {
         is GetChatHistory -> pageOf(function.chatId, null, function.fromMessageId, function.offset, function.limit)
@@ -459,7 +480,7 @@ internal class FakeTdLib : TdLib {
             sessions.remove(it)
             unfinishedLogOuts.remove(it)
         }
-        close(clientId, destroy = true)
+        if (clientId !in pendingLogOuts) close(clientId, destroy = true)
     }
 
     private fun close(

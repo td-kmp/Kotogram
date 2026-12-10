@@ -1,6 +1,7 @@
 package com.xbot.kotogram.shared.notifications
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
 import com.xbot.kotogram.core.telegram.localization.LanguageState
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
@@ -137,19 +138,22 @@ private class FakePeers(
     private val chats: List<Chat>,
     private val users: List<User>,
 ) : PeerRepository {
-    override fun chat(chatId: Long): Flow<Chat?> = flowOf(chats.firstOrNull { it.id == chatId })
+    override fun chat(chatId: Long): Flow<Loadable<Chat>> = flowOf(loaded(chats.firstOrNull { it.id == chatId }))
 
-    override fun user(userId: Long): Flow<User?> = flowOf(users.firstOrNull { it.id == userId })
+    override fun user(userId: Long): Flow<Loadable<User>> = flowOf(loaded(users.firstOrNull { it.id == userId }))
 
-    override fun basicGroup(basicGroupId: Long): Flow<BasicGroup?> = flowOf(null)
+    override fun basicGroup(basicGroupId: Long): Flow<Loadable<BasicGroup>> = flowOf(loaded(null))
 
-    override fun supergroup(supergroupId: Long): Flow<Supergroup?> = flowOf(null)
+    override fun supergroup(supergroupId: Long): Flow<Loadable<Supergroup>> = flowOf(loaded(null))
 
-    override fun userFullInfo(userId: Long): Flow<UserFullInfo?> = flowOf(null)
+    override fun userFullInfo(userId: Long): Flow<Loadable<UserFullInfo>> = flowOf(loaded(null))
 
-    override fun basicGroupFullInfo(basicGroupId: Long): Flow<BasicGroupFullInfo?> = flowOf(null)
+    override fun basicGroupFullInfo(basicGroupId: Long): Flow<Loadable<BasicGroupFullInfo>> = flowOf(loaded(null))
 
-    override fun supergroupFullInfo(supergroupId: Long): Flow<SupergroupFullInfo?> = flowOf(null)
+    override fun supergroupFullInfo(supergroupId: Long): Flow<Loadable<SupergroupFullInfo>> = flowOf(loaded(null))
+
+    private fun <T : Any> loaded(value: T?): Loadable<T> =
+        value?.let { Loadable.Loaded(it) } ?: Loadable.Failed(TelegramError.NotFound, null)
 }
 
 private class BundledLocalizations : LocalizationRepository {

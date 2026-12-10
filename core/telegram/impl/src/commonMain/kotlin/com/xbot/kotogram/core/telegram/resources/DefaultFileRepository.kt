@@ -5,9 +5,15 @@ import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.status
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.extensions.updatesOf
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.CancelDownloadFile
 import io.xbot.tdlib.api.CancelPreliminaryUploadFile
@@ -23,7 +29,6 @@ import io.xbot.tdlib.api.PreliminaryUploadFile
 import io.xbot.tdlib.api.ReadFilePart
 import io.xbot.tdlib.api.StorageStatistics
 import io.xbot.tdlib.api.UpdateFile
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -38,9 +43,12 @@ import kotlinx.coroutines.withContext
 
 // Adapted from TelegramCore's TelegramEngine.Resources: fetches by priority, statuses, data and storage, over TDLib's files.
 @Suppress("TooManyFunctions")
-internal class DefaultFileRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+@Inject
+@ExposeImplBinding
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
+class DefaultFileRepository(
+    private val client: AccountClient,
     private val downloads: FileDownloads,
     private val inputFiles: InputFiles,
 ) : FileRepository {
@@ -56,7 +64,7 @@ internal class DefaultFileRepository(
         var isUpdated = false
         // Workaround: updates have no replay, so the file's updates are followed before TDLib is asked for it.
         launch(start = CoroutineStart.UNDISPATCHED) {
-            store.actionsOf<UpdateFile>().collect { update ->
+            client.updatesOf<UpdateFile>().collect { update ->
                 if (update.file.id == file.id) {
                     order.withLock {
                         isUpdated = true

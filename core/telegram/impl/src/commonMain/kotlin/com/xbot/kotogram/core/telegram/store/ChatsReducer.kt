@@ -2,7 +2,8 @@ package com.xbot.kotogram.core.telegram.store
 
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changedMessageKey
-import com.xbot.kotogram.core.telegram.extensions.onMessageChange
+import com.xbot.kotogram.core.telegram.extensions.isMessageChange
+import com.xbot.kotogram.core.telegram.extensions.sender
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.UpdateChatAccentColors
@@ -46,14 +47,20 @@ import io.xbot.tdlib.api.UpdateMessageUnreadReactions
 import io.xbot.tdlib.api.UpdateNewChat
 
 // Adapted from TDLib's getting-started guide: every updateChat* goes into the app's copy of its chat.
-internal val ChatsReducer = reducer(AccountState::peers, { copy(peers = it) }) {
-    on<UpdateNewChat> { copy(chats = chats.putting(it.chat.id, it.chat)) }
+internal fun AccountState.reduceChats(update: Update): AccountState {
+    val reduced = peers.reduce(update)
+    return if (reduced === peers) this else copy(peers = reduced)
+}
 
-    onChat(UpdateChatTitle::chatId) { copy(title = it.title) }
+@Suppress("LongMethod")
+private fun PeersState.reduce(update: Update): PeersState = when (update) {
+    is UpdateNewChat -> update.let { copy(chats = chats.putting(it.chat.id, it.chat)) }
 
-    onChat(UpdateChatPhoto::chatId) { copy(photo = it.photo) }
+    is UpdateChatTitle -> changingChat(update, UpdateChatTitle::chatId) { copy(title = it.title) }
 
-    onChat(UpdateChatAccentColors::chatId) {
+    is UpdateChatPhoto -> changingChat(update, UpdateChatPhoto::chatId) { copy(photo = it.photo) }
+
+    is UpdateChatAccentColors -> changingChat(update, UpdateChatAccentColors::chatId) {
         copy(
             accentColorId = it.accentColorId,
             backgroundCustomEmojiId = it.backgroundCustomEmojiId,
@@ -63,95 +70,159 @@ internal val ChatsReducer = reducer(AccountState::peers, { copy(peers = it) }) {
         )
     }
 
-    onChat(UpdateChatPermissions::chatId) { copy(permissions = it.permissions) }
+    is UpdateChatPermissions -> changingChat(update, UpdateChatPermissions::chatId) {
+        copy(permissions = it.permissions)
+    }
 
-    onChat(UpdateChatLastMessage::chatId) { copy(lastMessage = it.lastMessage, positions = it.positions) }
+    is UpdateChatLastMessage -> changingChat(update, UpdateChatLastMessage::chatId) {
+        copy(lastMessage = it.lastMessage, positions = it.positions)
+    }
 
-    onChat(UpdateChatAddedToList::chatId) {
+    is UpdateChatAddedToList -> changingChat(update, UpdateChatAddedToList::chatId) {
         copy(chatLists = chatLists.filter { list -> list != it.chatList } + it.chatList)
     }
 
-    onChat(UpdateChatRemovedFromList::chatId) { copy(chatLists = chatLists.filter { list -> list != it.chatList }) }
+    is UpdateChatRemovedFromList -> changingChat(update, UpdateChatRemovedFromList::chatId) {
+        copy(
+            chatLists = chatLists.filter { list ->
+                list !=
+                    it.chatList
+            },
+        )
+    }
 
-    onChat(UpdateChatReadInbox::chatId) {
+    is UpdateChatReadInbox -> changingChat(update, UpdateChatReadInbox::chatId) {
         copy(lastReadInboxMessageId = it.lastReadInboxMessageId, unreadCount = it.unreadCount)
     }
 
-    onChat(UpdateChatReadOutbox::chatId) { copy(lastReadOutboxMessageId = it.lastReadOutboxMessageId) }
+    is UpdateChatReadOutbox -> changingChat(update, UpdateChatReadOutbox::chatId) {
+        copy(lastReadOutboxMessageId = it.lastReadOutboxMessageId)
+    }
 
-    onChat(UpdateChatActionBar::chatId) { copy(actionBar = it.actionBar) }
+    is UpdateChatActionBar -> changingChat(update, UpdateChatActionBar::chatId) { copy(actionBar = it.actionBar) }
 
-    onChat(UpdateChatBusinessBotManageBar::chatId) { copy(businessBotManageBar = it.businessBotManageBar) }
+    is UpdateChatBusinessBotManageBar -> changingChat(update, UpdateChatBusinessBotManageBar::chatId) {
+        copy(businessBotManageBar = it.businessBotManageBar)
+    }
 
-    onChat(UpdateChatAvailableReactions::chatId) { copy(availableReactions = it.availableReactions) }
+    is UpdateChatAvailableReactions -> changingChat(update, UpdateChatAvailableReactions::chatId) {
+        copy(availableReactions = it.availableReactions)
+    }
 
-    onChat(UpdateChatDraftMessage::chatId) { copy(draftMessage = it.draftMessage, positions = it.positions) }
+    is UpdateChatDraftMessage -> changingChat(update, UpdateChatDraftMessage::chatId) {
+        copy(draftMessage = it.draftMessage, positions = it.positions)
+    }
 
-    onChat(UpdateChatTextCompositionParameters::chatId) {
+    is UpdateChatTextCompositionParameters -> changingChat(update, UpdateChatTextCompositionParameters::chatId) {
         copy(textCompositionParameters = it.textCompositionParameters)
     }
 
-    onChat(UpdateChatEmojiStatus::chatId) { copy(emojiStatus = it.emojiStatus) }
+    is UpdateChatEmojiStatus -> changingChat(update, UpdateChatEmojiStatus::chatId) {
+        copy(emojiStatus = it.emojiStatus)
+    }
 
-    onChat(UpdateChatMessageSender::chatId) { copy(messageSenderId = it.messageSenderId) }
+    is UpdateChatMessageSender -> changingChat(update, UpdateChatMessageSender::chatId) {
+        copy(messageSenderId = it.messageSenderId)
+    }
 
-    onChat(UpdateChatMessageAutoDeleteTime::chatId) { copy(messageAutoDeleteTime = it.messageAutoDeleteTime) }
+    is UpdateChatMessageAutoDeleteTime -> changingChat(update, UpdateChatMessageAutoDeleteTime::chatId) {
+        copy(messageAutoDeleteTime = it.messageAutoDeleteTime)
+    }
 
-    onChat(UpdateChatNotificationSettings::chatId) { copy(notificationSettings = it.notificationSettings) }
+    is UpdateChatNotificationSettings -> changingChat(update, UpdateChatNotificationSettings::chatId) {
+        copy(notificationSettings = it.notificationSettings)
+    }
 
-    onChat(UpdateChatPendingJoinRequests::chatId) { copy(pendingJoinRequests = it.pendingJoinRequests) }
+    is UpdateChatPendingJoinRequests -> changingChat(update, UpdateChatPendingJoinRequests::chatId) {
+        copy(pendingJoinRequests = it.pendingJoinRequests)
+    }
 
-    onChat(UpdateChatReplyMarkup::chatId) { copy(replyMarkupMessageId = it.replyMarkupMessage?.id ?: 0L) }
+    is UpdateChatReplyMarkup -> changingChat(update, UpdateChatReplyMarkup::chatId) {
+        copy(
+            replyMarkupMessageId =
+                it.replyMarkupMessage?.id ?: 0L,
+        )
+    }
 
-    onChat(UpdateChatBackground::chatId) { copy(background = it.background) }
+    is UpdateChatBackground -> changingChat(update, UpdateChatBackground::chatId) { copy(background = it.background) }
 
-    onChat(UpdateChatTheme::chatId) { copy(theme = it.theme) }
+    is UpdateChatTheme -> changingChat(update, UpdateChatTheme::chatId) { copy(theme = it.theme) }
 
-    onChat(UpdateChatUnreadMentionCount::chatId) { copy(unreadMentionCount = it.unreadMentionCount) }
+    is UpdateChatUnreadMentionCount -> changingChat(update, UpdateChatUnreadMentionCount::chatId) {
+        copy(unreadMentionCount = it.unreadMentionCount)
+    }
 
-    onChat(UpdateChatUnreadReactionCount::chatId) { copy(unreadReactionCount = it.unreadReactionCount) }
+    is UpdateChatUnreadReactionCount -> changingChat(update, UpdateChatUnreadReactionCount::chatId) {
+        copy(unreadReactionCount = it.unreadReactionCount)
+    }
 
-    onChat(UpdateChatUnreadPollVoteCount::chatId) { copy(unreadPollVoteCount = it.unreadPollVoteCount) }
+    is UpdateChatUnreadPollVoteCount -> changingChat(update, UpdateChatUnreadPollVoteCount::chatId) {
+        copy(unreadPollVoteCount = it.unreadPollVoteCount)
+    }
 
-    onChat(UpdateChatVideoChat::chatId) { copy(videoChat = it.videoChat) }
+    is UpdateChatVideoChat -> changingChat(update, UpdateChatVideoChat::chatId) { copy(videoChat = it.videoChat) }
 
-    onChat(UpdateChatDefaultDisableNotification::chatId) {
+    is UpdateChatDefaultDisableNotification -> changingChat(update, UpdateChatDefaultDisableNotification::chatId) {
         copy(defaultDisableNotification = it.defaultDisableNotification)
     }
 
-    onChat(UpdateChatHasProtectedContent::chatId) { copy(hasProtectedContent = it.hasProtectedContent) }
+    is UpdateChatHasProtectedContent -> changingChat(update, UpdateChatHasProtectedContent::chatId) {
+        copy(hasProtectedContent = it.hasProtectedContent)
+    }
 
-    onChat(UpdateChatIsTranslatable::chatId) { copy(isTranslatable = it.isTranslatable) }
+    is UpdateChatIsTranslatable -> changingChat(update, UpdateChatIsTranslatable::chatId) {
+        copy(isTranslatable = it.isTranslatable)
+    }
 
-    onChat(UpdateChatIsMarkedAsUnread::chatId) { copy(isMarkedAsUnread = it.isMarkedAsUnread) }
+    is UpdateChatIsMarkedAsUnread -> changingChat(update, UpdateChatIsMarkedAsUnread::chatId) {
+        copy(isMarkedAsUnread = it.isMarkedAsUnread)
+    }
 
-    onChat(UpdateChatViewAsTopics::chatId) { copy(viewAsTopics = it.viewAsTopics) }
+    is UpdateChatViewAsTopics -> changingChat(update, UpdateChatViewAsTopics::chatId) {
+        copy(viewAsTopics = it.viewAsTopics)
+    }
 
-    onChat(UpdateChatBlockList::chatId) { copy(blockList = it.blockList) }
+    is UpdateChatBlockList -> chats[update.chatId].let { chat ->
+        changingChat(update, UpdateChatBlockList::chatId) { copy(blockList = it.blockList) }
+            .movingBlockedSender(chat?.sender(), was = chat?.blockList, now = update.blockList)
+    }
 
-    onChat(UpdateChatHasScheduledMessages::chatId) { copy(hasScheduledMessages = it.hasScheduledMessages) }
+    is UpdateChatHasScheduledMessages -> changingChat(update, UpdateChatHasScheduledMessages::chatId) {
+        copy(hasScheduledMessages = it.hasScheduledMessages)
+    }
 
-    onChat(UpdateChatHasWelcomeMessages::chatId) { copy(hasWelcomeMessages = it.hasWelcomeMessages) }
+    is UpdateChatHasWelcomeMessages -> changingChat(update, UpdateChatHasWelcomeMessages::chatId) {
+        copy(hasWelcomeMessages = it.hasWelcomeMessages)
+    }
 
-    onChat(UpdateChatPosition::chatId) { update ->
+    is UpdateChatPosition -> changingChat(update, UpdateChatPosition::chatId) { update ->
         val others = positions.filter { it.list != update.position.list }
         copy(positions = if (update.position.order == 0L) others else others + update.position)
     }
 
-    onChat(UpdateMessageMentionRead::chatId) { copy(unreadMentionCount = it.unreadMentionCount) }
+    is UpdateMessageMentionRead -> changingChat(update, UpdateMessageMentionRead::chatId) {
+        copy(unreadMentionCount = it.unreadMentionCount)
+    }.applyingToLastMessage(update)
 
-    onChat(UpdateMessageUnreadReactions::chatId) { copy(unreadReactionCount = it.unreadReactionCount) }
+    is UpdateMessageUnreadReactions -> changingChat(update, UpdateMessageUnreadReactions::chatId) {
+        copy(unreadReactionCount = it.unreadReactionCount)
+    }.applyingToLastMessage(update)
 
-    onChat(UpdateMessageContainsUnreadPollVotes::chatId) { copy(unreadPollVoteCount = it.unreadPollVoteCount) }
+    is UpdateMessageContainsUnreadPollVotes -> changingChat(update, UpdateMessageContainsUnreadPollVotes::chatId) {
+        copy(unreadPollVoteCount = it.unreadPollVoteCount)
+    }.applyingToLastMessage(update)
 
-    onMessageChange { applyingToLastMessage(it) }
+    else if update.isMessageChange -> update.let { applyingToLastMessage(it) }
+
+    else -> this
 }
 
 // Adapted from Redux Toolkit's entity adapter, updateOne: an update of one chat, found by its id.
-private inline fun <reified A : Any> ReducerBuilder<PeersState>.onChat(
-    noinline chatId: (A) -> Long,
-    noinline change: Chat.(A) -> Chat,
-) = on<A> { update -> changing(chatId(update)) { it.change(update) } }
+private inline fun <A> PeersState.changingChat(
+    update: A,
+    chatId: (A) -> Long,
+    change: Chat.(A) -> Chat,
+): PeersState = changing(chatId(update)) { it.change(update) }
 
 private fun PeersState.applyingToLastMessage(update: Update): PeersState {
     val key = update.changedMessageKey() ?: return this

@@ -39,7 +39,7 @@ class SharedWakeupManagerTest {
         val primary = clientOf(signIn(userId = 1).id)
         awaitCondition { online(primary) == true }
 
-        context.beginNewAuth()
+        accounts.beginNewAuth()
         val auth = clientOf(awaitAuth().id)
 
         awaitCondition { online(auth) == true }

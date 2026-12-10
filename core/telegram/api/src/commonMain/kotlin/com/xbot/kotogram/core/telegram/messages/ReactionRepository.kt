@@ -35,13 +35,6 @@ interface ReactionRepository {
         reactionType: ReactionType,
     ): Either<TelegramError, Unit>
 
-    suspend fun setMessageReactions(
-        chatId: Long,
-        messageId: Long,
-        reactionTypes: List<ReactionType>,
-        isBig: Boolean,
-    ): Either<TelegramError, Unit>
-
     suspend fun getMessageAvailableReactions(
         chatId: Long,
         messageId: Long,

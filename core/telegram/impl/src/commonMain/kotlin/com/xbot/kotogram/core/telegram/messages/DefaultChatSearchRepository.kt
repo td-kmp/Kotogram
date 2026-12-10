@@ -1,16 +1,28 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
-import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.addingRecentlyFound
+import com.xbot.kotogram.core.telegram.extensions.cached
+import com.xbot.kotogram.core.telegram.extensions.clearingRecentlyFound
 import com.xbot.kotogram.core.telegram.extensions.listContext
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.extensions.removingRecentlyFound
+import com.xbot.kotogram.core.telegram.extensions.removingTopChat
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.extensions.withRecentlyFound
+import com.xbot.kotogram.core.telegram.extensions.withRecommendedChats
+import com.xbot.kotogram.core.telegram.extensions.withSimilarBots
+import com.xbot.kotogram.core.telegram.extensions.withSimilarChats
+import com.xbot.kotogram.core.telegram.extensions.withTopChats
+import com.xbot.kotogram.core.telegram.store.AccountClient
 import com.xbot.kotogram.core.telegram.store.AccountState
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatSearchAction
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddRecentlyFoundChat
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.Chats
@@ -34,7 +46,6 @@ import io.xbot.tdlib.api.SearchPublicChat
 import io.xbot.tdlib.api.SearchPublicChats
 import io.xbot.tdlib.api.SearchRecentlyFoundChats
 import io.xbot.tdlib.api.TopChatCategory
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,49 +54,61 @@ import kotlinx.coroutines.launch
 
 // Adapted from TelegramCore's recentlySearchedPeers, recentPeers, recommendedChannels and GroupsInCommonContext.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatSearchRepository(
-    private val store: AccountStore,
-    private val instance: TdlibInstance,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : ChatSearchRepository {
-    override fun recentlyFoundChats(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentlyFoundChatIds }) {
+    override fun recentlyFoundChats(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recentlyFoundChatIds
+    }, asksAgain = true) {
         client.request(SearchRecentlyFoundChats(query = "", limit = PAGE)).onRight { found ->
-            store.dispatch(ChatSearchAction.RecentlyFoundLoaded(found.chatIds))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.withRecentlyFound(found.chatIds)) }
         }
     }
 
-    override fun topChats(category: TopChatCategory): Flow<List<Long>> =
-        store.refreshedView({ it.chatSearch.topChatIds[category].orEmpty() }) {
+    override fun topChats(category: TopChatCategory): Flow<Loadable<List<Long>>> =
+        store.cached({ it.chatSearch.topChatIds[category] }, asksAgain = true) {
             client.request(GetTopChats(category = category, limit = PAGE)).onRight { found ->
-                store.dispatch(ChatSearchAction.TopChatsLoaded(category, found.chatIds))
+                store.update { state ->
+                    state.copy(chatSearch = state.chatSearch.withTopChats(category, found.chatIds))
+                }
             }
         }
 
-    override fun chatSimilarChats(chatId: Long): Flow<PagedList<Long>> =
-        store.refreshedView({ it.chatSearch.similarChats[chatId] ?: PagedList() }) {
+    override fun chatSimilarChats(chatId: Long): Flow<Loadable<LoadedList<Long>>> =
+        store.cached({ it.chatSearch.similarChats[chatId] }, asksAgain = true) {
             client.request(GetChatSimilarChats(chatId = chatId)).onRight { found ->
-                val similar = PagedList(found.chatIds, found.totalCount, isLoaded = true, canLoadMore = false)
-                store.dispatch(ChatSearchAction.SimilarChatsLoaded(chatId, similar))
+                val similar = LoadedList(found.chatIds, found.totalCount, isComplete = true)
+                store.update { state -> state.copy(chatSearch = state.chatSearch.withSimilarChats(chatId, similar)) }
             }
         }
 
-    override fun botSimilarBots(botUserId: Long): Flow<PagedList<Long>> =
-        store.refreshedView({ it.chatSearch.similarBots[botUserId] ?: PagedList() }) {
+    override fun botSimilarBots(botUserId: Long): Flow<Loadable<LoadedList<Long>>> =
+        store.cached({ it.chatSearch.similarBots[botUserId] }, asksAgain = true) {
             client.request(GetBotSimilarBots(botUserId = botUserId)).onRight { found ->
-                val similar = PagedList(found.userIds, found.totalCount, isLoaded = true, canLoadMore = false)
-                store.dispatch(ChatSearchAction.SimilarBotsLoaded(botUserId, similar))
+                val similar = LoadedList(found.userIds, found.totalCount, isComplete = true)
+                store.update { state -> state.copy(chatSearch = state.chatSearch.withSimilarBots(botUserId, similar)) }
             }
         }
 
-    override fun recommendedChats(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recommendedChatIds }) {
+    override fun recommendedChats(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recommendedChatIds
+    }, asksAgain = true) {
         client.request(GetRecommendedChats).onRight { found ->
-            store.dispatch(ChatSearchAction.RecommendedLoaded(found.chatIds))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.withRecommendedChats(found.chatIds)) }
         }
     }
 
     override fun groupsInCommonContext(userId: Long): PagedContext<Long, Chats> = store.listContext(
-        scope = instance.scope,
-        load = { client.request(GetGroupsInCommon(userId = userId, offsetChatId = it.last ?: 0L, limit = PAGE)) },
+        key = userId,
+        slots = { it.chatSearch.groupsInCommon },
+        setSlots = { copy(chatSearch = chatSearch.copy(groupsInCommon = it)) },
+        load = {
+            client.request(GetGroupsInCommon(userId, offsetChatId = it.list.items.lastOrNull() ?: 0L, limit = PAGE))
+        },
         items = Chats::chatIds,
         identity = { it },
         totalCount = Chats::totalCount,
@@ -99,7 +122,7 @@ internal class DefaultChatSearchRepository(
 
     override suspend fun addRecentlyFoundChat(chatId: Long): Either<TelegramError, Unit> =
         client.request(AddRecentlyFoundChat(chatId = chatId)).map {
-            store.dispatch(ChatSearchAction.RecentlyFoundAdded(chatId))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.addingRecentlyFound(chatId)) }
         }
 
     override suspend fun searchPublicChat(username: String): Either<TelegramError, Chat> =
@@ -115,7 +138,7 @@ internal class DefaultChatSearchRepository(
         category: TopChatCategory,
         chatId: Long,
     ): Either<TelegramError, Unit> = client.request(RemoveTopChat(category = category, chatId = chatId)).map {
-        store.dispatch(ChatSearchAction.TopChatRemoved(category, chatId))
+        store.update { state -> state.copy(chatSearch = state.chatSearch.removingTopChat(category, chatId)) }
     }
 
     override suspend fun searchRecentlyFoundChats(
@@ -128,11 +151,13 @@ internal class DefaultChatSearchRepository(
 
     override suspend fun removeRecentlyFoundChat(chatId: Long): Either<TelegramError, Unit> =
         client.request(RemoveRecentlyFoundChat(chatId = chatId)).map {
-            store.dispatch(ChatSearchAction.RecentlyFoundRemoved(chatId))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.removingRecentlyFound(chatId)) }
         }
 
     override suspend fun clearRecentlyFoundChats(): Either<TelegramError, Unit> =
-        client.request(ClearRecentlyFoundChats).map { store.dispatch(ChatSearchAction.RecentlyFoundCleared) }
+        client.request(ClearRecentlyFoundChats).map {
+            store.update { state -> state.copy(chatSearch = state.chatSearch.clearingRecentlyFound()) }
+        }
 
     override suspend fun getRecentlyOpenedChats(limit: Int): Either<TelegramError, List<Long>> =
         client.request(GetRecentlyOpenedChats(limit = limit)).map { it.chatIds }

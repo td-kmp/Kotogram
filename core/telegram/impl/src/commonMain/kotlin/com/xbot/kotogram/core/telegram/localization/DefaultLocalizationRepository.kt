@@ -8,6 +8,12 @@ import com.xbot.kotogram.core.telegram.account.AppClient
 import com.xbot.kotogram.core.telegram.extensions.applying
 import com.xbot.kotogram.core.telegram.extensions.changes
 import com.xbot.kotogram.core.telegram.extensions.toMap
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.DeleteLanguagePack
 import io.xbot.tdlib.api.GetLanguagePackInfo
 import io.xbot.tdlib.api.GetLanguagePackStrings
@@ -40,11 +46,15 @@ import kotlin.time.measureTimedValue
 
 // Adapted from TelegramCore's Localizations: one language for the app, its strings kept by TDLib's database.
 @Suppress("TooManyFunctions")
-internal class DefaultLocalizationRepository(
-    private val appScope: CoroutineScope,
+@Inject
+@ExposeImplBinding
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class DefaultLocalizationRepository(
+    @ForScope(AppScope::class) private val appScope: CoroutineScope,
     private val client: AppClient,
     private val store: ChosenLanguageStore,
-    private val platform: PlatformLanguage?,
+    private val platform: PlatformLanguage? = null,
 ) : LocalizationRepository {
     private val logger = Logger.withTag("LocalizationRepository")
     private val mutex = Mutex()

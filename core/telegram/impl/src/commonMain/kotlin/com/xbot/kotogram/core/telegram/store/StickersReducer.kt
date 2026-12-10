@@ -10,26 +10,33 @@ import io.xbot.tdlib.api.UpdateSavedAnimations
 import io.xbot.tdlib.api.UpdateTrendingStickerSets
 import kotlinx.collections.immutable.toPersistentList
 
-internal val StickersReducer = reducer(AccountState::stickers, { copy(stickers = it) }) {
-    on<UpdateInstalledStickerSets> { update ->
+internal fun AccountState.reduceStickers(update: Update): AccountState {
+    val reduced = stickers.reduce(update)
+    return if (reduced === stickers) this else copy(stickers = reduced)
+}
+
+private fun StickersState.reduce(update: Update): StickersState = when (update) {
+    is UpdateInstalledStickerSets -> {
         copy(
             installedStickerSetIds = installedStickerSetIds.putting(update.stickerType, update.stickerSetIds),
         )
     }
 
-    on<UpdateTrendingStickerSets> { update ->
+    is UpdateTrendingStickerSets -> {
         copy(
             trendingStickerSets = trendingStickerSets.putting(update.stickerType, update.stickerSets),
         )
     }
 
-    on<UpdateRecentStickers> { if (it.isAttached) this else copy(recentStickerIds = it.stickerIds) }
+    is UpdateRecentStickers -> update.let { if (it.isAttached) this else copy(recentStickerIds = it.stickerIds) }
 
-    on<UpdateFavoriteStickers> { copy(favoriteStickerIds = it.stickerIds) }
+    is UpdateFavoriteStickers -> update.let { copy(favoriteStickerIds = it.stickerIds) }
 
-    on<UpdateSavedAnimations> { copy(savedAnimationIds = it.animationIds) }
+    is UpdateSavedAnimations -> update.let { copy(savedAnimationIds = it.animationIds) }
 
-    on<UpdateDiceEmojis> { copy(diceEmojis = it.emojis.toPersistentList()) }
+    is UpdateDiceEmojis -> update.let { copy(diceEmojis = it.emojis.toPersistentList()) }
 
-    on<UpdateAnimationSearchParameters> { copy(animationSearchParameters = it) }
+    is UpdateAnimationSearchParameters -> update.let { copy(animationSearchParameters = it) }
+
+    else -> this
 }

@@ -28,7 +28,7 @@ class DefaultAccountDataRepositoryTest {
     fun palettesAndTermsFollowTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = ME)
         val client = clientOf(account.id)
-        val data = account.koinScope.get<AccountDataRepository>()
+        val data = account.test.accountDataRepository
 
         tdLib.sendUpdate(client, UpdateAccentColors(colors = [AccentColor(id = 7)], availableAccentColorIds = [7]))
         tdLib.sendUpdate(client, UpdateTermsOfService("terms", TermsOfService(text = FormattedText(text = "Be nice"))))
@@ -44,9 +44,9 @@ class DefaultAccountDataRepositoryTest {
     fun aSetStatusGoesOnTopOfTheRecentOnes() = runTelegram(tdLib, root) {
         val account = signIn(userId = ME)
         tdLib.results[GetRecentEmojiStatuses] = EmojiStatuses(emojiStatuses = [status(1), status(2)])
-        val data = account.koinScope.get<AccountDataRepository>()
+        val data = account.test.accountDataRepository
 
-        watching(data.recentEmojiStatuses()) { recent ->
+        watching(data.recentEmojiStatuses().values()) { recent ->
             recent.first { it?.size == 2 }
             data.setEmojiStatus(status(2))
             recent.first { it == listOf(status(2), status(1)) }
@@ -61,14 +61,14 @@ class DefaultAccountDataRepositoryTest {
         val account = signIn(userId = ME)
         tdLib.results[GetUserProfilePhotos(userId = ME, limit = 50)] =
             ChatPhotos(totalCount = 2, photos = [ChatPhoto(id = 10), ChatPhoto(id = 11)])
-        val data = account.koinScope.get<AccountDataRepository>()
+        val data = account.test.accountDataRepository
 
-        val photos = data.userProfilePhotosContext(ME)
+        val photos = data.userProfilePhotosContext(ME).viewed()
         photos.state.first { it.items.size == 2 }
         data.deleteProfilePhoto(10)
 
         photos.state.first { state -> state.items.map { it.id } == [11L] }
-        assertEquals(1, photos.totalCount.value)
+        assertEquals(1, photos.totalCount)
         photos.close()
     }
 

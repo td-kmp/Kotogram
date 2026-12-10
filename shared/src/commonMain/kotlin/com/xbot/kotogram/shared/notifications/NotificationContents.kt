@@ -9,9 +9,13 @@ import com.xbot.kotogram.core.resources.extensions.fullName
 import com.xbot.kotogram.core.resources.extensions.getString
 import com.xbot.kotogram.core.resources.extensions.serviceText
 import com.xbot.kotogram.core.resources.notification_lockedpreview
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.peers.PeerRepository
 import com.xbot.kotogram.shared.extensions.localization
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatTypeBasicGroup
 import io.xbot.tdlib.api.ChatTypePrivate
@@ -33,7 +37,9 @@ import io.xbot.tdlib.api.User
 import kotlinx.coroutines.flow.first
 
 // Adapted from Telegram for macOS's SharedNotificationManager: the chat as the title, a group's sender as the subtitle.
-internal class NotificationContents(
+@Inject
+@SingleIn(AppScope::class)
+class NotificationContents(
     private val localizations: LocalizationRepository,
 ) {
     suspend fun content(
@@ -43,7 +49,7 @@ internal class NotificationContents(
         group: NotificationGroup,
         notification: Notification,
     ): NotificationContent? {
-        val chat = peers.chat(group.chatId).first()
+        val chat = peers.chat(group.chatId).first { it !is Loadable.Loading }.value
         if (chat == null || notification.type is NotificationTypeNewCall) return null
         val title = listOfNotNull(
             chat.title,
@@ -73,7 +79,9 @@ internal class NotificationContents(
                 sender = StringResource.String(sender.orEmpty()),
                 isChannel = (chat.type as? ChatTypeSupergroup)?.isChannel == true,
                 isPrivate = chat.type is ChatTypePrivate || chat.type is ChatTypeSecret,
-                users = message.mentionedUserIds().mapNotNull { peers.user(it).first() },
+                users = message.mentionedUserIds().mapNotNull {
+                    peers.user(it).first { user -> user !is Loadable.Loading }.value
+                },
                 myUserId = myUserId,
             ),
         )
@@ -99,8 +107,8 @@ internal class NotificationContents(
         peers: PeerRepository,
         message: Message,
     ): String? = when (val sender = message.senderId) {
-        is MessageSenderUser -> peers.user(sender.userId).first()?.fullName()
-        is MessageSenderChat -> peers.chat(sender.chatId).first()?.title
+        is MessageSenderUser -> peers.user(sender.userId).first { it !is Loadable.Loading }.value?.fullName()
+        is MessageSenderChat -> peers.chat(sender.chatId).first { it !is Loadable.Loading }.value?.title
     }
 
     private companion object {

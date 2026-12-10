@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -30,28 +31,26 @@ import com.xbot.kotogram.feature.auth.impl.screen.phone.PhoneScreen
 import com.xbot.kotogram.feature.auth.impl.screen.premiumpurchase.PremiumPurchaseScreen
 import com.xbot.kotogram.feature.auth.impl.screen.qr.QrScreen
 import com.xbot.kotogram.feature.auth.impl.screen.registration.RegistrationScreen
-import org.koin.compose.viewmodel.koinViewModel
-import org.orbitmvi.orbit.compose.collectAsState
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
 internal fun AuthScreen(
     viewModel: AuthViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val onBack = { viewModel.onAction(AuthScreenAction.OnBack) }
     val laptop = LocalMediaQueryInfo.current.isLaptop
     val onFirstStep = !state.hasLeftFirstStep
 
     Box(modifier.fillMaxSize()) {
-        if (state.backStack.isEmpty()) return@Box
         AuthSteps(
             backStack = state.backStack,
             canUseQr = state.canUseQr,
             onAction = viewModel::onAction,
             onBack = onBack,
             firstStepFooter = {
-                if (!laptop) FirstStepLanguageSuggestion(visible = onFirstStep) { koinViewModel() }
+                if (!laptop) FirstStepLanguageSuggestion(visible = onFirstStep) { metroViewModel() }
             },
         )
 
@@ -60,7 +59,7 @@ internal fun AuthScreen(
                 visible = onFirstStep,
                 modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding(),
             ) {
-                koinViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())
+                metroViewModel(viewModelStoreOwner = rememberViewModelStoreOwner())
             }
         }
     }
@@ -104,44 +103,43 @@ private fun AuthSteps(
         entryProvider = entryProvider {
             entry<AuthStep.QrCode> {
                 QrScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     onPhoneLoginClick = { onAction(AuthScreenAction.OnPhoneLoginClick) },
                     footer = firstStepFooter,
                 )
             }
             entry<AuthStep.PhoneNumber> {
                 PhoneScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     canUseQr = canUseQr,
-                    onSubmit = { onAction(AuthScreenAction.OnEntrySubmitted) },
                     onQrLoginClick = { onAction(AuthScreenAction.OnQrLoginClick) },
                     footer = firstStepFooter,
                 )
             }
             entry<AuthStep.Code> {
                 CodeScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                     onChangeNumberClick = onBack,
                 )
             }
             entry<AuthStep.Password> {
                 PasswordScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.EmailAddress> {
                 EmailAddressScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.EmailCode> {
                 EmailCodeScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.Registration> {
                 RegistrationScreen(
-                    viewModel = koinViewModel(),
+                    viewModel = metroViewModel(),
                 )
             }
             entry<AuthStep.PremiumPurchase> {

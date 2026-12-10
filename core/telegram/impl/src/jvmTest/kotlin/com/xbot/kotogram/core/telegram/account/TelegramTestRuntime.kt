@@ -1,14 +1,15 @@
 package com.xbot.kotogram.core.telegram.account
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.xbot.kotogram.core.telegram.AppCoroutineScope
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.core.telegram.di.TelegramDataDirectory
-import com.xbot.kotogram.core.telegram.di.platformAccountRecordsStorage
-import com.xbot.kotogram.core.telegram.di.telegramImplModule
-import com.xbot.kotogram.core.telegram.network.NetworkTypeManager
+import com.xbot.kotogram.core.telegram.PagedContext
+import com.xbot.kotogram.core.telegram.di.AccountGraph
+import com.xbot.kotogram.core.telegram.di.NonWebTelegramBindings
+import com.xbot.kotogram.core.telegram.extensions.authorizationState
 import com.xbot.kotogram.core.telegram.network.WebProxyCarrierHost
+import dev.zacsweers.metro.createGraphFactory
 import io.xbot.tdlib.TdLib
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.DeviceToken
@@ -35,24 +36,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.FileSystem
 import okio.Path.Companion.toPath
-import org.koin.core.Koin
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import kotlin.time.Duration.Companion.seconds
 
 internal class TelegramTestRuntime(
-    val koin: Koin,
+    val graph: TestAppGraph,
     private val tdLib: FakeTdLib,
     private val root: String,
     val foreground: MutableStateFlow<Boolean>,
     val networkTypes: MutableSharedFlow<NetworkType>,
 ) {
-    val context = koin.get<SharedAccountContext>()
-    val accountManager = koin.get<AccountManager>()
+    val accounts = graph.accounts
+    val registration = graph.deviceTokenRegistration
+    val registry = graph.registry
 
-    suspend fun awaitAuth(): UnauthorizedAccount {
-        val auth = checkNotNull(context.active.first { it.currentAuth != null }.currentAuth)
+    suspend fun awaitAuth(): AccountGraph {
+        val auth = checkNotNull(accounts.active.first { it.signIn != null }.signIn)
         auth.authorizationState.first { it == AuthorizationStateWaitPhoneNumber }
         return auth
     }
@@ -61,10 +61,10 @@ internal class TelegramTestRuntime(
         userId: Long,
         isPremium: Boolean = false,
     ): Account {
-        if (context.active.value.currentAuth == null) context.beginNewAuth()
+        if (accounts.active.value.signIn == null) accounts.beginNewAuth()
         val auth = awaitAuth()
         tdLib.authorize(clientOf(auth.id), userId, isPremium)
-        return context.active.first { active -> active.accounts.any { it.userId == userId } }
+        return accounts.active.first { active -> active.accounts.any { it.userId == userId } }
             .accounts.first { it.userId == userId }
     }
 
@@ -72,6 +72,8 @@ internal class TelegramTestRuntime(
         checkNotNull(tdLib.clientOf("${directoryOf(id)}/db")) { "No TDLib client opened ${directoryOf(id)}" }
 
     fun directoryOf(id: AccountRecordId) = "$root/account-${id.value}"
+
+    fun <T, P> PagedContext<T, P>.viewed(): ViewedContext<T, P> = ViewedContext(this, graph.appScope)
 
     suspend fun awaitCondition(condition: () -> Boolean) {
         while (!condition()) delay(10)
@@ -95,7 +97,7 @@ internal fun runTelegram(
     networkType: NetworkType = NetworkTypeWiFi,
     webProxyCarrierHost: WebProxyCarrierHost? = null,
     notificationToken: Flow<DeviceToken?> = flowOf(null),
-    before: AccountManagerModifier.() -> Unit = {},
+    before: AccountRecords.() -> AccountRecords = { this },
     test: suspend TelegramTestRuntime.() -> Unit,
 ) = runTest {
     withContext(Dispatchers.Default) {
@@ -103,55 +105,43 @@ internal fun runTelegram(
             val foreground = MutableStateFlow(true)
             val networkTypes = MutableSharedFlow<NetworkType>(replay = 1).apply { tryEmit(networkType) }
             val storageScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val app = koinApplication {
-                modules(
-                    telegramImplModule,
-                    module {
-                        single<TdLib> { tdLib }
-                        single(TelegramDataDirectory) { root }
-                        single { testArguments }
-                        single { ApplicationBindings(foreground, webProxyCarrierHost, notificationToken) }
-                        single { NetworkTypeManager(get(AppCoroutineScope), networkTypes) }
-                        single<StorageCipher> { FakeStorageCipher() }
-                        // Workaround: DataStore holds its file until its scope ends, so a restart in one process needs its own scope.
-                        single {
-                            AccountManager(
-                                DataStoreFactory.create(
-                                    storage = platformAccountRecordsStorage(),
-                                    scope = storageScope,
-                                ),
-                            )
-                        }
-                        single {
-                            val preferences = PreferenceDataStoreFactory.createWithPath(scope = storageScope) {
-                                "$root/app.preferences_pb".toPath()
-                            }
-                            AppStorage(tdlibDirectory = root, preferences = preferences)
-                        }
-                        scope(AccountScope) {
-                            scoped<TdlibOptions> { TestOptions(options) }
-                        }
-                    },
+            val registry: DataStore<AccountRecords> =
+                DataStoreFactory.create(
+                    storage = NonWebTelegramBindings.accountRecordsStorage(FileSystem.SYSTEM, root),
+                    scope = storageScope,
                 )
+            registry.updateData(before)
+            // Workaround: DataStore holds its file until its scope ends, so a restart in one process needs its own scope.
+            val preferences = PreferenceDataStoreFactory.createWithPath(scope = storageScope) {
+                "$root/app.preferences_pb".toPath()
             }
-            val runtime = TelegramTestRuntime(app.koin, tdLib, root, foreground, networkTypes)
-            runtime.accountManager.transaction(before)
-            runtime.context.start()
+            val graph = createGraphFactory<TestAppGraph.Factory>().create(
+                tdLib = tdLib,
+                root = root,
+                arguments = testArguments,
+                bindings = ApplicationBindings(foreground, webProxyCarrierHost, notificationToken),
+                networkTypes = networkTypes,
+                registry = registry,
+                preferences = preferences,
+                cipher = FakeStorageCipher(),
+                options = TestOptions(options),
+            )
+            val runtime = TelegramTestRuntime(graph, tdLib, root, foreground, networkTypes)
             try {
                 runtime.test()
             } finally {
                 withContext(NonCancellable) {
-                    runtime.context.closeAll()
-                    app.koin.get<CoroutineScope>(AppCoroutineScope).cancel()
+                    runtime.accounts.closeAll()
+                    graph.appScope.cancel()
                     storageScope.coroutineContext.job.cancelAndJoin()
-                    app.close()
+                    graph.close()
                 }
             }
         }
     }
 }
 
-private class TestOptions(
+internal class TestOptions(
     options: Map<String, OptionValue>,
 ) : TdlibOptions {
     override val options = flowOf(options)
@@ -163,6 +153,5 @@ private val testArguments = InitializationArguments(
     useTestDc = true,
     systemLanguageCode = "en",
     deviceModel = "kotogram test",
-    systemVersion = "jvm",
     applicationVersion = "test",
 )

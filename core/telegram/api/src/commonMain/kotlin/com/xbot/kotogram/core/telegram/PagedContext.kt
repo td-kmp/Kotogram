@@ -1,17 +1,14 @@
 package com.xbot.kotogram.core.telegram
 
-import com.jamal_aliev.paginator.core.page.PaginatorUiState
-import kotlinx.coroutines.flow.StateFlow
+import arrow.core.Either
+import kotlinx.coroutines.flow.Flow
 
-// Adapted from TelegramCore's list contexts, as ProfileGiftsContext: a list a screen holds while it shows, then closes.
-interface PagedContext<T, P> : AutoCloseable {
-    val state: StateFlow<PaginatorUiState<T>>
+// Adapted from TelegramCore's list contexts, as ProfileGiftsContext: TDLib's pages, kept current while viewed.
+interface PagedContext<T, P> {
+    val list: Flow<LoadedList<T>>
+    val firstPage: Flow<P?>
 
-    val firstPage: StateFlow<P?>
+    suspend fun loadMore(): Either<TelegramError, Unit>
 
-    val totalCount: StateFlow<Int?>
-
-    suspend fun loadMore()
-
-    suspend fun refresh()
+    suspend fun refresh(): Either<TelegramError, Unit>
 }

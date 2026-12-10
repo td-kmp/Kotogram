@@ -1,12 +1,19 @@
 package com.xbot.kotogram.core.telegram.network
 
+import androidx.datastore.core.DataStore
 import com.xbot.kotogram.core.telegram.ApplicationBindings
-import com.xbot.kotogram.core.telegram.account.AccountManager
 import com.xbot.kotogram.core.telegram.account.AccountRecordId
+import com.xbot.kotogram.core.telegram.account.AccountRecords
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ExposeImplBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.DeleteMessages
 import io.xbot.tdlib.api.ToggleAllDownloadsArePaused
-import io.xbot.tdlib.client.TdClient
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
@@ -24,10 +31,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Adapted from TelegramUI's SharedWakeupManager and UnauthorizedApplicationContext.
-internal class DefaultSharedWakeupManager(
-    appScope: CoroutineScope,
+@ExposeImplBinding
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class DefaultSharedWakeupManager(
+    @ForScope(AppScope::class) appScope: CoroutineScope,
     bindings: ApplicationBindings,
-    private val accountManager: AccountManager,
+    private val registry: DataStore<AccountRecords>,
 ) : SharedWakeupManager {
     val inForeground: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -72,20 +83,20 @@ internal class DefaultSharedWakeupManager(
 
     fun update(
         id: AccountRecordId,
-        client: TdClient,
+        client: AccountClient,
         tasks: AccountTasks,
     ) = accounts.update { it.putting(id, AccountEntry(client, tasks)) }
 
     fun remove(id: AccountRecordId) = accounts.update { it.removing(id) }
 
     fun shouldBeOnline(id: AccountRecordId): Flow<Boolean> =
-        combine(inForeground, accountManager.records) { inForeground, records ->
+        combine(inForeground, registry.data) { inForeground, records ->
             inForeground && (id == records.currentId || id == records.currentAuth?.id)
         }.distinctUntilChanged()
 }
 
 private class AccountEntry(
-    val client: TdClient,
+    val client: AccountClient,
     val tasks: AccountTasks,
 )
 

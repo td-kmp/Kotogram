@@ -7,7 +7,11 @@ import arrow.core.left
 import arrow.core.right
 import co.touchlab.kermit.Logger
 import com.xbot.kotogram.core.telegram.account.AccountRepository
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -21,8 +25,11 @@ import kotlin.uuid.Uuid
 
 // Adapted from TelegramCore's bot storage and biometry in BotWebView.swift and WebUI's WebAppSecureStorage.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultBotStorageRepository(
-    private val store: AccountStore,
+    private val store: AccountClient.Store,
     private val storages: AccountBotStorages,
     private val secure: AppSecureStorage,
     private val accounts: AccountRepository,

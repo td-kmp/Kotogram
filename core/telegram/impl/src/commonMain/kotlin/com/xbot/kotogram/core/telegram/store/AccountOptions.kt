@@ -7,4 +7,7 @@ internal data class AccountOptions(
     val verificationCodesBotChatId: Long = 0L,
     val animationSearchBotUsername: String = "",
     val isPremium: Boolean = false,
+    val suggestedLanguagePackId: String = "",
+    val loggedOut: Boolean = false,
+    val authenticationToken: String = "",
 )

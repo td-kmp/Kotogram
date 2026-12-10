@@ -3,7 +3,7 @@ package com.xbot.kotogram.core.telegram.messages
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class SecureStorage(
+data class SecureStorage(
     val userId: Long,
     val userName: String,
     val createdAt: Long,

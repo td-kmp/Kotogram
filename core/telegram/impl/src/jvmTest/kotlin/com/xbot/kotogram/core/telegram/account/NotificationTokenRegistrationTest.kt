@@ -19,21 +19,21 @@ class NotificationTokenRegistrationTest {
 
         awaitCondition { lastRegistrationOf(first) == RegisterDevice(token, [2]) }
         awaitCondition { lastRegistrationOf(second) == RegisterDevice(token, [1]) }
-        awaitCondition { context.pushReceiverIds.value[second.id] == tdLib.pushReceiverOf(clientOf(second.id)) }
+        awaitCondition { registration.pushReceiverIds.value[second.id] == tdLib.pushReceiverOf(clientOf(second.id)) }
     }
 
     @Test
     fun withoutAllAccountsOnlyThePrimaryRegisters() = runTelegram(tdLib, root, notificationToken = flowOf(token)) {
-        koin.get<InAppNotificationSettingsRepository>().updateInAppNotificationSettings {
+        graph.inAppNotificationSettingsRepository.updateInAppNotificationSettings {
             it.copy(displayNotificationsFromAllAccounts = false)
         }
         val first = signIn(userId = 1)
         val second = signIn(userId = 2)
-        awaitCondition { context.active.value.primary?.id == second.id }
+        awaitCondition { accounts.active.value.primary?.id == second.id }
 
         awaitCondition { lastRegistrationOf(second) == RegisterDevice(token, [1]) }
         awaitCondition { lastRegistrationOf(first) == RegisterDevice(token.copy(token = ""), [2]) }
-        awaitCondition { first.id !in context.pushReceiverIds.value }
+        awaitCondition { first.id !in registration.pushReceiverIds.value }
     }
 
     private fun TelegramTestRuntime.lastRegistrationOf(account: Account): RegisterDevice? =

@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.isSpecified
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
@@ -58,25 +59,17 @@ import com.xbot.kotogram.core.telegram.auth.AuthorizationCodeRequestError
 import com.xbot.kotogram.feature.auth.impl.extensions.isBook
 import com.xbot.kotogram.feature.auth.impl.extensions.localizedMessage
 import io.xbot.tdlib.api.CountryInfo
-import org.orbitmvi.orbit.compose.collectAsState
-import org.orbitmvi.orbit.compose.collectSideEffect
 
 @Composable
 internal fun PhoneScreen(
     viewModel: PhoneViewModel,
     canUseQr: Boolean,
-    onSubmit: () -> Unit,
     onQrLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
     footer: @Composable () -> Unit = {},
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
-    viewModel.collectSideEffect { effect ->
-        when (effect) {
-            Submitted -> onSubmit()
-        }
-    }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     PhoneScreenContent(
         state = state,

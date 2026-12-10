@@ -16,9 +16,11 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.MessageSenderUser
 import io.xbot.tdlib.api.MessageText
 import io.xbot.tdlib.api.MessageTopicForum
+import io.xbot.tdlib.api.Update
 import io.xbot.tdlib.api.VideoChat
 
-internal fun AccountState.reduced(vararg actions: Any): AccountState = actions.fold(this, AccountStore::reduce)
+internal fun AccountState.reduced(vararg updates: Update): AccountState =
+    updates.fold(this, AccountClient.Store::reduce)
 
 internal fun chat(
     id: Long,

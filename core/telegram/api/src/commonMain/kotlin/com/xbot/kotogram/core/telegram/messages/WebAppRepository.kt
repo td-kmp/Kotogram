@@ -26,7 +26,9 @@ interface WebAppRepository {
 
     val trustedMiniAppBotIds: StateFlow<List<Long>>
 
-    val webAppMessagesSent: Flow<Long>
+    val webAppMessagesSent: Flow<Set<Long>>
+
+    fun acknowledgeWebAppMessageSent(webAppLaunchId: Long)
 
     fun grossingWebAppBotsContext(): PagedContext<Long, FoundUsers>
 

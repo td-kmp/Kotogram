@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -43,6 +42,7 @@ import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
+import com.xbot.kotogram.core.designsystem.icon.rememberIconPainter
 import com.xbot.kotogram.core.designsystem.style.laptop
 import com.xbot.kotogram.core.designsystem.style.rememberStyleResolver
 import com.xbot.kotogram.core.designsystem.style.theme
@@ -71,7 +71,7 @@ internal fun StyledIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val resolver = rememberIconButtonResolver(style, enabled, interactionSource)
-    val painter = rememberVectorPainter(icon)
+    val painter = rememberIconPainter(icon)
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()

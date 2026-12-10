@@ -34,6 +34,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.ButtonState
@@ -69,7 +70,6 @@ import io.xbot.tdlib.api.AuthenticationCodeTypeSms
 import io.xbot.tdlib.api.AuthenticationCodeTypeSmsPhrase
 import io.xbot.tdlib.api.AuthenticationCodeTypeSmsWord
 import io.xbot.tdlib.api.AuthenticationCodeTypeTelegramMessage
-import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
 internal fun CodeScreen(
@@ -77,7 +77,7 @@ internal fun CodeScreen(
     onChangeNumberClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     CodeScreenContent(

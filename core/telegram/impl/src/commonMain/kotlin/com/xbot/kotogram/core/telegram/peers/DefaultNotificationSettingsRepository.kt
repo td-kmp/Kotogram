@@ -2,10 +2,14 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.account.TdlibInstance
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.stateView
-import com.xbot.kotogram.core.telegram.store.AccountStore
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ForScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.AddSavedNotificationSound
 import io.xbot.tdlib.api.ChatNotificationSettings
 import io.xbot.tdlib.api.GetChatNotificationSettingsExceptions
@@ -23,7 +27,7 @@ import io.xbot.tdlib.api.SetChatNotificationSettings
 import io.xbot.tdlib.api.SetForumTopicNotificationSettings
 import io.xbot.tdlib.api.SetReactionNotificationSettings
 import io.xbot.tdlib.api.SetScopeNotificationSettings
-import io.xbot.tdlib.client.TdClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,19 +36,22 @@ import kotlinx.coroutines.flow.stateIn
 
 // Adapted from TelegramCore's notification settings in TelegramEngine.Peers and its global notification settings.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultNotificationSettingsRepository(
-    store: AccountStore,
-    instance: TdlibInstance,
-    private val client: TdClient,
+    store: AccountClient.Store,
+    @ForScope(AccountScope::class) accountScope: CoroutineScope,
+    private val client: AccountClient,
 ) : NotificationSettingsRepository {
     override val scopeNotificationSettings: StateFlow<Map<NotificationSettingsScope, ScopeNotificationSettings>> =
-        store.stateView(instance.scope) { it.scopeNotificationSettings }
+        store.stateView(accountScope) { it.scopeNotificationSettings }
 
     override val reactionNotificationSettings: StateFlow<ReactionNotificationSettings?> =
-        store.stateView(instance.scope) { it.reactionNotificationSettings }
+        store.stateView(accountScope) { it.reactionNotificationSettings }
 
     override val savedNotificationSoundIds: StateFlow<List<Long>> =
-        store.stateView(instance.scope) { it.savedNotificationSoundIds }
+        store.stateView(accountScope) { it.savedNotificationSoundIds }
 
     override suspend fun setChatNotificationSettings(
         chatId: Long,

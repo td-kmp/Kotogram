@@ -1,11 +1,16 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.TelegramError
-import com.xbot.kotogram.core.telegram.extensions.refreshedView
+import com.xbot.kotogram.core.telegram.di.AccountScope
+import com.xbot.kotogram.core.telegram.extensions.cached
 import com.xbot.kotogram.core.telegram.extensions.request
-import com.xbot.kotogram.core.telegram.store.AccountStore
-import com.xbot.kotogram.core.telegram.store.ChatSearchAction
+import com.xbot.kotogram.core.telegram.extensions.withRecentInlineBots
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CallbackQueryAnswer
 import io.xbot.tdlib.api.CallbackQueryPayload
 import io.xbot.tdlib.api.GetCallbackQueryAnswer
@@ -18,17 +23,21 @@ import io.xbot.tdlib.api.Message
 import io.xbot.tdlib.api.SendBotStartMessage
 import io.xbot.tdlib.api.ShareChatWithBot
 import io.xbot.tdlib.api.ShareUsersWithBot
-import io.xbot.tdlib.client.TdClient
 import kotlinx.coroutines.flow.Flow
 
 // Adapted from TelegramCore's requestChatContextResults, requestMessageActionCallback and RequestStartBot.swift.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultInlineBotRepository(
-    private val store: AccountStore,
-    private val client: TdClient,
+    private val store: AccountClient.Store,
+    private val client: AccountClient,
 ) : InlineBotRepository {
-    override fun recentInlineBots(): Flow<List<Long>> = store.refreshedView({ it.chatSearch.recentInlineBotIds }) {
+    override fun recentInlineBots(): Flow<Loadable<List<Long>>> = store.cached({
+        it.chatSearch.recentInlineBotIds
+    }, asksAgain = true) {
         client.request(GetRecentInlineBots).onRight { found ->
-            store.dispatch(ChatSearchAction.RecentInlineBotsLoaded(found.userIds))
+            store.update { state -> state.copy(chatSearch = state.chatSearch.withRecentInlineBots(found.userIds)) }
         }
     }
 

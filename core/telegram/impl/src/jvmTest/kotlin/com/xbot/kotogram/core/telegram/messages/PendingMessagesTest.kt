@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.xbot.tdlib.api.Error
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.InputMessageText
@@ -23,7 +24,7 @@ class PendingMessagesTest {
     fun aSendIsPendingUntilTdlibSaysHowItWent() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<MessagesRepository>()
+        val repository = account.test.messagesRepository
         val first = checkNotNull(repository.sendMessage(CHAT, null, null, null, text("one")).getOrNull())
         val second = checkNotNull(repository.sendMessage(CHAT, null, null, null, text("two")).getOrNull())
         tdLib.sendUpdate(client, UpdateNewMessage(first))
@@ -56,7 +57,7 @@ class PendingMessagesTest {
     fun aDeletedSendIsNoLongerPending() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val repository = account.koinScope.get<MessagesRepository>()
+        val repository = account.test.messagesRepository
         val sent = checkNotNull(repository.sendMessage(CHAT, null, null, null, text("gone")).getOrNull())
         tdLib.sendUpdate(client, UpdateNewMessage(sent))
         repository.pendingMessageCount.first { it[CHAT] == 1 }

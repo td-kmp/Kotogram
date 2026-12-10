@@ -145,22 +145,13 @@ internal fun ChatListEntry.toRow(): ChatListRow {
     )
 }
 
-private fun ChatListEntry.stories(): StoriesModel? {
-    val active = stories?.takeIf { it.stories.isNotEmpty() }
-    val unseen = active?.stories?.filter { it.storyId > active.maxReadStoryId }.orEmpty()
-    return when {
-        active != null && active.stories.any { it.isLive } -> StoriesModel.Live
-
-        active != null -> StoriesModel.Stories(active.stories.size, unseen.size, unseen.any { it.isForCloseFriends })
-
-        else -> when (user?.activeStoryState ?: supergroup?.activeStoryState) {
-            is ActiveStoryStateLive -> StoriesModel.Live
-            is ActiveStoryStateUnread -> StoriesModel.Stories(1, 1, false)
-            is ActiveStoryStateRead -> StoriesModel.Stories(1, 0, false)
-            else -> null
-        }
+private fun ChatListEntry.stories(): StoriesModel? =
+    stories?.storiesModel() ?: when (user?.activeStoryState ?: supergroup?.activeStoryState) {
+        is ActiveStoryStateLive -> StoriesModel.Live
+        is ActiveStoryStateUnread -> StoriesModel.Stories(1, 1, false)
+        is ActiveStoryStateRead -> StoriesModel.Stories(1, 0, false)
+        else -> null
     }
-}
 
 private fun ChatListEntry.avatarBadge(): AvatarBadgeModel? {
     val user = user

@@ -1,8 +1,8 @@
 package com.xbot.kotogram.core.telegram.account
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
 import com.xbot.kotogram.core.telegram.PagedContext
-import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.AuthenticationCodeInfo
 import io.xbot.tdlib.api.Birthdate
@@ -27,11 +27,11 @@ interface AccountDataRepository {
 
     fun userProfilePhotosContext(userId: Long): PagedContext<ChatPhoto, ChatPhotos>
 
-    fun defaultEmojiStatuses(): Flow<List<Long>>
+    fun defaultEmojiStatuses(): Flow<Loadable<List<Long>>>
 
-    fun themedEmojiStatuses(): Flow<List<Long>>
+    fun themedEmojiStatuses(): Flow<Loadable<List<Long>>>
 
-    fun recentEmojiStatuses(): Flow<List<EmojiStatus>>
+    fun recentEmojiStatuses(): Flow<Loadable<List<EmojiStatus>>>
 
     suspend fun setName(
         firstName: String,

@@ -1,31 +1,45 @@
 package com.xbot.kotogram.feature.auth.impl.screen.auth
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.xbot.kotogram.core.telegram.account.AccountRepository
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.localization.LocalizationRepository
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationInfo
 import com.xbot.kotogram.core.telegram.localization.SuggestedLocalizationRepository
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.xbot.tdlib.api.LanguagePackStringValueOrdinary
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import org.orbitmvi.orbit.OrbitContainerHost
-import org.orbitmvi.orbit.viewmodel.orbitContainer
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AccountScope::class)
 internal class LanguageSuggestionViewModel(
     private val suggestedLocalizationRepository: SuggestedLocalizationRepository,
     private val localizationRepository: LocalizationRepository,
     private val accountRepository: AccountRepository,
-) : ViewModel(),
-    OrbitContainerHost<LanguageSuggestionState, LanguageSuggestionState, Nothing> {
+) : ViewModel() {
 
-    override val container = orbitContainer<LanguageSuggestionState, Nothing>(LanguageSuggestionState()) {
-        combine(
-            suggestedLocalizationRepository.currentlySuggestedLocalization(extractKeys = [CONTINUE_ON_LANGUAGE]),
-            accountRepository.activeAccounts.map { it.accounts.isEmpty() }.distinctUntilChanged(),
-        ) { info, isFirst ->
-            info?.takeIf { isFirst }?.let(::suggestionOf)
-        }.collect { suggestion -> reduce { state.copy(suggestion = suggestion) } }
+    val state: StateFlow<LanguageSuggestionState>
+        field = MutableStateFlow(LanguageSuggestionState())
+
+    init {
+        viewModelScope.launch {
+            combine(
+                suggestedLocalizationRepository.currentlySuggestedLocalization(extractKeys = [CONTINUE_ON_LANGUAGE]),
+                accountRepository.activeAccounts.map { it.accounts.isEmpty() }.distinctUntilChanged(),
+            ) { info, isFirst ->
+                info?.takeIf { isFirst }?.let(::suggestionOf)
+            }.collect { suggestion -> state.update { it.copy(suggestion = suggestion) } }
+        }
     }
 
     fun onAction(action: LanguageSuggestionAction) {
@@ -34,13 +48,13 @@ internal class LanguageSuggestionViewModel(
         }
     }
 
-    private fun onContinueClick() = intent {
-        val suggestion = state.suggestion ?: return@intent
-        if (state.isSwitching) return@intent
-        reduce { state.copy(isSwitching = true) }
+    private fun onContinueClick() = viewModelScope.launch {
+        val suggestion = state.value.suggestion ?: return@launch
+        if (state.value.isSwitching) return@launch
+        state.update { it.copy(isSwitching = true) }
         suggestedLocalizationRepository.markSuggestedLocalizationAsSeen(suggestion.languagePackId)
         localizationRepository.downloadAndApplyLocalization(suggestion.languagePackId)
-        reduce { state.copy(isSwitching = false) }
+        state.update { it.copy(isSwitching = false) }
     }
 
     private fun suggestionOf(info: SuggestedLocalizationInfo): LanguageSuggestionState.Suggestion? {

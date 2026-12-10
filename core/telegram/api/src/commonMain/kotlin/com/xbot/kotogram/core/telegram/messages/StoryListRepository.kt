@@ -1,8 +1,9 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import arrow.core.Either
+import com.xbot.kotogram.core.telegram.Loadable
+import com.xbot.kotogram.core.telegram.LoadedList
 import com.xbot.kotogram.core.telegram.PagedContext
-import com.xbot.kotogram.core.telegram.PagedList
 import com.xbot.kotogram.core.telegram.TelegramError
 import io.xbot.tdlib.api.ChatActiveStories
 import io.xbot.tdlib.api.FoundStories
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
 interface StoryListRepository {
-    fun activeStories(storyList: StoryList): Flow<PagedList<ChatActiveStories>>
+    fun activeStories(storyList: StoryList): Flow<LoadedList<ChatActiveStories>>
 
     suspend fun loadMoreActiveStories(storyList: StoryList): Either<TelegramError, Boolean>
 
@@ -24,7 +25,7 @@ interface StoryListRepository {
         storyList: StoryList,
     ): Either<TelegramError, Unit>
 
-    fun chatActiveStories(chatId: Long): Flow<ChatActiveStories?>
+    fun chatActiveStories(chatId: Long): Flow<Loadable<ChatActiveStories>>
 
     fun chatPostedToChatPageStoriesContext(chatId: Long): PagedContext<Story, Stories>
 
@@ -35,7 +36,7 @@ interface StoryListRepository {
 
     fun chatArchivedStoriesContext(chatId: Long): PagedContext<Story, Stories>
 
-    fun chatStoryAlbums(chatId: Long): Flow<List<StoryAlbum>?>
+    fun chatStoryAlbums(chatId: Long): Flow<Loadable<List<StoryAlbum>>>
 
     fun storyAlbumStoriesContext(
         chatId: Long,

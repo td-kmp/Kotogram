@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.resources
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import io.github.vinceglb.filekit.PlatformFile
 import io.xbot.tdlib.api.FinishFileGeneration
 import io.xbot.tdlib.api.InputFile
@@ -28,7 +29,7 @@ class GeneratedFilesTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         val destination = Path.of(root, "generated.txt").toString()
-        val input = account.koinScope.get<GeneratedFiles>().add("picked.txt", 3) { File(it).writeText("abc") }
+        val input = account.test.generatedFiles.add("picked.txt", 3) { File(it).writeText("abc") }
 
         tdLib.sendUpdate(client, generationStart(input, destination))
         awaitCondition { tdLib.requestsOf(client).any { it is FinishFileGeneration } }
@@ -45,7 +46,7 @@ class GeneratedFilesTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         val destination = Path.of(root, "generated.txt").toString()
-        val input = account.koinScope.get<GeneratedFiles>().add("picked.txt", 3) { throw IOException("Gone") }
+        val input = account.test.generatedFiles.add("picked.txt", 3) { throw IOException("Gone") }
 
         tdLib.sendUpdate(client, generationStart(input, destination))
         awaitCondition { tdLib.requestsOf(client).any { it is FinishFileGeneration } }
@@ -59,7 +60,7 @@ class GeneratedFilesTest {
         val client = clientOf(account.id)
         val started = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
-        val input = account.koinScope.get<GeneratedFiles>().add("picked.txt", 3) {
+        val input = account.test.generatedFiles.add("picked.txt", 3) {
             started.complete(Unit)
             try {
                 awaitCancellation()
@@ -81,7 +82,7 @@ class GeneratedFilesTest {
         val account = signIn(userId = 1)
         val file = Files.createTempFile(Path.of(root), "picked", ".txt").toString()
 
-        val input = account.koinScope.get<FileRepository>().inputFile(PlatformFile(file)).getOrNull()
+        val input = account.test.fileRepository.inputFile(PlatformFile(file)).getOrNull()
 
         assertEquals(InputFileLocal(path = file), input)
     }

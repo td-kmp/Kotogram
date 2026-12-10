@@ -2,6 +2,8 @@ package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
+import com.xbot.kotogram.core.telegram.account.values
 import io.xbot.tdlib.api.File
 import io.xbot.tdlib.api.FormattedText
 import io.xbot.tdlib.api.GetStory
@@ -21,6 +23,7 @@ import io.xbot.tdlib.api.UpdateStoryStealthMode
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class DefaultStoryRepositoryTest {
     private val root = Files.createTempDirectory("kotogram-stories").toString()
@@ -31,9 +34,9 @@ class DefaultStoryRepositoryTest {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
         tdLib.results[GetStory(storyPosterChatId = CHAT, storyId = 1)] = story(1)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
 
-        watching(stories.story(CHAT, 1)) { story ->
+        watching(stories.story(CHAT, 1).values()) { story ->
             story.first { it?.isEdited == false }
             tdLib.sendUpdate(client, UpdateStory(story(1).copy(isEdited = true)))
             story.first { it?.isEdited == true }
@@ -47,7 +50,7 @@ class DefaultStoryRepositoryTest {
     fun aStoryBeingPostedShowsItsUploadUntilItIsPosted() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
         val posting = StoryFullId(posterChatId = CHAT, storyId = POSTING)
 
         watching(stories.storyPostResults) { results ->
@@ -58,7 +61,10 @@ class DefaultStoryRepositoryTest {
             tdLib.sendUpdate(client, UpdateStoryPostSucceeded(story = story(2), oldStoryId = POSTING))
 
             stories.storyUploadProgress.first { it.isEmpty() }
-            results.first { (it as? StoryPostResult.Succeeded)?.story?.id == 2 }
+            val posted = results.first { it?.isNotEmpty() == true }!!.single()
+            assertEquals(2, (posted as StoryPostResult.Succeeded).story.id)
+            stories.acknowledgeStoryPostResult(posted)
+            results.first { it?.isEmpty() == true }
         }
     }
 
@@ -66,7 +72,7 @@ class DefaultStoryRepositoryTest {
     fun theStealthModeFollowsTdlib() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         val client = clientOf(account.id)
-        val stories = account.koinScope.get<StoryRepository>()
+        val stories = account.test.storyRepository
 
         tdLib.sendUpdate(client, UpdateStoryStealthMode(activeUntilDate = 100, cooldownUntilDate = 200))
 

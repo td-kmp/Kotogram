@@ -2,6 +2,7 @@ package com.xbot.kotogram.core.telegram.auth
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
 import com.xbot.kotogram.core.telegram.extensions.toAuthorizationEmailVerificationError
 import com.xbot.kotogram.core.telegram.extensions.toAuthorizationPasswordVerificationError
@@ -12,6 +13,10 @@ import com.xbot.kotogram.core.telegram.extensions.toRequestTwoStepPasswordResetE
 import com.xbot.kotogram.core.telegram.extensions.toRequestTwoStepVerificationPasswordRecoveryCodeError
 import com.xbot.kotogram.core.telegram.extensions.toResendTwoStepRecoveryEmailError
 import com.xbot.kotogram.core.telegram.extensions.toUpdateTwoStepVerificationPasswordError
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.CancelPasswordReset
 import io.xbot.tdlib.api.CancelRecoveryEmailAddressVerification
 import io.xbot.tdlib.api.CheckLoginEmailAddressCode
@@ -31,12 +36,14 @@ import io.xbot.tdlib.api.ResetPassword
 import io.xbot.tdlib.api.SetLoginEmailAddress
 import io.xbot.tdlib.api.SetPassword
 import io.xbot.tdlib.api.SetRecoveryEmailAddress
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's TelegramEngine.Auth, over TDLib's two-step verification and login email requests.
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultAuthRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : AuthRepository {
     override suspend fun getPasswordState() = client.request(GetPasswordState)
 

@@ -1,8 +1,8 @@
 package com.xbot.kotogram.core.telegram.messages
 
 import com.xbot.kotogram.core.telegram.account.FakeTdLib
-import com.xbot.kotogram.core.telegram.account.items
 import com.xbot.kotogram.core.telegram.account.runTelegram
+import com.xbot.kotogram.core.telegram.account.test
 import com.xbot.kotogram.core.telegram.peers.NotificationSettingsRepository
 import com.xbot.kotogram.core.telegram.privacy.BlockedPeersRepository
 import io.xbot.tdlib.api.BlockListStories
@@ -28,13 +28,13 @@ class DefaultStoryInteractionRepositoryTest {
         tdLib.results[interactions(offset = "")] =
             StoryInteractions(totalCount = 3, interactions = [view(2), view(3)], nextOffset = "2")
         tdLib.results[interactions(offset = "2")] = StoryInteractions(totalCount = 3, interactions = [view(3), view(4)])
-        val repository = account.koinScope.get<StoryInteractionRepository>()
+        val repository = account.test.storyInteractionRepository
 
-        val viewers = repository.storyInteractionsContext(STORY, "", onlyContacts = false, false, false)
+        val viewers = repository.storyInteractionsContext(STORY, "", onlyContacts = false, false, false).viewed()
         viewers.state.first { it.items.size == 2 }
         viewers.loadMore()
         viewers.state.first { state -> state.items.map { it.actorId } == [sender(2), sender(3), sender(4)] }
-        account.koinScope.get<BlockedPeersRepository>().setMessageSenderBlockList(sender(3), BlockListStories)
+        account.test.blockedPeersRepository.setMessageSenderBlockList(sender(3), BlockListStories)
 
         viewers.state.first { state -> state.items.single { it.actorId == sender(3) }.blockList == BlockListStories }
         viewers.close()
@@ -44,7 +44,7 @@ class DefaultStoryInteractionRepositoryTest {
     fun storyNotificationExceptionsAreTdlibsChats() = runTelegram(tdLib, root) {
         val account = signIn(userId = 1)
         tdLib.results[GetStoryNotificationSettingsExceptions] = Chats(totalCount = 1, chatIds = [5])
-        val settings = account.koinScope.get<NotificationSettingsRepository>()
+        val settings = account.test.notificationSettingsRepository
 
         val exceptions = settings.getStoryNotificationSettingsExceptions()
 

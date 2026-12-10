@@ -2,7 +2,12 @@ package com.xbot.kotogram.core.telegram.peers
 
 import arrow.core.Either
 import com.xbot.kotogram.core.telegram.TelegramError
+import com.xbot.kotogram.core.telegram.di.AccountScope
 import com.xbot.kotogram.core.telegram.extensions.request
+import com.xbot.kotogram.core.telegram.store.AccountClient
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.xbot.tdlib.api.Chat
 import io.xbot.tdlib.api.ChatLocation
 import io.xbot.tdlib.api.CreateBasicGroupChat
@@ -13,11 +18,13 @@ import io.xbot.tdlib.api.CreateSupergroupChat
 import io.xbot.tdlib.api.CreatedBasicGroupChat
 import io.xbot.tdlib.api.DeleteChat
 import io.xbot.tdlib.api.UpgradeBasicGroupChatToSupergroupChat
-import io.xbot.tdlib.client.TdClient
 
 // Adapted from TelegramCore's CreateGroup, ChannelCreation, ConvertGroupToSupergroup and RemovePeerChat.
+@Inject
+@SingleIn(AccountScope::class)
+@ContributesBinding(AccountScope::class)
 internal class DefaultChatCreationRepository(
-    private val client: TdClient,
+    private val client: AccountClient,
 ) : ChatCreationRepository {
     override suspend fun createPrivateChat(
         userId: Long,

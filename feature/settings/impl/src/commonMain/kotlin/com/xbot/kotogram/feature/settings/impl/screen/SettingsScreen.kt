@@ -10,9 +10,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.xbot.kotogram.core.designsystem.KotogramTheme
-import com.xbot.kotogram.core.designsystem.component.LocalNavigationSuite
+import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
 import com.xbot.kotogram.core.designsystem.component.Text
-import com.xbot.kotogram.core.designsystem.component.TopBar
+import com.xbot.kotogram.core.designsystem.component.TopAppBar
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.accountviewcontroller_title
 import com.xbot.kotogram.core.resources.stringResource
@@ -21,9 +21,9 @@ import com.xbot.kotogram.core.resources.stringResource
 internal fun SettingsScreen(modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopBar(title = { Text(stringResource(Res.string.accountviewcontroller_title)) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(Res.string.accountviewcontroller_title)) }) },
         containerColor = KotogramTheme.colors.surface,
-        contentWindowInsets = WindowInsets.safeDrawing.union(LocalNavigationSuite.current.insets),
+        contentWindowInsets = WindowInsets.safeDrawing.union(LocalNavigationBar.current.insets),
     ) { contentPadding ->
         Box(Modifier.fillMaxSize().padding(contentPadding))
     }
