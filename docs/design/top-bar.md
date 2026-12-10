@@ -169,6 +169,25 @@ object TopAppBarDefaults {
   (its fallback bezier 0.23, 1, 0.32, 1). On iOS and the Mac the indicator is a native view, which Compose's fade and
   scale don't reach: it leaves at the end (open).
 
+### 2.1.1 Stories
+
+Since 2026-12-11 the chat list's bar shows the stories as Telegram for iOS does (the developer's picks, asked with
+options: pulled open as on iOS, the same past the top on the desktop, a tap does nothing until there is a viewer, the
+account's own item always first).
+
+- **Data:** the account's own item, then `StoryListRepository.activeStories(StoryListMain)`, each with its chat from
+  `PeerRepository.chat` (`ChatListViewModel.stories()`, after TelegramCore's `StorySubscriptionsContext`). The ring is
+  the rows' (`ChatActiveStories.storiesModel()`).
+- **The component** is `StoryPeerList` with `StoryPeerListState` and `StoryPeerListTitleSlot`, after
+  `StoryPeerListComponent` and `ChatListNavigationBar`: one band under the title row, 96 high when open, whose items
+  (60 by 77, 14 apart, avatars of 52) move to their folded places before the title (the first three, 24 wide, 14
+  apart) as it closes; the title keeps their room in `StoryPeerListTitleSlot`, which a status hides. The band opens as
+  the list is pulled down at its start (`Modifier.storyPeerListScrollSource`), stays open past 65 points and closes
+  again above 61, with a haptic tick each way, and settles on release (on the desktop when the wheel rests). The
+  desktop's look is smaller (76, 48 by 62, 42, 20 and 11). Own design in how it is split: Telegram draws the title and
+  the stories as one component.
+- **Not done:** the stories' viewer, the hidden stories in the archive, the band's stretch past its height.
+
 ### 2.2 Search
 
 **Since 2026-12-02 the search is a plain route.** The morph between the list's bar and the search's (two `sharedBounds`

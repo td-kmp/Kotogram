@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import com.xbot.kotogram.core.designsystem.component.CircularProgressIndicator
+import com.xbot.kotogram.core.designsystem.component.StoryPeer
+import com.xbot.kotogram.core.designsystem.component.StoryPeerListState
+import com.xbot.kotogram.core.designsystem.component.StoryPeerListTitleSlot
 import com.xbot.kotogram.core.designsystem.component.Text
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.extensions.title
@@ -34,6 +37,8 @@ import io.xbot.tdlib.api.ConnectionState
 context(style: ChatListScreenStyleScope)
 internal fun ChatListTitle(
     connection: ConnectionState?,
+    peers: List<StoryPeer>,
+    stories: StoryPeerListState,
     modifier: Modifier = Modifier,
 ) {
     val status = connection?.title
@@ -53,6 +58,7 @@ internal fun ChatListTitle(
                 style = style.connectionIndicatorStyle,
             )
         }
+        StoryPeerListTitleSlot(peers = peers, state = stories, visible = status == null)
         AnimatedContent(
             targetState = status,
             transitionSpec = {

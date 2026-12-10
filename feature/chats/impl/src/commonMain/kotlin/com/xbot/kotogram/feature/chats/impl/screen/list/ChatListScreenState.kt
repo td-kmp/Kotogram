@@ -10,4 +10,5 @@ internal data class ChatListScreenState(
     val archive: ArchiveSummary? = null,
     val customEmoji: Map<Long, Sticker> = emptyMap(),
     val connection: ConnectionState? = null,
+    val stories: List<StoryPeerRow> = [],
 )

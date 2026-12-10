@@ -17,6 +17,7 @@ import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,21 +26,30 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
+import com.xbot.kotogram.core.designsystem.component.Avatar
 import com.xbot.kotogram.core.designsystem.component.FloatingActionButton
 import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
+import com.xbot.kotogram.core.designsystem.component.StoryPeer
+import com.xbot.kotogram.core.designsystem.component.StoryPeerList
+import com.xbot.kotogram.core.designsystem.component.StoryPeerListState
+import com.xbot.kotogram.core.designsystem.component.StoryRing
 import com.xbot.kotogram.core.designsystem.component.TopAppBar
 import com.xbot.kotogram.core.designsystem.component.TopAppBarDefaults
 import com.xbot.kotogram.core.designsystem.component.TopAppBarItem
 import com.xbot.kotogram.core.designsystem.component.TopAppBarScrollBehavior
 import com.xbot.kotogram.core.designsystem.component.navigationBarScrollSource
+import com.xbot.kotogram.core.designsystem.component.rememberStoryPeerListState
 import com.xbot.kotogram.core.designsystem.component.rememberTopAppBarScrollBehavior
+import com.xbot.kotogram.core.designsystem.component.storyPeerListScrollSource
 import com.xbot.kotogram.core.designsystem.component.topAppBarScrollSource
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.chatlist_story
+import com.xbot.kotogram.core.resources.gallery_pagecontroller_live
 import com.xbot.kotogram.core.resources.navigation_edit
 import com.xbot.kotogram.core.resources.searchfield_search
+import com.xbot.kotogram.core.resources.storylist_mystory
 import com.xbot.kotogram.core.resources.stringResource
 import com.xbot.kotogram.core.resources.touchbarlabel_newchat
 import io.xbot.tdlib.api.ChatList
@@ -91,6 +101,7 @@ internal fun ChatListScreenContent(
     val listStates = lists.associateWith { list -> key(list) { rememberLazyListState() } }
     val currentList = listStates.getValue(lists[pagerState.currentPage.coerceIn(lists.indices)])
     val bar = rememberTopAppBarScrollBehavior()
+    val stories = rememberStoryPeerListState()
     val primaryInBar = TopAppBarDefaults.primaryActionInBar
     context(style) {
         Scaffold(
@@ -102,6 +113,7 @@ internal fun ChatListScreenContent(
                     pagerState = pagerState,
                     primaryInBar = primaryInBar,
                     scrollBehavior = bar,
+                    stories = stories,
                     onAction = onAction,
                     onSearchClick = onSearchClick,
                 )
@@ -130,7 +142,8 @@ internal fun ChatListScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .topAppBarScrollSource(bar, currentList)
-                    .navigationBarScrollSource(currentList),
+                    .navigationBarScrollSource(currentList)
+                    .storyPeerListScrollSource(stories),
             ) { index ->
                 lists.getOrNull(index)?.let { list -> page(list, listStates.getValue(list), contentPadding) }
             }
@@ -146,18 +159,32 @@ private fun ChatListTopBar(
     pagerState: PagerState,
     primaryInBar: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
+    stories: StoryPeerListState,
     onAction: (ChatListScreenAction) -> Unit,
     onSearchClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val myStoryLabel = stringResource(Res.string.storylist_mystory)
+    val liveLabel = stringResource(Res.string.gallery_pagecontroller_live)
+    val rows = remember(state.stories) { state.stories.associateBy { it.chatId } }
+    val peers = remember(state.stories, myStoryLabel, liveLabel) {
+        state.stories.map { row ->
+            StoryPeer(
+                key = row.chatId,
+                title = row.title ?: myStoryLabel,
+                stories = row.stories?.ring(liveLabel),
+                canAdd = row.title == null,
+            )
+        }
+    }
     val editLabel = stringResource(Res.string.navigation_edit)
     val searchLabel = stringResource(Res.string.searchfield_search)
     val storyLabel = stringResource(Res.string.chatlist_story)
     val composeLabel = stringResource(Res.string.touchbarlabel_newchat)
     TopAppBar(
         modifier = modifier,
-        title = { ChatListTitle(state.connection) },
+        title = { ChatListTitle(state.connection, peers, stories) },
         navigationIcon = if (TopAppBarDefaults.editInBar) {
             TopAppBarItem(editLabel) { onAction(ChatListScreenAction.OnEditClick) }
         } else {
@@ -177,6 +204,13 @@ private fun ChatListTopBar(
         scrollBehavior = scrollBehavior,
         style = style.barStyle,
     ) {
+        if (peers.isNotEmpty()) {
+            StoryPeerList(
+                peers = peers,
+                state = stories,
+                onClick = { peer -> onAction(ChatListScreenAction.OnStoryClick(peer.key as Long)) },
+            ) { peer -> rows[peer.key]?.let { StoryPeerAvatar(it) } }
+        }
         if (showsTabs) {
             FolderTabs(
                 tabs = state.tabs,
@@ -186,6 +220,22 @@ private fun ChatListTopBar(
             )
         }
     }
+}
+
+@Composable
+private fun StoryPeerAvatar(row: StoryPeerRow) {
+    Avatar(
+        photo = row.avatar.photo,
+        letters = row.avatar.letters,
+        colorIndex = row.avatar.colorIndex,
+        thumbnail = row.avatar.thumbnail,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+private fun StoriesModel.ring(liveLabel: String): StoryRing = when (this) {
+    is StoriesModel.Stories -> StoryRing.Stories(total, unseen, closeFriends)
+    StoriesModel.Live -> StoryRing.Live(liveLabel)
 }
 
 @PreviewKotogram
