@@ -2,13 +2,6 @@
 
 package com.xbot.kotogram.core.designsystem.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -33,8 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,22 +32,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -85,7 +67,6 @@ import com.xbot.kotogram.core.designsystem.PreviewKotogram
 import com.xbot.kotogram.core.designsystem.PreviewKotogramLaptop
 import com.xbot.kotogram.core.designsystem.component.platform.windowChrome
 import com.xbot.kotogram.core.designsystem.component.platform.windowDragArea
-import com.xbot.kotogram.core.designsystem.extensions.isDark
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
 import com.xbot.kotogram.core.designsystem.style.ComponentStyle
@@ -95,44 +76,71 @@ import com.xbot.kotogram.core.designsystem.style.StyleResolver
 import com.xbot.kotogram.core.designsystem.style.mediaQueryInfo
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.designsystem.theme.currentPlatform
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.roundToInt
+import androidx.compose.material3.TopAppBar as MaterialTopAppBar
+import androidx.compose.material3.TopAppBarDefaults as MaterialTopAppBarDefaults
 import androidx.compose.ui.unit.isSpecified as isDpSpecified
 
 @Composable
-fun TopBar(
+fun TopAppBar(
     modifier: Modifier = Modifier,
     title: (@Composable () -> Unit)? = null,
     subtitle: (@Composable () -> Unit)? = null,
-    navigationIcon: (@Composable () -> Unit)? = null,
-    actions: TopBarActionScope.() -> Unit = {},
-    windowInsets: WindowInsets = TopBarDefaults.windowInsets,
-    scrollBehavior: TopBarScrollBehavior? = null,
-    style: TopBarStyle = TopBarStyle,
-    content: @Composable TopBarContentScope.() -> Unit = {},
+    navigationIcon: TopAppBarItem? = null,
+    actions: List<TopAppBarItem> = [],
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    style: TopAppBarStyle = TopAppBarStyle,
+    content: @Composable TopAppBarContentScope.() -> Unit = {},
 ) {
-    val barStyle = rememberStyle(::TopBarStyleScope, TopBarStyle.Adaptive then style)
-    val items by rememberTopBarActions(actions)
-    val contentScope = remember(scrollBehavior) { DefaultTopBarContentScope(scrollBehavior) }
-    with(LocalTopBarOverride.current) {
-        TopBarOverrideScope(
+    TopAppBar(
+        modifier = modifier,
+        title = title,
+        subtitle = subtitle,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        windowInsets = windowInsets,
+        scrollBehavior = scrollBehavior,
+        style = style,
+        glassItems = false,
+        content = content,
+    )
+}
+
+// Hack: the option picker is UIKit's table on every touch platform, so its items are glass in Material's bar too.
+@Suppress("LongParameterList")
+@Composable
+internal fun TopAppBar(
+    title: (@Composable () -> Unit)?,
+    subtitle: (@Composable () -> Unit)?,
+    navigationIcon: TopAppBarItem?,
+    actions: List<TopAppBarItem>,
+    windowInsets: WindowInsets,
+    scrollBehavior: TopAppBarScrollBehavior?,
+    style: TopAppBarStyle,
+    glassItems: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable TopAppBarContentScope.() -> Unit,
+) {
+    val barStyle = rememberStyle(::TopAppBarStyleScope, TopAppBarStyle.Adaptive then style)
+    val contentScope = remember(scrollBehavior) { DefaultTopAppBarContentScope(scrollBehavior) }
+    with(LocalTopAppBarOverride.current) {
+        TopAppBarOverrideScope(
             title = title,
             subtitle = subtitle,
             modifier = modifier,
             navigationIcon = navigationIcon,
-            actions = items,
+            actions = actions,
             windowInsets = windowInsets,
             scrollBehavior = scrollBehavior,
             style = barStyle,
+            glassItems = glassItems,
             content = { contentScope.content() },
-        ).TopBar()
+        ).TopAppBar()
     }
 }
 
-object TopBarDefaults {
+object TopAppBarDefaults {
     val windowInsets: WindowInsets
         @Composable get() {
             val chrome = windowChrome()
@@ -179,13 +187,13 @@ internal data class WindowBandInsets(
 }
 
 @Stable
-sealed interface TopBarContentScope {
+sealed interface TopAppBarContentScope {
     fun Modifier.collapsible(): Modifier
 }
 
-private class DefaultTopBarContentScope(
-    private val behavior: TopBarScrollBehavior?,
-) : TopBarContentScope {
+private class DefaultTopAppBarContentScope(
+    private val behavior: TopAppBarScrollBehavior?,
+) : TopAppBarContentScope {
     override fun Modifier.collapsible(): Modifier =
         if (behavior == null) this else this then CollapsibleElement(behavior.state)
 }
@@ -236,21 +244,22 @@ private class CollapsibleNode(
     }
 }
 
-internal interface TopBarOverride {
+internal interface TopAppBarOverride {
     @Composable
-    fun TopBarOverrideScope.TopBar()
+    fun TopAppBarOverrideScope.TopAppBar()
 }
 
 @Suppress("LongParameterList")
-internal class TopBarOverrideScope(
+internal class TopAppBarOverrideScope(
     val title: (@Composable () -> Unit)?,
     val subtitle: (@Composable () -> Unit)?,
     val modifier: Modifier,
-    val navigationIcon: (@Composable () -> Unit)?,
-    val actions: List<TopBarAction>,
+    val navigationIcon: TopAppBarItem?,
+    val actions: List<TopAppBarItem>,
     val windowInsets: WindowInsets,
-    val scrollBehavior: TopBarScrollBehavior?,
-    val style: TopBarStyleScope,
+    val scrollBehavior: TopAppBarScrollBehavior?,
+    val style: TopAppBarStyleScope,
+    val glassItems: Boolean,
     val content: @Composable () -> Unit,
 ) {
     val hasHeader: Boolean
@@ -267,7 +276,7 @@ internal class TopBarOverrideScope(
 }
 
 @Composable
-private fun TopBarOverrideScope.Bar(
+internal fun TopAppBarOverrideScope.Bar(
     containerColor: Color,
     header: @Composable () -> Unit,
 ) {
@@ -275,21 +284,11 @@ private fun TopBarOverrideScope.Bar(
     Box(
         modifier
             .then(if (containerColor.isSpecified) Modifier.background(containerColor) else Modifier)
+            .then(scrollBehavior?.let { Modifier.scrollEdgeEffect(it.edge, inset = insetTop) } ?: Modifier)
             // Adapted from Material 3's Surface: an empty pointerInput keeps a press on the bar from the content under it.
             .pointerInput(Unit) {}
             .then(if (bandHeight != null) Modifier.windowDragArea() else Modifier),
     ) {
-        scrollBehavior?.let { behavior ->
-            val overlapped by remember(behavior) { derivedStateOf { behavior.isContentUnderBar } }
-            ScrollEdgeEffect(
-                haze = behavior.haze,
-                edge = ScrollEdge.Top,
-                visible = overlapped,
-                inset = insetTop,
-                style = remember(style) { style.scrollEdgeEffectStyle() },
-                modifier = Modifier.matchParentSize(),
-            )
-        }
         Column(if (insetsRowOnly) Modifier else Modifier.windowInsetsPadding(windowInsets)) {
             if (hasHeader) header()
             content()
@@ -297,12 +296,12 @@ private fun TopBarOverrideScope.Bar(
     }
 }
 
-internal object DefaultTopBarOverride : TopBarOverride {
+internal object DefaultTopAppBarOverride : TopAppBarOverride {
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
-    override fun TopBarOverrideScope.TopBar() {
-        Bar(if (scrollBehavior == null) style.containerColor else Color.Transparent) {
-            val colors = TopAppBarDefaults.topAppBarColors(
+    override fun TopAppBarOverrideScope.TopAppBar() {
+        Bar(style.containerColor) {
+            val colors = MaterialTopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent,
                 navigationIconContentColor = style.contentColor,
@@ -311,32 +310,20 @@ internal object DefaultTopBarOverride : TopBarOverride {
                 subtitleContentColor = style.subtitleTextStyle.color,
             )
             val barTitle: @Composable () -> Unit = { ProvideTextStyle(style.titleTextStyle) { title?.invoke() } }
-            val barNavigation: @Composable () -> Unit = { navigationIcon?.invoke() }
+            val barNavigation: @Composable () -> Unit = { navigationIcon?.let { MaterialItem(it, glassItems) } }
             val barActions: @Composable RowScope.() -> Unit = {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(style.actionGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    actions.forEach { action ->
-                        when (action) {
-                            is TopBarAction.Icon -> IconButton(
-                                icon = action.icon,
-                                contentDescription = action.label,
-                                onClick = action.onClick,
-                                enabled = action.enabled,
-                                style = if (action.prominent) ProminentIconButtonStyle else IconButtonStyle,
-                            )
-
-                            is TopBarAction.Custom -> action.content()
-                        }
-                    }
+                    actions.forEach { MaterialItem(it, glassItems) }
                 }
             }
             val height = bandHeight?.let { with(LocalDensity.current) { it.toDp() } } ?: style.minHeight
             val subtitle = subtitle
             val titleAlignment = if (style.centeredTitle) Alignment.CenterHorizontally else Alignment.Start
             if (subtitle != null) {
-                TopAppBar(
+                MaterialTopAppBar(
                     title = barTitle,
                     subtitle = { ProvideTextStyle(style.subtitleTextStyle, subtitle) },
                     modifier = rowModifier,
@@ -358,7 +345,7 @@ internal object DefaultTopBarOverride : TopBarOverride {
                     colors = colors,
                 )
             } else {
-                TopAppBar(
+                MaterialTopAppBar(
                     title = barTitle,
                     modifier = rowModifier,
                     navigationIcon = barNavigation,
@@ -372,13 +359,46 @@ internal object DefaultTopBarOverride : TopBarOverride {
     }
 }
 
-internal object AppleTopBarOverride : TopBarOverride {
+@Composable
+private fun MaterialItem(
+    item: TopAppBarItem,
+    glass: Boolean,
+) {
+    val icon = item.icon
+    when {
+        icon == null -> TextButton(onClick = item.onClick, state = ButtonState.of(item.enabled)) { Text(item.label) }
+
+        glass -> GlassIconButton(
+            icon = icon,
+            contentDescription = item.label,
+            onClick = item.onClick,
+            enabled = item.enabled,
+            prominent = item.prominent,
+        )
+
+        else -> IconButton(
+            icon = icon,
+            contentDescription = item.label,
+            onClick = item.onClick,
+            enabled = item.enabled,
+            style = if (item.prominent) ProminentIconButtonStyle else IconButtonStyle,
+        )
+    }
+}
+
+internal object AppleTopAppBarOverride : TopAppBarOverride {
     @Composable
-    override fun TopBarOverrideScope.TopBar() {
-        Bar(Color.Unspecified) {
+    override fun TopAppBarOverrideScope.TopAppBar() {
+        Bar(if (scrollBehavior != null) style.containerColor else Color.Unspecified) {
             val band = bandHeight
-            val measurePolicy = remember(style, band) { TopBarMeasurePolicy(style, band) }
+            val measurePolicy = remember(style, band) { TopAppBarMeasurePolicy(style, band) }
             val titleAlignment = if (style.centeredTitle) Alignment.CenterHorizontally else Alignment.Start
+            val laptop = mediaQueryInfo().isLaptop
+            val itemHeight = when {
+                band != null -> BandItemHeight
+                laptop -> LaptopItemHeight
+                else -> TouchItemHeight
+            }
             val touchTarget = when {
                 band != null -> Dp.Unspecified
                 style.contentHeight.isDpSpecified -> style.contentHeight
@@ -390,9 +410,11 @@ internal object AppleTopBarOverride : TopBarOverride {
             ) {
                 Layout(
                     content = {
-                        Box(Modifier.layoutId(TopBarSlot.Navigation)) { navigationIcon?.invoke() }
+                        Box(Modifier.layoutId(TopAppBarSlot.Navigation)) {
+                            navigationIcon?.let { TopAppBarItemButton(it, itemHeight) }
+                        }
                         Column(
-                            modifier = Modifier.layoutId(TopBarSlot.Title),
+                            modifier = Modifier.layoutId(TopAppBarSlot.Title),
                             horizontalAlignment = titleAlignment,
                         ) {
                             title?.invoke()
@@ -404,18 +426,25 @@ internal object AppleTopBarOverride : TopBarOverride {
                                 )
                             }
                         }
-                        val laptop = mediaQueryInfo().isLaptop
-                        val gap = when {
-                            band != null -> BandGap
-                            laptop -> style.actionGap
-                            else -> GroupGap
-                        }
                         Row(
-                            modifier = Modifier.layoutId(TopBarSlot.Actions),
-                            horizontalArrangement = Arrangement.spacedBy(gap),
+                            modifier = Modifier.layoutId(TopAppBarSlot.Actions),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                when {
+                                    band != null -> BandGap
+                                    laptop -> style.actionGap
+                                    else -> GroupGap
+                                },
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (laptop) GlassActions(inBand = band != null) else GroupedActions()
+                            with(LocalTopAppBarActionsOverride.current) {
+                                TopAppBarActionsOverrideScope(
+                                    items = actions,
+                                    height = itemHeight,
+                                    contentColor = style.contentColor,
+                                    containerColor = style.actionContainerColor,
+                                ).Actions()
+                            }
                         }
                     },
                     modifier = rowModifier,
@@ -426,79 +455,95 @@ internal object AppleTopBarOverride : TopBarOverride {
     }
 }
 
-@Composable
-private fun TopBarOverrideScope.GlassActions(inBand: Boolean) {
-    val size = if (inBand) BandButtonStyle else IconButtonStyle
-    actions.forEach { action ->
-        when (action) {
-            is TopBarAction.Icon -> GlassIconButton(
-                icon = action.icon,
-                contentDescription = action.label,
-                onClick = action.onClick,
-                enabled = action.enabled,
-                prominent = action.prominent,
-                style = size,
-            )
+internal interface TopAppBarActionsOverride {
+    @Composable
+    fun TopAppBarActionsOverrideScope.Actions()
+}
 
-            is TopBarAction.Custom -> action.content()
-        }
-    }
+internal class TopAppBarActionsOverrideScope(
+    val items: List<TopAppBarItem>,
+    val height: Dp,
+    val contentColor: Color,
+    val containerColor: Color,
+) {
+    val grouped: List<TopAppBarItem>
+        get() = items.filter { it.icon != null && !it.prominent }
+
+    val separate: List<TopAppBarItem>
+        get() = items.filter { it.icon == null || it.prominent }
 }
 
 // Adapted from Telegram for iOS's header: the plain items share one capsule and the prominent one has its own.
-@Composable
-private fun TopBarOverrideScope.GroupedActions() {
-    val plain = actions.filterIsInstance<TopBarAction.Icon>().filterNot { it.prominent }
-    if (plain.isNotEmpty()) {
-        Row(
-            Modifier.height(GroupHeight).clip(CircleShape).background(style.actionContainerColor),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            plain.forEach { GroupedAction(it, style.contentColor) }
-        }
-    }
-    actions.forEach { action ->
-        when (action) {
-            is TopBarAction.Icon -> if (action.prominent) {
-                Box(Modifier.clip(CircleShape).background(KotogramTheme.colors.primary)) {
-                    GroupedAction(action, KotogramTheme.colors.onPrimary)
-                }
+internal object DefaultTopAppBarActionsOverride : TopAppBarActionsOverride {
+    @Composable
+    override fun TopAppBarActionsOverrideScope.Actions() {
+        val grouped = grouped
+        if (grouped.isNotEmpty()) {
+            Row(
+                Modifier.height(height).clip(CircleShape).background(containerColor),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                grouped.forEach { GroupedItem(it, height, contentColor) }
             }
-
-            is TopBarAction.Custom -> action.content()
         }
+        separate.forEach { TopAppBarItemButton(it, height) }
     }
 }
 
 @Composable
-private fun GroupedAction(
-    action: TopBarAction.Icon,
+internal fun TopAppBarItemButton(
+    item: TopAppBarItem,
+    height: Dp,
+) {
+    val icon = item.icon
+    if (icon != null) {
+        val style = remember(height) { IconButtonStyle { size(height) } }
+        GlassIconButton(
+            icon = icon,
+            contentDescription = item.label,
+            onClick = item.onClick,
+            enabled = item.enabled,
+            prominent = item.prominent,
+            style = style,
+        )
+    } else {
+        GlassButton(text = item.label, onClick = item.onClick, state = ButtonState.of(item.enabled))
+    }
+}
+
+@Composable
+private fun GroupedItem(
+    item: TopAppBarItem,
+    height: Dp,
     color: Color,
 ) {
     Box(
         Modifier
-            .size(GroupHeight)
+            .size(height)
             .clickable(
                 interactionSource = null,
                 indication = KotogramTheme.indication,
-                enabled = action.enabled,
+                enabled = item.enabled,
                 role = Role.Button,
-                onClick = action.onClick,
+                onClick = item.onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(action.icon, action.label, Modifier.size(GroupIconSize), tint = color)
+        item.icon?.let { Icon(it, item.label, Modifier.size(GroupIconSize), tint = color) }
     }
 }
 
-private enum class TopBarSlot {
+internal val LocalTopAppBarActionsOverride: ProvidableCompositionLocal<TopAppBarActionsOverride> =
+    staticCompositionLocalOf { DefaultTopAppBarActionsOverride }
+
+private enum class TopAppBarSlot {
     Navigation,
     Title,
     Actions,
 }
 
-private class TopBarMeasurePolicy(
-    private val style: TopBarStyleScope,
+private class TopAppBarMeasurePolicy(
+    private val style: TopAppBarStyleScope,
     private val bandHeight: Int?,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
@@ -510,8 +555,8 @@ private class TopBarMeasurePolicy(
         val padding = (if (bandHeight != null) BandGap else style.horizontalPadding).roundToPx()
         val gap = style.titleGap.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val navigation = measurables.first { it.layoutId == TopBarSlot.Navigation }.measure(loose)
-        val actions = measurables.first { it.layoutId == TopBarSlot.Actions }.measure(loose)
+        val navigation = measurables.first { it.layoutId == TopAppBarSlot.Navigation }.measure(loose)
+        val actions = measurables.first { it.layoutId == TopAppBarSlot.Actions }.measure(loose)
         val titleInset = if (bandHeight != null && !centered) BandTitleInset.roundToPx() else 0
         val navigationEnd = if (navigation.width > 0) padding + navigation.width + gap else padding + titleInset
         val actionsStart = if (actions.width > 0) width - padding - actions.width - gap else width - padding
@@ -520,7 +565,7 @@ private class TopBarMeasurePolicy(
         } else {
             actionsStart - navigationEnd
         }
-        val title = measurables.first { it.layoutId == TopBarSlot.Title }
+        val title = measurables.first { it.layoutId == TopAppBarSlot.Title }
             .measure(loose.copy(maxWidth = titleWidth.coerceAtLeast(0)))
         val height = bandHeight ?: constraints.constrainHeight(
             maxOf(style.minHeight.roundToPx(), navigation.height, actions.height, title.height),
@@ -535,41 +580,41 @@ private class TopBarMeasurePolicy(
     }
 }
 
-internal val LocalTopBarOverride: ProvidableCompositionLocal<TopBarOverride> =
-    staticCompositionLocalOf { DefaultTopBarOverride }
+internal val LocalTopAppBarOverride: ProvidableCompositionLocal<TopAppBarOverride> =
+    staticCompositionLocalOf { DefaultTopAppBarOverride }
 
 @PreviewKotogram
 @Composable
-private fun TopBarPreview() {
-    TopBar(
+private fun TopAppBarPreview() {
+    TopAppBar(
         title = { Text("Country", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { IconButton(KotogramIcons.Close, contentDescription = null, onClick = {}) },
-        actions = { clickableItem(onClick = {}, icon = KotogramIcons.Search, label = "Search") },
+        navigationIcon = TopAppBarItem("Close", KotogramIcons.Close) {},
+        actions = [TopAppBarItem("Search", KotogramIcons.Search) {}],
     )
 }
 
 @PreviewKotogramLaptop
 @Composable
-private fun TopBarLaptopPreview() = TopBarPreview()
+private fun TopAppBarLaptopPreview() = TopAppBarPreview()
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
 // Adapted from AppKit's unified toolbar, measured on macOS 26 (docs/research/macos-title-bar.md): buttons of 36, 8 apart, the title 20 after the controls.
 private val BandGap = 8.dp
 private val BandTitleInset = 20.dp
-private val BandButtonStyle = IconButtonStyle { size(36.dp) }
-
-private val GroupHeight = 44.dp
+private val BandItemHeight = 36.dp
+private val LaptopItemHeight = 32.dp
+private val TouchItemHeight = 44.dp
 private val GroupGap = 12.dp
 private val GroupIconSize = 24.dp
 private const val COLLAPSE_FADE_END = 0.4f
 
 @Suppress("MagicNumber")
-fun interface TopBarStyle : ComponentStyle<TopBarStyleScope> {
-    companion object : TopBarStyle {
-        override fun TopBarStyleScope.applyStyle() {}
+fun interface TopAppBarStyle : ComponentStyle<TopAppBarStyleScope> {
+    companion object : TopAppBarStyle {
+        override fun TopAppBarStyleScope.applyStyle() {}
 
-        val Default = TopBarStyle {
+        val Default = TopAppBarStyle {
             val apple = currentPlatform.isApple
             centeredTitle(apple)
             minHeight(if (apple) 54.dp else 64.dp)
@@ -582,14 +627,9 @@ fun interface TopBarStyle : ComponentStyle<TopBarStyleScope> {
             titleTextStyle(theme.typography.titleLarge.merge(color = theme.colors.onSurface))
             subtitleTextStyle(theme.typography.labelMedium.merge(color = theme.colors.onSurfaceVariant))
             actionContainerColor(theme.colors.surfaceContainerHigh)
-            edgeBlurRadius(15.dp)
-            edgeBlurLead(16.dp)
-            edgeTintAlpha(if (theme.colors.surface.isDark()) 0.6f else 0.5f)
-            edgeHairlineColor(theme.colors.onSurface.copy(alpha = 0.1f))
-            edgeFadeSpec(tween(200))
         }
 
-        val Adaptive = Default then TopBarStyle {
+        val Adaptive = Default then TopAppBarStyle {
             laptop {
                 minHeight(44.dp)
                 contentHeight(Dp.Unspecified)
@@ -600,22 +640,22 @@ fun interface TopBarStyle : ComponentStyle<TopBarStyleScope> {
     }
 }
 
-infix fun TopBarStyle.then(other: TopBarStyle): TopBarStyle = when {
-    other === TopBarStyle -> this
+infix fun TopAppBarStyle.then(other: TopAppBarStyle): TopAppBarStyle = when {
+    other === TopAppBarStyle -> this
 
-    this === TopBarStyle -> other
+    this === TopAppBarStyle -> other
 
-    else -> TopBarStyle {
+    else -> TopAppBarStyle {
         with(this@then) { applyStyle() }
         with(other) { applyStyle() }
     }
 }
 
 @Suppress("TooManyFunctions")
-class TopBarStyleScope(
+class TopAppBarStyleScope(
     val theme: KotogramTheme.Values,
     override val mediaQueryInfo: MediaQueryInfo,
-) : AdaptiveStyleScope<TopBarStyleScope>,
+) : AdaptiveStyleScope<TopAppBarStyleScope>,
     StyleResolver by DefaultStyleResolver() {
 
     var centeredTitle: Boolean = false
@@ -649,21 +689,6 @@ class TopBarStyleScope(
         private set
 
     var actionContainerColor: Color = Color.Unspecified
-        private set
-
-    var edgeBlurRadius: Dp = Dp.Unspecified
-        private set
-
-    var edgeBlurLead: Dp = Dp.Unspecified
-        private set
-
-    var edgeTintAlpha: Float = 0f
-        private set
-
-    var edgeHairlineColor: Color = Color.Unspecified
-        private set
-
-    var edgeFadeSpec: FiniteAnimationSpec<Float> = snap()
         private set
 
     fun centeredTitle(centered: Boolean) {
@@ -708,25 +733,5 @@ class TopBarStyleScope(
 
     fun actionContainerColor(color: Color) {
         actionContainerColor = color
-    }
-
-    fun edgeBlurRadius(radius: Dp) {
-        edgeBlurRadius = radius
-    }
-
-    fun edgeBlurLead(lead: Dp) {
-        edgeBlurLead = lead
-    }
-
-    fun edgeTintAlpha(alpha: Float) {
-        edgeTintAlpha = alpha
-    }
-
-    fun edgeHairlineColor(color: Color) {
-        edgeHairlineColor = color
-    }
-
-    fun edgeFadeSpec(spec: FiniteAnimationSpec<Float>) {
-        edgeFadeSpec = spec
     }
 }

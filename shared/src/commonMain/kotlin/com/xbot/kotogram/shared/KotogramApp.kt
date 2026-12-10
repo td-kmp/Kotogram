@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -23,7 +25,6 @@ import com.xbot.kotogram.core.resources.ProvideLocalization
 import com.xbot.kotogram.core.telegram.di.AccountGraph
 import com.xbot.kotogram.shared.di.AppGraph
 import com.xbot.kotogram.shared.navigation.KotogramNavGraph
-import com.xbot.kotogram.shared.navigation.NavEntries
 import com.xbot.kotogram.shared.navigation.SignInNavGraph
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -36,17 +37,18 @@ fun openUri(uri: String) {
 fun KotogramApp(graph: AppGraph) {
     val state by graph.appState.state.collectAsStateWithLifecycle()
 
-    KotogramTheme {
-        ProvidePlatformComponents {
-            when (val current = state) {
-                Loading -> SplashScreen()
+    CompositionLocalProvider(LocalAppGraph provides graph) {
+        KotogramTheme {
+            ProvidePlatformComponents {
+                when (val current = state) {
+                    Loading -> SplashScreen()
 
-                is Ready -> ProvideLocalization(current.localization) {
-                    RootNavGraph(
-                        routes = current.routes,
-                        navEntries = graph.navEntries,
-                        onBack = graph.appState::cancelSignIn,
-                    )
+                    is Ready -> ProvideLocalization(current.localization) {
+                        RootNavGraph(
+                            routes = current.routes,
+                            onBack = graph.appState::cancelSignIn,
+                        )
+                    }
                 }
             }
         }
@@ -56,7 +58,6 @@ fun KotogramApp(graph: AppGraph) {
 @Composable
 private fun RootNavGraph(
     routes: List<AccountRoute>,
-    navEntries: NavEntries,
     onBack: () -> Unit,
 ) {
     NavDisplay(
@@ -74,15 +75,12 @@ private fun RootNavGraph(
             entry<AccountRoute.SignedIn>(clazzContentKey = { "signed-in-${it.account.id.value}" }) { route ->
                 AccountContent(route.account.graph) { account ->
                     val chatFolders by account.chatFolders.collectAsStateWithLifecycle()
-                    KotogramNavGraph(
-                        chatFolders = chatFolders,
-                        navEntries = navEntries,
-                    )
+                    KotogramNavGraph(chatFolders = chatFolders)
                 }
             }
             entry<AccountRoute.SignIn>(clazzContentKey = { "sign-in-${it.graph.id.value}" }) { route ->
                 AccountContent(route.graph) {
-                    SignInNavGraph(navEntries = navEntries)
+                    SignInNavGraph()
                 }
             }
         },
@@ -107,6 +105,10 @@ private fun AccountSurface(
     CompositionLocalProvider(LocalImageLoader provides account.imageLoader) {
         Surface(Modifier.fillMaxSize()) { content(account) }
     }
+}
+
+internal val LocalAppGraph: ProvidableCompositionLocal<AppGraph> = staticCompositionLocalOf {
+    error("No AppGraph registered")
 }
 
 private val FadeTransition: ContentTransform = fadeIn() togetherWith fadeOut()

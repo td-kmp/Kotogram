@@ -10,7 +10,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.filter
 @Composable
 internal fun ChatListPage(
     list: ChatList,
+    listState: LazyListState,
     archive: ArchiveSummary?,
     contentPadding: PaddingValues,
     onArchiveClick: () -> Unit,
@@ -56,6 +59,7 @@ internal fun ChatListPage(
         onArchiveClick = onArchiveClick,
         onChatClick = onChatClick,
         modifier = modifier,
+        listState = listState,
     )
 }
 
@@ -68,6 +72,7 @@ internal fun ChatListPageContent(
     onArchiveClick: () -> Unit,
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val style = rememberStyle(::ChatListScreenStyleScope, ChatListScreenStyle.Adaptive)
     context(style) {
@@ -76,7 +81,7 @@ internal fun ChatListPageContent(
                 rows = state.rows,
                 archive = archive,
                 customEmoji = state.customEmoji,
-                listState = rememberLazyListState(),
+                listState = listState,
                 contentPadding = contentPadding,
                 onLoadMore = onLoadMore,
                 onArchiveClick = onArchiveClick,
@@ -108,6 +113,9 @@ private fun ChatList(
     onChatClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val start = remember(listState) { ListStart() }
+    val firstKey: Any? = if (archive != null) ARCHIVE_KEY else rows.firstOrNull()?.chatId
+    SideEffect { start.keep(listState, firstKey) }
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -152,6 +160,20 @@ private fun ChatList(
                 modifier = Modifier.animateItem(),
             )
         }
+    }
+}
+
+// Adapted from LazyListState.requestScrollToItem: rows that arrive above the first while the list stands at its start stay in view, where the first visible key would keep its place.
+private class ListStart {
+    private var firstKey: Any? = null
+
+    fun keep(
+        state: LazyListState,
+        key: Any?,
+    ) {
+        if (key == firstKey) return
+        firstKey = key
+        if (!state.canScrollBackward) state.requestScrollToItem(0)
     }
 }
 

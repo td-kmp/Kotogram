@@ -72,7 +72,7 @@ internal val TextFieldPage = CatalogPage(
             TextField(
                 state = state,
                 placeholder = { Text("Search") },
-                leadingIcon = { Icon(KotogramIcons.Search, contentDescription = null) },
+                leadingIcon = { Icon(KotogramIcons.Loupe, contentDescription = null) },
                 trailingIcon = { ClearButton(state) },
             )
         },

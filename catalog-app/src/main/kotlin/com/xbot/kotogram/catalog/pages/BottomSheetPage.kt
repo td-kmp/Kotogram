@@ -15,11 +15,11 @@ import com.xbot.kotogram.catalog.model.CatalogSection
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.component.BottomSheet
 import com.xbot.kotogram.core.designsystem.component.Button
-import com.xbot.kotogram.core.designsystem.component.GlassIconButton
 import com.xbot.kotogram.core.designsystem.component.ListItem
 import com.xbot.kotogram.core.designsystem.component.SearchField
 import com.xbot.kotogram.core.designsystem.component.Text
-import com.xbot.kotogram.core.designsystem.component.TopBar
+import com.xbot.kotogram.core.designsystem.component.TopAppBar
+import com.xbot.kotogram.core.designsystem.component.TopAppBarItem
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 
 internal val BottomSheetPage = CatalogPage(
@@ -39,12 +39,10 @@ private fun SheetOnPress() {
     Button(onClick = { open = true }) { Text("Choose a country") }
     if (open) {
         BottomSheet(onDismissRequest = { open = false }) {
-            TopBar(
+            TopAppBar(
                 title = { Text("Country") },
                 modifier = Modifier.fillMaxWidth(),
-                navigationIcon = {
-                    GlassIconButton(KotogramIcons.Cross, contentDescription = "Close", onClick = ::dismiss)
-                },
+                navigationIcon = TopAppBarItem("Close", KotogramIcons.Cross, onClick = ::dismiss),
             )
             SearchField(
                 state = rememberTextFieldState(),

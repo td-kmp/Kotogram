@@ -22,7 +22,7 @@ val CatalogPages: List<CatalogPage> = [
     ChatListItemPage,
     FastScrollerPage,
     ScrollIndicatorPage,
-    TopBarPage,
+    TopAppBarPage,
     BottomSheetPage,
     OptionPickerPage,
     PhotoPickerPage,

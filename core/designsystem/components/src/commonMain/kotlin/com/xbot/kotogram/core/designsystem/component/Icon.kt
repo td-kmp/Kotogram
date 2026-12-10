@@ -18,13 +18,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.xbot.kotogram.core.designsystem.icon.rememberIconPainter
 
 // Adapted from Material 3's Icon, tinted with the colour of the nearest styled ancestor (M3's StyleLocals, aosp/4348773, in review).
 @Composable
@@ -34,7 +34,7 @@ fun Icon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
 ) {
-    Icon(rememberVectorPainter(imageVector), contentDescription, modifier, tint)
+    Icon(rememberIconPainter(imageVector), contentDescription, modifier, tint)
 }
 
 @Composable
@@ -55,7 +55,7 @@ internal fun Icon(
     tint: ColorProducer,
     modifier: Modifier = Modifier,
 ) {
-    TintedIcon(rememberVectorPainter(imageVector), contentDescription, tint, modifier)
+    TintedIcon(rememberIconPainter(imageVector), contentDescription, tint, modifier)
 }
 
 @Composable

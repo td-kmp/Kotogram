@@ -127,8 +127,11 @@ Compose:
       - LocalMenuOverride
       - LocalNavigationBar
       - LocalNavigationBarOverride
-      - LocalTabBarSlots
-      - LocalMacBarSlots
+      - LocalNavigationBarHostOverride
+      - LocalNavigationBarSlot
+      - LocalDockedBar
+      - LocalFloatingBarRoots
+      - LocalAppGraph
       - LocalKotogramTheme
       - LocalNavigator
       - LocalNavSharedTransitionScope
@@ -138,5 +141,6 @@ Compose:
       - LocalSearchFieldOverride
       - LocalSharedViewModelStoreOwner
       - LocalSwitchOverride
-      - LocalTopBarOverride
+      - LocalTopAppBarActionsOverride
+      - LocalTopAppBarOverride
       - LocalUiMediaScope

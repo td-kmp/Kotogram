@@ -8,6 +8,7 @@ object KotogramIcons {
     val Cross: ImageVector by lazy(::crossIcon)
     val Clear: ImageVector by lazy(::clearIcon)
     val Search: ImageVector by lazy(::searchIcon)
+    val Loupe: ImageVector by lazy(::loupeIcon)
     val ChevronDown: ImageVector by lazy(::chevronDownIcon)
     val ChevronRight: ImageVector by lazy(::chevronRightIcon)
     val More: ImageVector by lazy(::moreIcon)
@@ -20,7 +21,9 @@ object KotogramIcons {
     val Smartphone: ImageVector by lazy(::smartphoneIcon)
 
     val Compose: ImageVector by lazy(::composeIcon)
+    val NewStory: ImageVector by lazy(::newStoryIcon)
     val Edit: ImageVector by lazy(::editIcon)
+    val EditFilled: ImageVector by lazy(::editFilledIcon)
     val Pin: ImageVector by lazy(::pinIcon)
     val Bell: ImageVector by lazy(::bellIcon)
     val BellOff: ImageVector by lazy(::bellOffIcon)

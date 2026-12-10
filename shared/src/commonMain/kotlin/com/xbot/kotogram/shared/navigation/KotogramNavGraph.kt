@@ -29,6 +29,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.xbot.kotogram.core.designsystem.animation.rememberNavTransitions
+import com.xbot.kotogram.core.designsystem.component.NavigationBar
 import com.xbot.kotogram.core.designsystem.component.NavigationBarHost
 import com.xbot.kotogram.core.designsystem.component.NavigationBarLayout
 import com.xbot.kotogram.core.designsystem.component.NavigationBarSearch
@@ -46,42 +47,53 @@ import com.xbot.kotogram.core.telegram.peers.ChatFolders
 import com.xbot.kotogram.feature.auth.api.AuthRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.chats.api.ChatsRoute
+import com.xbot.kotogram.shared.di.rememberDeepLinkMatchers
+import com.xbot.kotogram.shared.di.rememberEntryProvider
+import com.xbot.kotogram.shared.di.rememberNavSerializersModule
 
 @Composable
-internal fun KotogramNavGraph(
-    chatFolders: ChatFolders?,
-    navEntries: NavEntries,
-) {
+internal fun KotogramNavGraph(chatFolders: ChatFolders?) {
     val navigator = rememberNavigator(
         startRoute = ChatsRoute,
         topLevelRoutes = TopLevelRoutes,
-        serializersModule = navEntries.navKeys,
+        serializersModule = rememberNavSerializersModule(),
     )
-    DeepLinkListener(navEntries.deepLinkMatchers, onDeepLink = navigator::navigate)
+    val search = rememberChatSearch(navigator)
+    val entryProvider = rememberEntryProvider()
+
+    DeepLinkListener(
+        matchers = rememberDeepLinkMatchers(),
+        onDeepLink = navigator::navigate
+    )
+
     CompositionLocalProvider(LocalNavigator provides navigator) {
         NavigationBarHost(
-            items = navigationBarItems(chatFolders),
-            selected = navigator.currentTopLevelDestination,
-            onSelect = { key -> navigator.navigate(key as TopLevelNavKey) },
-            search = rememberChatSearch(navigator),
+            bar = {
+                NavigationBar(
+                    items = navigationBarItems(chatFolders),
+                    selected = navigator.currentTopLevelDestination,
+                    onSelect = { key -> navigator.navigate(key as TopLevelNavKey) },
+                    search = search,
+                )
+            },
         ) {
             TabsNavDisplay(
                 navigator = navigator,
-                entryProvider = navEntries.provider,
+                entryProvider = entryProvider,
             )
         }
     }
 }
 
 @Composable
-internal fun SignInNavGraph(navEntries: NavEntries) {
+internal fun SignInNavGraph() {
     NavDisplay(
         backStack = SignInBackStack,
         entryDecorators = [
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ],
-        entryProvider = navEntries.provider,
+        entryProvider = rememberEntryProvider(),
     )
 }
 

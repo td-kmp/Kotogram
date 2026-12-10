@@ -8,7 +8,6 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.flow.Flow
 import platform.AppKit.NSBezelStyleGlass
-import platform.AppKit.NSButton
 import platform.AppKit.NSControlBorderShape
 import platform.AppKit.NSControlSizeLarge
 import platform.AppKit.NSFocusRingTypeNone
@@ -20,7 +19,10 @@ import platform.Foundation.dataWithBytes
 
 class MacGlassIconButton {
     private val clickEvents = clickFlow()
-    private val button = NSButton.buttonWithTitle("", clickEvents.target, ActionSelector).apply {
+    private val button = OverlayButton().apply {
+        title = ""
+        target = clickEvents.target
+        action = ActionSelector
         refusesFirstResponder = true
         focusRingType = NSFocusRingTypeNone
         bezelStyle = NSBezelStyleGlass

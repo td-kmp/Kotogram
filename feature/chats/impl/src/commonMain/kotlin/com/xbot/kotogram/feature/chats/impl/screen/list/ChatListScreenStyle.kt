@@ -1,15 +1,13 @@
 package com.xbot.kotogram.feature.chats.impl.screen.list
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xbot.kotogram.core.designsystem.KotogramTheme
-import com.xbot.kotogram.core.designsystem.component.ButtonStyle
 import com.xbot.kotogram.core.designsystem.component.ProgressIndicatorStyle
-import com.xbot.kotogram.core.designsystem.component.TopBarStyle
+import com.xbot.kotogram.core.designsystem.component.TopAppBarStyle
 import com.xbot.kotogram.core.designsystem.component.then
 import com.xbot.kotogram.core.designsystem.style.AdaptiveStyleScope
 import com.xbot.kotogram.core.designsystem.style.ComponentStyle
@@ -44,18 +42,9 @@ internal fun interface ChatListScreenStyle : ComponentStyle<ChatListScreenStyleS
                 },
             )
             barStyle(
-                TopBarStyle {
+                TopAppBarStyle {
                     horizontalPadding(16.dp)
                     laptop { centeredTitle(false) }
-                },
-            )
-            editButtonStyle(
-                ButtonStyle {
-                    minHeight(44.dp)
-                    contentPadding(PaddingValues(horizontal = 14.dp))
-                    containerColor(theme.colors.surfaceContainerHigh)
-                    contentColor(theme.colors.onSurface)
-                    textStyle(theme.typography.bodyLarge)
                 },
             )
         }
@@ -117,10 +106,7 @@ internal class ChatListScreenStyleScope(
     var connectionIndicatorStyle: ProgressIndicatorStyle = ProgressIndicatorStyle
         private set
 
-    var barStyle: TopBarStyle = TopBarStyle
-        private set
-
-    var editButtonStyle: ButtonStyle = ButtonStyle
+    var barStyle: TopAppBarStyle = TopAppBarStyle
         private set
 
     fun previewEmojiSize(size: Dp) {
@@ -159,11 +145,7 @@ internal class ChatListScreenStyleScope(
         connectionIndicatorStyle = style
     }
 
-    fun barStyle(style: TopBarStyle) {
+    fun barStyle(style: TopAppBarStyle) {
         barStyle = style
-    }
-
-    fun editButtonStyle(style: ButtonStyle) {
-        editButtonStyle = style
     }
 }

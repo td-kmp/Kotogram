@@ -93,7 +93,7 @@ private fun ChatList() {
         lists = state.tabs.map { it.chatList },
         onAction = {},
         onSearchClick = {},
-    ) { _, contentPadding ->
+    ) { _, listState, contentPadding ->
         ChatListPageContent(
             state = samplePage(),
             archive = null,
@@ -101,6 +101,7 @@ private fun ChatList() {
             onLoadMore = {},
             onArchiveClick = {},
             onChatClick = {},
+            listState = listState,
         )
     }
 }

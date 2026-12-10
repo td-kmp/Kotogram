@@ -12,6 +12,10 @@ On 2026-12-02 the developer dropped the morph between the list's bar and the sea
 реализовать нормально"): the search is a plain route again, opened by a bar action (§2.2), and the navigation bar with
 the platform's own search is being designed ([handoff](../handoff.md)).
 
+On 2026-12-10 the bar became `TopAppBar` with Calf's public API (§2.1): its navigation and actions are items, one list
+for every platform (the developer's pick), shown on iOS by a real `UINavigationBar` and on the Mac by a capsule of
+AppKit's glass; the bottom slot, the edge effect and the fold stay in it.
+
 ## 1. How the platforms build it
 
 | | iOS (UIKit, SwiftUI) | macOS (AppKit, SwiftUI) | Android (Material 3 for Compose) |
@@ -43,16 +47,16 @@ What they agree on:
 
 ```
 feature:chats:impl                                   core:designsystem:components
-ChatListRoute: ChatListScreen                        TopBar ← LocalTopBarOverride (Material | Apple)
-└─ Scaffold (Material 3, glue only)                  ├─ title · navigation · actions (items) · content
-   ├─ topBar = TopBar(actions = search, …) {         ├─ background: the scroll edge effect, drawn with Haze
-   │     FolderTabs(…)                               ├─ TopBarContentScope: Modifier.collapsible()
-   │  }                                              └─ TopBarScrollBehavior: M3's TopAppBarState + nested scroll
+ChatListRoute: ChatListScreen                        TopAppBar ← LocalTopAppBarOverride (Material | Apple | iOS)
+└─ Scaffold (Material 3, glue only)                  ├─ title · navigationIcon · actions (TopAppBarItem) · content
+   ├─ topBar = TopAppBar(actions = […], …) {         ├─ background: the scroll edge effect, drawn with Haze
+   │     FolderTabs(…)                               ├─ TopAppBarContentScope: Modifier.collapsible()
+   │  }                                              └─ TopAppBarScrollBehavior: M3's TopAppBarState + nested scroll
    ├─ floatingActionButton = FAB (Material)          SearchField(onCancel)
    └─ content = ChatList(innerPadding)
 ChatSearchRoute: ChatSearchScreen                    shared: RootNavigation
 └─ Scaffold                                          NavDisplay
-   ├─ topBar = TopBar { SearchField(onCancel) }
+   ├─ topBar = TopAppBar { SearchField(onCancel) }
    └─ content = results(innerPadding)
 ```
 
@@ -60,76 +64,110 @@ ChatSearchRoute: ChatSearchScreen                    shared: RootNavigation
 
 ```kotlin
 @Composable
-fun TopBar(
+fun TopAppBar(
     modifier: Modifier = Modifier,
     title: (@Composable () -> Unit)? = null,
-    navigation: (@Composable () -> Unit)? = null,
-    actions: TopBarActionScope.() -> Unit = {},
-    windowInsets: WindowInsets = TopBarDefaults.windowInsets,
-    scrollBehavior: TopBarScrollBehavior? = null,
-    style: TopBarStyle = TopBarStyle,
-    content: @Composable TopBarContentScope.() -> Unit = {},
+    subtitle: (@Composable () -> Unit)? = null,
+    navigationIcon: TopAppBarItem? = null,
+    actions: List<TopAppBarItem> = [],
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    style: TopAppBarStyle = TopAppBarStyle,
+    content: @Composable TopAppBarContentScope.() -> Unit = {},
 )
 
-sealed interface TopBarActionScope {
-    fun clickableItem(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true)
-    fun prominentItem(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true)
-    fun customItem(content: @Composable () -> Unit)
-}
+@Immutable
+class TopAppBarItem(
+    val label: String,
+    val icon: ImageVector? = null,
+    val enabled: Boolean = true,
+    val prominent: Boolean = false,
+    val onClick: () -> Unit,
+)
 
-sealed interface TopBarContentScope {
+sealed interface TopAppBarContentScope {
     fun Modifier.collapsible(): Modifier
 }
 
 @Stable
-class TopBarScrollBehavior internal constructor(…) {
+class TopAppBarScrollBehavior internal constructor(…) {
     val collapsedFraction: Float
 }
 
 @Composable
-fun rememberTopBarScrollBehavior(content: ScrollableState? = null): TopBarScrollBehavior
+fun rememberTopAppBarScrollBehavior(): TopAppBarScrollBehavior
 
-fun Modifier.topBarScrollSource(behavior: TopBarScrollBehavior): Modifier
+fun Modifier.topAppBarScrollSource(behavior: TopAppBarScrollBehavior, content: ScrollableState): Modifier
 
-object TopBarDefaults {
+object TopAppBarDefaults {
     val windowInsets: WindowInsets
     val primaryActionInBar: Boolean
     val editInBar: Boolean
 }
 ```
 
+- **The parameters are Calf's `AdaptiveTopBar`'s and Material 3's `TopAppBar`'s** (`modifier`, `title`,
+  `navigationIcon`, `actions`, `windowInsets`, `scrollBehavior`), but `navigationIcon` and `actions` are items, as
+  Calf's `iosLeadingItems` and `iosTrailingItems` (`UIKitUIBarButtonItem`): one description for every platform, which
+  a native bar can show and a look can group. An item has a label (the text of an item without an icon, else its
+  accessibility label), an icon, `enabled`, and `prominent`: iOS 26's and macOS 26's prominent bar item (M3 has none).
+- **How each look shows the items:**
+  - Material: an `IconButton` each, the prominent one filled; an item without an icon is a `TextButton`.
+  - iOS (`SystemTopAppBarOverride`): a `UINavigationBar` of the controller hosting Compose, added to its view as Calf
+    adds its own, its frame following the row. The items are `UIBarButtonItem`s, which iOS 26 draws in glass: the
+    plain ones share one capsule and a prominent one (`UIBarButtonItemStyleProminent`, tinted with the accent) has its
+    own. The bar is clear (`configureWithTransparentBackground`), so the edge effect under it stays Compose's. The
+    title stays Compose too: the navigation item's `titleView` is an empty view whose intrinsic size is
+    `UILayoutFittingExpandedSize`, so UIKit gives it the room between the items; the title is centred on the bar
+    within that room, as UIKit keeps its own, and touches there go through to Compose. Own design, after Calf and our
+    `SystemTabBar`; its trade-off is UIKit's: the bar lies over the Compose scene, so Compose can't draw over it.
+  - macOS (`MacTopAppBarActionsOverride`): the plain items share one capsule of AppKit's glass (`MacGlassButtonGroup`:
+    an `NSGlassEffectView` with borderless buttons, after macOS 26's toolbar item groups), the prominent one is a
+    `GlassIconButton`. Own design; not yet compared with a toolbar group by pixels.
+  - Apple without native views (tests, the catalog's touch look): the same grouping drawn in Compose.
+  - The option picker, UIKit's table on every touch platform, keeps a glass close button in Material's bar (an
+    internal `glassItems`).
 - **`content`** is whatever lies under the title row: the folders, a search field, a banner. In its scope
   `Modifier.collapsible()` makes an element fold away with the scroll and the rest stays, as Material Components'
-  `AppBarLayout` children with and without scroll flags. The bar knows nothing about search, and an `accessory`
-  parameter would only be a second `content` (the developer's call). A bar with no title, navigation and actions has
-  no row at all: the search's screen is `TopBar { SearchField(…) }`.
-- **`actions` is a builder of items** after M3's `AppBarScope`, read as `AppBarRow` reads it (`rememberUpdatedState`
-  and `derivedStateOf`), plus a prominent item (own addition: iOS 26's and macOS 26's prominent bar item; M3 has
-  none) and `customItem` for what is no icon (the catalog's switches; M3 has it too). Items, not composables, so a
-  look can group them:
-  - Material: an `IconButton` each, the prominent one filled. `AppBarRow` would add overflow into a menu.
-  - Apple, touch: the plain items share one capsule and the prominent one has its own circle, as Telegram keeps its
-    icons ([macos-title-bar.md](../research/macos-title-bar.md) §6). Compose draws them; whether they become native
-    glass is §5.
-  - Apple, laptop: a `GlassIconButton` each, AppKit's toolbar buttons.
-- **`navigation`** stays a slot: Back is a `GlassIconButton`; the chat list's Edit is a `Button` styled as a pill, so
-  that it fades with the row (§5).
-- **The background is the bar's own first layer:** the scroll edge effect measured from UIKit for the option picker
-  ([designsystem.md](designsystem.md#components)), on every look, shown while content is under the bar. One effect in
-  the design system, which is what the review's point 7 asked for. The prototype's softer take (the blur fading out
-  over the bar's last 12 dp, no hairline) wasn't ported: §5.
+  `AppBarLayout` children with and without scroll flags. The bar knows nothing about search. A bar with no title,
+  navigation and actions has no row at all: the search's screen is `TopAppBar { SearchField(…) }`.
+- **The background is the bar's own first layer:** the scroll edge effect measured from UIKit
+  ([research](../research/scroll-edge-effect.md)), on every look, shown while content is under the bar.
 - **The bar takes presses:** `pointerInput(Unit) {}`, as M3's `Surface` does (`Surface.kt:130`), so a press on its
   empty part doesn't reach the row scrolled under it. In a desktop window's band it is also Nucleus's
-  `Modifier.windowDragArea()` (drag, double click to zoom); compiled, not tried in a window.
-- **`windowInsets`:** `TopBarDefaults.windowInsets` is `WindowInsets.safeDrawing`'s top and sides, which puts the row
-  where UIKit puts its own on an iPhone. In a desktop window with a title band (§2.5) it is the band: the row takes the
-  band's height and lies between the window's controls, and what is under the row keeps the window's width. A bar in a
-  sheet passes its own insets, as `OptionPicker` does.
+  `Modifier.windowDragArea()` (drag, double click to zoom).
+- **Presses on native views in the band (macOS):** Nucleus puts `NucleusTaoPassthroughView` into `NSTitlebarView` over
+  the whole band and hands its presses to Compose, so an overlay `NativeView` under the title bar got the hover but no
+  press ([macos-title-bar.md](../research/macos-title-bar.md) §3). Since 2026-12-10 our overlays (`OverlayButton`,
+  `MacGlassButtonGroup`) move their Nucleus clip view above the title bar's container when they enter a window
+  (`NSView.raiseOverTitlebar`). A probe window with Nucleus's title bar setup but without the pass-through view
+  hit the button in either order, so the pass-through view is what took the press. Not yet pressed by hand.
+- **`windowInsets`:** `TopAppBarDefaults.windowInsets` is `WindowInsets.safeDrawing`'s top and sides, which puts the
+  row where UIKit puts its own on an iPhone. In a desktop window with a title band (§2.5) it is the band: the row takes
+  the band's height and lies between the window's controls, and what is under the row keeps the window's width. A bar
+  in a sheet passes its own insets, as `OptionPicker` does.
 - **`style`** keeps what a theme, a form factor or a caller changes: colours (the container, the content, the action
-  capsule, the prominent item), the title's typography role, the row's height and side padding, the centred title, the
-  edge effect's values. Which parts exist and where they go is the override's and the screen's.
-- **`TopBarDefaults.primaryActionInBar` and `editInBar`** are the platform's conventions a screen needs to lay itself
-  out (§2.4, §5).
+  capsule), the title's typography role, the row's height and side padding, the centred title. Which parts exist and
+  where they go is the override's and the screen's.
+- **`TopAppBarDefaults.primaryActionInBar` and `editInBar`** are the platform's conventions a screen needs to lay
+  itself out (§2.4, §5). On Material the primary action is a FAB that hides while the list last scrolled forward
+  (`ScrollableState.lastScrolledForward`, the list's own state; it was a nested-scroll connection of ours).
+- **Icons:** the bar's and the FAB's are Telegram for iOS's `Chat List` assets (`ComposeIcon`, `AddStoryIcon`,
+  `SearchIcon`), converted from their PDFs and moved 3 points onto the 24 grid. At 3× they differ from CoreGraphics'
+  rendering of the PDFs by 0.4 to 0.8 of 255 on average, antialiasing at the edges; the hand-drawn ones they replace
+  differed by 44 to 58. The small loupe of the search field is `Loupe` now. On the Mac the glass buttons and the
+  capsule draw the icon at the iPhone's proportion, 24 in 44 (19.6 in the band's 36, 17.5 in a 32), and the icon keeps
+  its 1.33 lines at that size (`IconPainter`, below). Android's FAB is Material's `edit`, filled, as Telegram X's.
+- **Lines keep their width at any size** (the developer's call, "как Material Symbols"): `Icon`, `IconButton` and
+  the native buttons' bitmaps draw through `rememberIconPainter`, which draws a stroke at the width it has at the icon's
+  own size; a line Telegram's PDFs carry as an outline is marked `lineFill`, and the painter thickens it by the width it
+  lost (thins it by the width it gained). At its own size it draws what Compose's `VectorPainter` draws
+  (`IconPainterTest`). Solid fills scale as before.
+- **The list's title animates its status** as Telegram for iOS's `StoryPeerListComponent` does (the title with the
+  stories; `ChatListTitleView` without them changes it at once): the old text fades out shrinking to 0.3 at its leading
+  edge while the new one grows from there, the indicator grows from 0.1, in 0.25 s on `listViewAnimationCurveSystem`
+  (its fallback bezier 0.23, 1, 0.32, 1). On iOS and the Mac the indicator is a native view, which Compose's fade and
+  scale don't reach: it leaves at the end (open).
 
 ### 2.2 Search
 
@@ -140,7 +178,7 @@ transition before it `refs/snapshots/ktg-9-before-refactor`; what the references
 measured is in those trees' copies of this section.
 
 - **`ChatSearchRoute`** is an entry pushed over `ChatListRoute` with the platform's own transition, opened by a search
-  item among the list bar's actions. Its screen is a `Scaffold` with `TopBar { SearchField(onCancel = …) }` and the
+  item among the list bar's actions. Its screen is a `Scaffold` with `TopAppBar { SearchField(onCancel = …) }` and the
   results. `ChatSearchViewModel` (Orbit) is resolved with `koinViewModel()` inside the entry. With an empty query it
   shows the chats found lately (`searchRecentlyFoundChats`); with a query, after 300 ms of rest, the chats TDLib knows
   (`searchChats`) and then the server's (`searchChatsOnServer`); a chat opened from it is added to the recent ones
@@ -159,7 +197,7 @@ measured is in those trees' copies of this section.
   first; status in [handoff](../handoff.md).
 - **Not checked:** this state was analysed in the IDE only, never built or run.
 
-### 2.3 `TopBarScrollBehavior`
+### 2.3 `TopAppBarScrollBehavior`
 
 - It holds M3's `TopAppBarScrollBehavior` from `TopAppBarDefaults.exitUntilCollapsedScrollBehavior()` on a
   `rememberTopAppBarState(initialHeightOffsetLimit = 0f)`: `heightOffset`, `heightOffsetLimit`, and the snap and fling
@@ -167,29 +205,32 @@ measured is in those trees' copies of this section.
 - `collapsible()` writes `heightOffsetLimit` as minus the element's measured height while measuring, as M3's
   `TopAppBar` writes its own, and folds the element by `heightOffset` with a fade. A bar with nothing collapsible
   never folds.
-- "Content under the bar", which shows the blur: with a `ScrollableState`, its `scrollIndicatorState.scrollOffset >
-  0`, as material3 1.12.0-alpha03's `pinnedScrollBehavior(scrollableState)` and `enterAlwaysScrollBehavior(…)` decide
-  that the content is at its start; without one, `TopAppBarState.contentOffset < 0`. Those overloads take the state
-  only for this and still fold through nested scroll; there is no `exitUntilCollapsed` overload.
-- The content's side stays one modifier: `Modifier.topBarScrollSource(behavior)` is `nestedScroll(connection)` plus
-  `hazeSource`.
+- "Content under the bar", which shows the blur (since 2026-12-10, [research](../research/scroll-edge-effect.md)): the
+  list's real `canScrollBackward`, linked by `Modifier.topAppBarScrollSource(behavior, list)` as UIKit's
+  `setContentScrollView(_:for:)`. It used to be the nested-scroll offset, which programmatic scrolls, key anchoring
+  and pagers got wrong. At rest the bar shows its `containerColor`, which the caller sets to `Transparent` or the
+  screen's background, as M3's `containerColor`. The effect plays M3's `scrolledContainerColor`: one modifier,
+  `scrollEdgeEffect`, fading in over 200 ms through Haze's alpha. Its look comes from the theme, so the style has no
+  `edge*` values.
+- The content's side stays one modifier: `Modifier.topAppBarScrollSource(behavior, list)` is `nestedScroll(connection)`,
+  `hazeSource` and the list's link.
 
 ### 2.4 The screen
 
 ```kotlin
 val listState = rememberLazyListState()
-val bar = rememberTopBarScrollBehavior(listState)
-val primaryInBar = TopBarDefaults.primaryActionInBar
+val bar = rememberTopAppBarScrollBehavior()
+val primaryInBar = TopAppBarDefaults.primaryActionInBar
 Scaffold(
     topBar = {
-        TopBar(
+        TopAppBar(
             title = { ChatListTitle(state.connection) },
-            navigation = if (TopBarDefaults.editInBar) { { EditButton(onEdit) } } else null,
-            actions = {
-                clickableItem(onSearchClick, KotogramIcons.Search, searchLabel)
-                clickableItem(onNewStory, KotogramIcons.Camera, storyLabel)
-                if (primaryInBar) prominentItem(onCompose, KotogramIcons.Compose, newChatLabel)
-            },
+            navigationIcon = if (TopAppBarDefaults.editInBar) TopAppBarItem(editLabel, onClick = onEdit) else null,
+            actions = listOfNotNull(
+                onSearchClick?.let { TopAppBarItem(searchLabel, KotogramIcons.Search, onClick = it) },
+                TopAppBarItem(storyLabel, KotogramIcons.NewStory, onClick = onNewStory),
+                if (primaryInBar) TopAppBarItem(newChatLabel, KotogramIcons.Compose, prominent = true, onClick = onCompose) else null,
+            ),
             scrollBehavior = bar,
             style = style.barStyle,
         ) {
@@ -206,7 +247,7 @@ Scaffold(
     },
     contentWindowInsets = WindowInsets.safeDrawing,
 ) { padding ->
-    LazyColumn(Modifier.fillMaxSize().topBarScrollSource(bar), listState, padding) { … }
+    LazyColumn(Modifier.fillMaxSize().topAppBarScrollSource(bar, listState), listState, padding) { … }
 }
 ```
 
@@ -217,7 +258,7 @@ Scaffold(
   themselves out with `onSizeChanged { barHeight = … }`, which lays the first frame out without the bar (§4).
 - **`primaryActionInBar` and `editInBar` are platform conventions**, and `currentPlatform` is
   `@InternalDesignSystemApi`. Own design: the design system publishes them as facts, as `mediaQueryInfo()` publishes
-  the form factor; for now on `TopBarDefaults` (§5). The primary action is a bar item on Apple and on laptops and a
+  the form factor; for now on `TopAppBarDefaults` (§5). The primary action is a bar item on Apple and on laptops and a
   FAB on Material touch screens; Edit exists on Apple's touch screens (Android selects by long press, the Mac by
   pointer). The screen decides with them; no component hides itself.
 - **The screen's style** (`ChatListScreenStyle`) holds the bar's own: 16 at the sides, and on a laptop a title at the
@@ -228,7 +269,7 @@ Scaffold(
 - `KotogramWindowScaffold` drops `WindowScaffold`'s top padding, and `WindowInsets.safeDrawing` is 0 on the desktop
   because Nucleus reports the band as 0 on purpose: CMP would shift every popup by it
   (`TaoComposeSceneHost.kt:485`). So every screen starts at the window's top, under the band.
-- **What the bar does there now:** `TopBarDefaults.windowInsets` is the band (`WindowBandInsets`, from Nucleus's
+- **What the bar does there now:** `TopAppBarDefaults.windowInsets` is the band (`WindowBandInsets`, from Nucleus's
   `LocalWindowChromeInsets` through `platform/windowChrome()`). The row takes the band's height and is inset by the
   window's controls, with AppKit's toolbar numbers measured for the WIP scaffold
   ([macos-title-bar.md](../research/macos-title-bar.md) §2): buttons of 36 with no touch target around them, 8 apart

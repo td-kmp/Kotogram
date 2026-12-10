@@ -40,9 +40,9 @@ import com.xbot.kotogram.core.designsystem.component.ChatListItemSeparator
 import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
 import com.xbot.kotogram.core.designsystem.component.SearchField
 import com.xbot.kotogram.core.designsystem.component.Text
-import com.xbot.kotogram.core.designsystem.component.TopBar
-import com.xbot.kotogram.core.designsystem.component.rememberTopBarScrollBehavior
-import com.xbot.kotogram.core.designsystem.component.topBarScrollSource
+import com.xbot.kotogram.core.designsystem.component.TopAppBar
+import com.xbot.kotogram.core.designsystem.component.rememberTopAppBarScrollBehavior
+import com.xbot.kotogram.core.designsystem.component.topAppBarScrollSource
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
 import com.xbot.kotogram.core.resources.quickswitcher_recently
@@ -100,7 +100,7 @@ internal fun ChatSearchScreenContent(
     val style = rememberStyle(::ChatSearchScreenStyleScope, ChatSearchScreenStyle.Adaptive)
     val rowStyle = rememberStyle(::ChatListScreenStyleScope, ChatListScreenStyle.Adaptive)
     val listState = rememberLazyListState()
-    val bar = rememberTopBarScrollBehavior(listState)
+    val bar = rememberTopAppBarScrollBehavior()
     val focusRequester = remember { FocusRequester() }
     var focusOnResume by rememberSaveable { mutableStateOf(true) }
     LifecycleResumeEffect(focusOnResume, showsField) {
@@ -115,7 +115,7 @@ internal fun ChatSearchScreenContent(
             modifier = modifier,
             topBar = {
                 if (!showsField) return@Scaffold
-                TopBar(scrollBehavior = bar) {
+                TopAppBar(scrollBehavior = bar) {
                     SearchField(
                         state = query,
                         modifier = Modifier
@@ -132,7 +132,7 @@ internal fun ChatSearchScreenContent(
         ) { contentPadding ->
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().topBarScrollSource(bar),
+                modifier = Modifier.fillMaxSize().topAppBarScrollSource(bar, listState),
                 contentPadding = contentPadding,
             ) {
                 if (state.isRecent && state.rows.isNotEmpty()) {

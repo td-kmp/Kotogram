@@ -25,6 +25,7 @@ private val Common = [
     "Cross" to KotogramIcons.Cross,
     "Clear" to KotogramIcons.Clear,
     "Search" to KotogramIcons.Search,
+    "Loupe" to KotogramIcons.Loupe,
     "ChevronDown" to KotogramIcons.ChevronDown,
     "ChevronRight" to KotogramIcons.ChevronRight,
     "More" to KotogramIcons.More,
@@ -41,7 +42,9 @@ private val SignIn = [
 
 private val ChatList = [
     "Compose" to KotogramIcons.Compose,
+    "NewStory" to KotogramIcons.NewStory,
     "Edit" to KotogramIcons.Edit,
+    "EditFilled" to KotogramIcons.EditFilled,
     "Pin" to KotogramIcons.Pin,
     "Bell" to KotogramIcons.Bell,
     "BellOff" to KotogramIcons.BellOff,

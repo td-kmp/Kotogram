@@ -1,5 +1,48 @@
 # Navigation: tabs and the suite around them
 
+## 2026-12-10, evening: the bar in its host's slot, after Calf (KTG-13)
+
+The developer asked to separate the macOS glass bar (the component) from its host, with Calf's public API as the
+model, and picked from options: the bar as a slot of the host (Calf), and the graph's installers read through
+composables as in AnilibriaRefresh.
+
+- **Calf** (MohamedRejeb/Calf `6b13fad`, 2026-11-11, `calf-ui/src/*/navigation`; `@ExperimentalCalfUiApi`, its
+  `calf-navigation` still "coming soon"): `AdaptiveNavigationBar` is a component the caller puts in
+  `AdaptiveScaffold`'s `bottomBar`. Elsewhere it is Material's `NavigationBar` with the caller's items as content; on
+  iOS a `UITabBar` added to `LocalUIViewController`'s view by Auto Layout, its items given as data (`iosItems`,
+  `iosSelectedIndex`, `iosOnItemSelected`), with an empty box of its size in Compose. The bar writes its height into
+  `LocalIosTabBarPadding`, an internal `MutableState<PaddingValues>` the scaffold provides and merges into its
+  content's padding.
+- **Kotogram's shape** (`core:designsystem:components`): `NavigationBar(items, selected, onSelect, modifier, search,
+  style)` is the component, its look an override as the other components': Material's `ShortNavigationBar` by default,
+  on macOS 26 the glass capsule over Telegram's fade (`MacNavigationBarOverride`), on iOS UIKit's tab bar controller
+  with its search tab (`SystemTabBarOverride`). `NavigationBarHost(bar = { NavigationBar(…) }) { … }` takes it as a
+  slot, and `NavigationBarLayout(visible)` marks a tab's root as before. A bar shows only while the selection is one
+  of its items, or the search it shows, so outside iOS the search root has none, as before.
+- **Two hosts** (`NavigationBarHost.kt`, an override too): docked by default, the bar under each root in a column,
+  which it enters and leaves with, as before; floating on macOS 26 and iOS, one bar over the root shown last, the roots
+  running under it, so its selection travels between tabs. Where no root shows it (a screen pushed over the root), the
+  floating bar stays where it was and hides itself.
+- **Bar and host talk through `NavigationBarSlot`**, internal, as Calf's `LocalIosTabBarPadding`: the bar writes the
+  insets it takes and the search it shows, the host writes whether a root shows the bar. The insets are read at layout,
+  so a change lays the roots out again without recomposing them: the docked host consumes them for the content above
+  the bar, the floating host gives them to the roots through `LocalNavigationBar`, which screens read as before. The
+  floating host composes the bar before the roots and draws it over them by `zIndex`, so a root reads the search in
+  the same pass; otherwise the chat list would show its search button for a frame on iOS.
+- **Found on the way** [U: not run]: a node its parent stops placing stays attached in Compose
+  (`NodeCoordinator.isAttached` is its modifier node's), and Nucleus hides an overlay only when it is detached or its
+  clip leaves nothing of it (`OverlayGeometry.sync`). So the glass bar the old host stopped placing likely stayed over
+  a chat pushed on a narrow window. The macOS bar now lays itself out at no size under its own `clipToBounds` when it
+  hides, which Nucleus hides.
+- **The graph in the UI:** `LocalAppGraph` as in the KotlinConf app (`App.kt`'s `staticCompositionLocalOf`), provided
+  by `KotogramApp`; `NavEntries` is gone. `AppGraph.entryProviderInstallers` gives the set, and
+  `rememberEntryProvider`, `rememberNavSerializersModule` and `rememberDeepLinkMatchers` (`shared/di/AppGraphNavigation.kt`)
+  build from it once per graph, as AnilibriaRefresh's `di/KoinNavigation.kt` (`koinNavSerializersModule`) and Koin's
+  `koinEntryProvider`; the builders themselves are `AppGraph` extensions, which `AppGraphTest` calls.
+- **Seen on screen** the same evening: macOS 26, the non-Mac look (a temporary property, reverted), iPhone, iPad in both
+  orientations (the bar in the list's column in landscape), Android as a phone and as a tablet. On all but the non-Mac
+  desktop the folders' tab row lies over the list's first rows: the chat list's top bar, not the navigation bar.
+
 ## 2026-12-10: one bar under the lists (KTG-13)
 
 The developer's calls the same day: navigation as AnilibriaRefresh has it, kept in Navigation 3; one navigation bar on
@@ -17,7 +60,7 @@ the KTG-9 design this replaced; §3 (UIKit's bar) still holds in its technique.
   Material's `rememberListDetailSceneStrategy` over `calculatePaneScaffoldDirective` (no spacer, no drag), the
   platforms' push and pop. A tab's root gets its bar and a fade for a switch of tabs (`NavDisplay.transitionSpec`
   metadata) from the entry provider, since Navigation 3's entry decorators see no key (a marked hack).
-- **The bar** (`core:designsystem:components`, `NavigationBar.kt`): `NavigationBarHost` takes the tabs once, in the
+- **The bar** (reshaped the same evening, above) (`core:designsystem:components`, `NavigationBar.kt`): `NavigationBarHost` takes the tabs once, in the
   shell; `NavigationBarLayout` puts the bar under a tab's root, which Material's scene lays in the list's pane, so the bar
   is as wide as that pane, the whole screen on a phone. Default: Material's `ShortNavigationBar` (Android, Windows,
   Linux, the web). macOS 26 (the developer's call: native AppKit): `appkit`'s `MacNavigationBar`, an `NSSegmentedControl`
@@ -40,7 +83,7 @@ the KTG-9 design this replaced; §3 (UIKit's bar) still holds in its technique.
   `getInternalLinkType`, a later step in `core:telegram`.
 - **`shared`:** `KotogramApp` (the root, the accounts' `NavDisplay`, `openUri`), `KotogramAppState` with its
   `KotogramAppStateHolder`, `AccountRoute`, `AccountViewModel`, `SplashScreen`, and `navigation/` (`KotogramNavGraph`,
-  `TopLevelRoutes`, `NavEntries`).
+  `TopLevelRoutes`, `NavEntries`, gone the same evening, above).
 - **Known:** a chat open in two stacks (the chats and the search) is one content key twice in the back stack, as in
   AnilibriaRefresh; popping one clears the other's saved state and view model. Not handled.
 

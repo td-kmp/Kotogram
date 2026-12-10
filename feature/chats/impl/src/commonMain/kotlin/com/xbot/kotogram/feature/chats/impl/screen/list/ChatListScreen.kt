@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -14,30 +16,24 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xbot.kotogram.core.designsystem.KotogramTheme
 import com.xbot.kotogram.core.designsystem.PreviewKotogram
-import com.xbot.kotogram.core.designsystem.component.Button
 import com.xbot.kotogram.core.designsystem.component.FloatingActionButton
 import com.xbot.kotogram.core.designsystem.component.LocalNavigationBar
-import com.xbot.kotogram.core.designsystem.component.Text
-import com.xbot.kotogram.core.designsystem.component.TopBar
-import com.xbot.kotogram.core.designsystem.component.TopBarDefaults
-import com.xbot.kotogram.core.designsystem.component.TopBarScrollBehavior
-import com.xbot.kotogram.core.designsystem.component.rememberTopBarScrollBehavior
-import com.xbot.kotogram.core.designsystem.component.topBarScrollSource
+import com.xbot.kotogram.core.designsystem.component.TopAppBar
+import com.xbot.kotogram.core.designsystem.component.TopAppBarDefaults
+import com.xbot.kotogram.core.designsystem.component.TopAppBarItem
+import com.xbot.kotogram.core.designsystem.component.TopAppBarScrollBehavior
+import com.xbot.kotogram.core.designsystem.component.navigationBarScrollSource
+import com.xbot.kotogram.core.designsystem.component.rememberTopAppBarScrollBehavior
+import com.xbot.kotogram.core.designsystem.component.topAppBarScrollSource
 import com.xbot.kotogram.core.designsystem.icon.KotogramIcons
 import com.xbot.kotogram.core.designsystem.style.rememberStyle
 import com.xbot.kotogram.core.resources.Res
@@ -68,9 +64,10 @@ internal fun ChatListScreen(
         onAction = viewModel::onAction,
         onSearchClick = onSearchClick,
         modifier = modifier,
-    ) { list, contentPadding ->
+    ) { list, listState, contentPadding ->
         ChatListPage(
             list = list,
+            listState = listState,
             archive = state.archive.takeIf { list == ChatListMain },
             contentPadding = contentPadding,
             onArchiveClick = onArchiveClick,
@@ -87,25 +84,14 @@ internal fun ChatListScreenContent(
     onAction: (ChatListScreenAction) -> Unit,
     onSearchClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    page: @Composable (list: ChatList, contentPadding: PaddingValues) -> Unit,
+    page: @Composable (list: ChatList, listState: LazyListState, contentPadding: PaddingValues) -> Unit,
 ) {
     val style = rememberStyle(::ChatListScreenStyleScope, ChatListScreenStyle.Adaptive)
     val pagerState = rememberPagerState { lists.size }
-    val bar = rememberTopBarScrollBehavior()
-    val primaryInBar = TopBarDefaults.primaryActionInBar
-    var scrolledForward by remember { mutableStateOf(false) }
-    val scrollDirection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (consumed.y != 0f) scrolledForward = consumed.y < 0f
-                return Offset.Zero
-            }
-        }
-    }
+    val listStates = lists.associateWith { list -> key(list) { rememberLazyListState() } }
+    val currentList = listStates.getValue(lists[pagerState.currentPage.coerceIn(lists.indices)])
+    val bar = rememberTopAppBarScrollBehavior()
+    val primaryInBar = TopAppBarDefaults.primaryActionInBar
     context(style) {
         Scaffold(
             modifier = modifier,
@@ -123,11 +109,11 @@ internal fun ChatListScreenContent(
             floatingActionButton = {
                 if (!primaryInBar) {
                     FloatingActionButton(
-                        icon = KotogramIcons.Compose,
+                        icon = KotogramIcons.EditFilled,
                         contentDescription = stringResource(Res.string.touchbarlabel_newchat),
                         onClick = { onAction(ChatListScreenAction.OnComposeClick) },
                         modifier = Modifier.animateFloatingActionButton(
-                            visible = !scrolledForward,
+                            visible = !currentList.lastScrolledForward,
                             alignment = Alignment.BottomEnd,
                         ),
                     )
@@ -141,9 +127,12 @@ internal fun ChatListScreenContent(
         ) { contentPadding ->
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize().topBarScrollSource(bar).nestedScroll(scrollDirection),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .topAppBarScrollSource(bar, currentList)
+                    .navigationBarScrollSource(currentList),
             ) { index ->
-                lists.getOrNull(index)?.let { list -> page(list, contentPadding) }
+                lists.getOrNull(index)?.let { list -> page(list, listStates.getValue(list), contentPadding) }
             }
         }
     }
@@ -156,40 +145,35 @@ private fun ChatListTopBar(
     showsTabs: Boolean,
     pagerState: PagerState,
     primaryInBar: Boolean,
-    scrollBehavior: TopBarScrollBehavior,
+    scrollBehavior: TopAppBarScrollBehavior,
     onAction: (ChatListScreenAction) -> Unit,
     onSearchClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val editLabel = stringResource(Res.string.navigation_edit)
     val searchLabel = stringResource(Res.string.searchfield_search)
     val storyLabel = stringResource(Res.string.chatlist_story)
     val composeLabel = stringResource(Res.string.touchbarlabel_newchat)
-    TopBar(
+    TopAppBar(
         modifier = modifier,
         title = { ChatListTitle(state.connection) },
-        navigationIcon = if (TopBarDefaults.editInBar) {
-            { EditButton(onClick = { onAction(ChatListScreenAction.OnEditClick) }) }
+        navigationIcon = if (TopAppBarDefaults.editInBar) {
+            TopAppBarItem(editLabel) { onAction(ChatListScreenAction.OnEditClick) }
         } else {
             null
         },
-        actions = {
-            if (onSearchClick != null) {
-                clickableItem(onClick = onSearchClick, icon = KotogramIcons.Search, label = searchLabel)
-            }
-            clickableItem(
-                onClick = { onAction(ChatListScreenAction.OnNewStoryClick) },
-                icon = KotogramIcons.Camera,
-                label = storyLabel,
-            )
+        actions = listOfNotNull(
+            onSearchClick?.let { TopAppBarItem(searchLabel, KotogramIcons.Search, onClick = it) },
+            TopAppBarItem(storyLabel, KotogramIcons.NewStory) { onAction(ChatListScreenAction.OnNewStoryClick) },
             if (primaryInBar) {
-                prominentItem(
-                    onClick = { onAction(ChatListScreenAction.OnComposeClick) },
-                    icon = KotogramIcons.Compose,
-                    label = composeLabel,
-                )
-            }
-        },
+                TopAppBarItem(composeLabel, KotogramIcons.Compose, prominent = true) {
+                    onAction(ChatListScreenAction.OnComposeClick)
+                }
+            } else {
+                null
+            },
+        ),
         scrollBehavior = scrollBehavior,
         style = style.barStyle,
     ) {
@@ -204,17 +188,6 @@ private fun ChatListTopBar(
     }
 }
 
-@Composable
-context(style: ChatListScreenStyleScope)
-private fun EditButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Button(onClick = onClick, modifier = modifier, style = style.editButtonStyle) {
-        Text(stringResource(Res.string.navigation_edit))
-    }
-}
-
 @PreviewKotogram
 @Composable
 private fun ChatListScreenPreview(@PreviewParameter(ChatListPageStateProvider::class) page: ChatListPageState) {
@@ -223,7 +196,7 @@ private fun ChatListScreenPreview(@PreviewParameter(ChatListPageStateProvider::c
         lists = [ChatListMain],
         onAction = {},
         onSearchClick = {},
-    ) { _, contentPadding ->
+    ) { _, listState, contentPadding ->
         ChatListPageContent(
             state = page,
             archive = null,
@@ -231,6 +204,7 @@ private fun ChatListScreenPreview(@PreviewParameter(ChatListPageStateProvider::c
             onLoadMore = {},
             onArchiveClick = {},
             onChatClick = {},
+            listState = listState,
         )
     }
 }

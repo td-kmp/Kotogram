@@ -11,6 +11,7 @@ import com.xbot.kotogram.feature.chats.api.ChatRoute
 import com.xbot.kotogram.feature.chats.api.ChatSearchRoute
 import com.xbot.kotogram.feature.chats.api.ChatsRoute
 import com.xbot.kotogram.feature.settings.api.SettingsRoute
+import com.xbot.kotogram.shared.extensions.entryProvider
 import dev.zacsweers.metro.createGraphFactory
 import io.xbot.tdlib.api.AuthorizationStateWaitPhoneNumber
 import io.xbot.tdlib.api.GetOption
@@ -57,7 +58,8 @@ class AppGraphTest {
                         ChatRoute(chatId = 1),
                         SettingsRoute,
                     )
-                    keys.forEach { graph.navEntries.provider(it).hashCode() }
+                    val entryProvider = graph.entryProvider()
+                    keys.forEach { entryProvider(it).hashCode() }
                 } finally {
                     graph.accounts.closeAll()
                     graph.close()

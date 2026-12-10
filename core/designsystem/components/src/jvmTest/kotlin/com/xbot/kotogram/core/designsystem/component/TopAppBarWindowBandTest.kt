@@ -30,7 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class TopBarWindowBandTest {
+class TopAppBarWindowBandTest {
     @Test
     fun theRowLiesInTheBandAsAppKitsToolbarDoes() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
         setContent {
@@ -38,16 +38,16 @@ class TopBarWindowBandTest {
                 ProvideFormFactor(laptop = true) {
                     CompositionLocalProvider(
                         LocalWindowChromeInsets provides WindowChromeInsets(PaddingValues(start = CONTROLS), BAND),
-                        LocalTopBarOverride provides AppleTopBarOverride,
+                        LocalTopAppBarOverride provides AppleTopAppBarOverride,
                     ) {
-                        TopBar(
+                        TopAppBar(
                             modifier = Modifier.fillMaxWidth().testTag(BAR),
                             title = { Text(TITLE) },
-                            actions = {
-                                clickableItem(onClick = {}, icon = KotogramIcons.Camera, label = STORY)
-                                prominentItem(onClick = {}, icon = KotogramIcons.Compose, label = COMPOSE)
-                            },
-                            style = TopBarStyle { centeredTitle(false) },
+                            actions = [
+                                TopAppBarItem(STORY, KotogramIcons.NewStory) {},
+                                TopAppBarItem(COMPOSE, KotogramIcons.Compose, prominent = true) {},
+                            ],
+                            style = TopAppBarStyle { centeredTitle(false) },
                         ) {
                             SearchField(
                                 state = rememberTextFieldState(),
